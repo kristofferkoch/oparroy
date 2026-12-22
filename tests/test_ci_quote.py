@@ -1,0 +1,90 @@
+"""Exercise the CI quote export with KiCad and reject incomplete populations."""
+
+from __future__ import annotations
+
+import csv
+import shutil
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+
+pytest.importorskip("pcbnew")
+
+from design.ci_quote import BOARD, _assembly, _plots, quote, source_for
+
+_PLACEMENTS = 516
+_LINES = 39
+_FAB_FILES = 13
+
+
+def test_source_requires_exact_package_and_value() -> None:
+    assert source_for("74LVC1G3157", "Package_TO_SOT_SMD:SOT-23-6").lcsc == "C3040658"
+    assert source_for("100n", "Capacitor_SMD:C_0603_1608Metric").lcsc == "C14663"
+    with pytest.raises(ValueError, match="No unique"):
+        source_for("100n", "Resistor_SMD:R_0603_1608Metric")
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_placement_coverage(tmp_path: Path, count: int) -> None:
+    pos = tmp_path / "pos.csv"
+    pos.write_text(
+        "Ref,Val,Package,PosX,PosY,Rot,Side\n" + "R1,27,0603,1,-2,0,top\n" * count
+    )
+    with pytest.raises(ValueError, match=r"Duplicate|Missing"):
+        _assembly(pos, tmp_path, {"R1": "C25190"}, [])
+
+
+@pytest.mark.skipif(not shutil.which("kicad-cli"), reason="needs nix develop")
+def test_export_quote(tmp_path: Path) -> None:
+    board = tmp_path / "candidate.kicad_pcb"
+    before = BOARD.read_bytes()
+    board.write_bytes(before)
+    shutil.copyfile(BOARD.with_suffix(".kicad_pro"), board.with_suffix(".kicad_pro"))
+    out = tmp_path / "package"
+    quote(board, out)
+    assert board.read_bytes() == before
+    with (out / "bom.csv").open() as stream:
+        bom = list(csv.DictReader(stream))
+    refs = [ref for line in bom for ref in line["Designator"].split(",")]
+    with (out / "cpl.csv").open() as stream:
+        positions = list(csv.DictReader(stream))
+    assert sorted(refs) == sorted(row["Designator"] for row in positions)
+    assert len(refs) == len(set(refs)) == _PLACEMENTS
+    assert len(bom) == _LINES
+    assert "J2" in refs
+    assert not {"J1", "J3", "RV1", "TP1", "U87"}.intersection(refs)
+    assert "Hand fit J1 C22385222" in (out / "review.txt").read_text()
+    with ZipFile(out / "quote-only.zip") as archive:
+        assert len(archive.namelist()) == _FAB_FILES
+        assert b"D03*" in archive.read("ci-F_Paste.gtp")
+        for layer in ("ci-In1_Cu.g1", "ci-In2_Cu.g2"):
+            assert b"G36*" in archive.read(layer)
+        for drill in ("ci-NPTH.drl", "ci-PTH.drl"):
+            assert b"M30" in archive.read(drill)
+    with pytest.raises(FileExistsError):
+        quote(board, out)
+
+
+def test_export_rejects_unknown_reference(tmp_path: Path) -> None:
+    board = tmp_path / "candidate.kicad_pcb"
+    board.write_text(
+        BOARD.read_text().replace(
+            '(property "Reference" "J2"', '(property "Reference" "J999"'
+        )
+    )
+    shutil.copyfile(BOARD.with_suffix(".kicad_pro"), board.with_suffix(".kicad_pro"))
+    out = tmp_path / "package"
+    with pytest.raises(ValueError, match="reference set"):
+        quote(board, out)
+    assert not out.exists()
+
+
+def test_export_rejects_empty_plots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from design import ci_quote  # noqa: PLC0415 — only needed to inject a broken export
+
+    monkeypatch.setattr(ci_quote, "_export", lambda *_: None)
+    with pytest.raises(ValueError, match="Incomplete"):
+        _plots(tmp_path / "board.kicad_pcb", tmp_path)
