@@ -444,3 +444,23 @@ def test_supervisor_escapes_reach_open_routing_space() -> None:
             for p in (track.GetStart(), track.GetEnd())
         ]
         assert max(ys) >= y_limit if net == "commit" else min(ys) <= y_limit, net
+
+
+@pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_connector_keepouts_preserve_inner_planes() -> None:
+    import pcbnew  # noqa: PLC0415 — KiCad dev shell only
+
+    board = pcbnew.LoadBoard(str(PCB))
+    for name in ("boundary-supervisor", "boundary-tile", "usb-connector"):
+        areas = [
+            zone
+            for zone in board.Zones()
+            if zone.GetIsRuleArea() and zone.GetZoneName().startswith(name)
+        ]
+        for layer in (pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.F_Cu, pcbnew.B_Cu):
+            rules = [zone for zone in areas if zone.IsOnLayer(layer)]
+            assert any(zone.GetDoNotAllowVias() for zone in rules)
+            outer = layer in (pcbnew.F_Cu, pcbnew.B_Cu)
+            assert any(zone.GetDoNotAllowZoneFills() for zone in rules) == (
+                outer and name != "usb-connector"
+            )

@@ -140418,6 +140418,68 @@
 		)
 	)
 	(zone
+		(layers "F.Cu" "B.Cu")
+		(uuid "2392261e-85c6-51ff-a4e4-f3857c37a478")
+		(name "boundary-tile-keepout-outer")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(keepout
+			(tracks allowed)
+			(vias allowed)
+			(pads allowed)
+			(copperpour not_allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+			(island_removal_mode 0)
+		)
+		(polygon
+			(pts
+				(xy 6 15) (xy 24 15) (xy 24 32) (xy 6 32)
+			)
+		)
+	)
+	(zone
+		(layers "F.Cu" "B.Cu")
+		(uuid "683109c1-7252-5fb2-a0bd-20fa1336dc55")
+		(name "boundary-supervisor-keepout-outer")
+		(hatch edge 0.5)
+		(connect_pads
+			(clearance 0)
+		)
+		(min_thickness 0.25)
+		(keepout
+			(tracks allowed)
+			(vias allowed)
+			(pads allowed)
+			(copperpour not_allowed)
+			(footprints allowed)
+		)
+		(placement
+			(enabled no)
+			(sheetname "")
+		)
+		(fill
+			(thermal_gap 0.5)
+			(thermal_bridge_width 0.5)
+			(island_removal_mode 0)
+		)
+		(polygon
+			(pts
+				(xy 4 67) (xy 22 67) (xy 22 85) (xy 4 85)
+			)
+		)
+	)
+	(zone
 		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
 		(uuid "27b810ea-a4b3-52ca-8c19-39269a421cdb")
 		(name "usb-connector-keepout")
@@ -140461,7 +140523,7 @@
 			(tracks allowed)
 			(vias not_allowed)
 			(pads allowed)
-			(copperpour not_allowed)
+			(copperpour allowed)
 			(footprints allowed)
 		)
 		(placement
@@ -140492,7 +140554,7 @@
 			(tracks allowed)
 			(vias not_allowed)
 			(pads allowed)
-			(copperpour not_allowed)
+			(copperpour allowed)
 			(footprints allowed)
 		)
 		(placement

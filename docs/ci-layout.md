@@ -94,7 +94,8 @@ without touching other routing objects:
 
 - In1.Cu carries a board-outline GND return zone and In2.Cu the 3V3 plane. A
   separate F.Cu 3V3 pour surrounds the regulator tab. Connector rule areas
-  block vias. The boundary connectors also block pours. The USB connector
+  block vias. Keep both inner planes under the boundary connectors for
+  the scan traces. Block pours only on the outer faces there. The USB connector
   allows pours to preserve the In1.Cu return under both data pins. The
   candidate scoring step fills the zones. Both inner planes use solid
   pad connections, 0.15 mm clearance and 0.15 mm minimum copper width.

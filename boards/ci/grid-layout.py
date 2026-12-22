@@ -38,6 +38,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 import pcbnew
 
@@ -688,7 +689,9 @@ class _Routing:
             pcbnew.KIID(str(uuid.uuid5(_ROUTE_UUID_NS, f"{self.serial}/{key}")))
         )
         self.board.Add(item)
-        self.group.AddItem(item)
+        # Zones persist when the track group is stripped for regeneration.
+        if not isinstance(item, pcbnew.ZONE):
+            self.group.AddItem(item)
 
     def segment(
         self,
@@ -756,7 +759,7 @@ class _Routing:
         layers: list[int],
         points: list[_Point],
         *,
-        keepout: bool = False,
+        keepout: Literal["vias", "pours"] | None = None,
     ) -> None:
         zone = next(
             (item for item in self.zones if item.GetZoneName() == name),
@@ -778,11 +781,11 @@ class _Routing:
             zone.SetMinThickness(pcbnew.FromMM(0.15))
             zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
         zone.SetNetCode(0 if net is None else self.board.FindNet(net).GetNetCode())
-        zone.SetIsRuleArea(keepout)
+        zone.SetIsRuleArea(keepout is not None)
         zone.SetDoNotAllowTracks(False)  # noqa: FBT003 — pcbnew API
-        zone.SetDoNotAllowVias(keepout)
+        zone.SetDoNotAllowVias(keepout == "vias")
         zone.SetDoNotAllowPads(False)  # noqa: FBT003 — pcbnew API
-        zone.SetDoNotAllowZoneFills(keepout and name != "usb-connector-keepout")
+        zone.SetDoNotAllowZoneFills(keepout == "pours")
         zone.SetDoNotAllowFootprints(False)  # noqa: FBT003 — pcbnew API
         for point in points:
             zone.AppendCorner(self.vector(point), -1)
@@ -1347,12 +1350,22 @@ def _add_zones(routing: _Routing) -> None:
         [pcbnew.F_Cu],
         _rect(10.0, 90.0, 36.0, 114.0),
     )
-    for name, rectangle in (
+    for name, rectangle in _boundary_areas():
+        routing.zone(name, None, all_layers, rectangle, keepout="vias")
+    routing.zone(
+        "usb-connector-keepout",
+        None,
+        all_layers,
+        _rect(0.5, 100.0, 10.0, 116.0),
+        keepout="vias",
+    )
+
+
+def _boundary_areas() -> tuple[tuple[str, list[_Point]], ...]:
+    return (
         ("boundary-supervisor-keepout", _rect(4.0, 67.0, 22.0, 85.0)),
         ("boundary-tile-keepout", _rect(6.0, 15.0, 24.0, 32.0)),
-        ("usb-connector-keepout", _rect(0.5, 100.0, 10.0, 116.0)),
-    ):
-        routing.zone(name, None, all_layers, rectangle, keepout=True)
+    )
 
 
 def _add_supervisor_power(routing: _Routing) -> None:
@@ -1883,6 +1896,15 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     _add_aux_links(routing)
     _add_scan_links(routing)
     _add_stitching(routing)
+    # Append these areas to preserve existing routing UUIDs.
+    for name, rectangle in _boundary_areas():
+        routing.zone(
+            f"{name}-outer",
+            None,
+            [pcbnew.F_Cu, pcbnew.B_Cu],
+            rectangle,
+            keepout="pours",
+        )
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
