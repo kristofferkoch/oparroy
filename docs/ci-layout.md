@@ -201,6 +201,38 @@ layout issue or missing source copper remains. Exit 2 signals command failure.
 A zero exit covers these automated checks only. Review mechanical fit,
 assembly and fabrication constraints separately.
 
+## Single-ended return paths
+
+The [return-path tests](../tests/test_ci_emc.py) refill the CI board
+and check the 17 scan signals, six QSPI lines and three oscillator nets.
+The scan set includes the shift clock, latch, output enable, serial input
+and output, and every link between stages. The [score](../boards/ci/score.py)
+runs the same checks on each saved routing candidate. Inspect
+`score.json` under `return_paths` before comparing via count or total
+length.
+
+- `incomplete` lists missing nets and signals whose pads do not share a
+  copper island. The score fails on incomplete coverage. The placement
+  test allows the scan chain to remain unrouted while checking existing
+  copper.
+- `plane_crossings` gives one location per affected segment or arc.
+  Compare its centerline against actual filled GND on In1.Cu for F.Cu,
+  and filled 3V3 on In2.Cu for B.Cu. The signal via's own clearance
+  opening gets a local exception at its endpoint when that net continues
+  on both faces. The exception extends 0.20 mm past the via copper.
+  Missing pours and signal tracks on inner layers also fail.
+- `transfers` lists signal vias touching tracks on both outer layers.
+  The adjacent reference changes from GND to 3V3. Look for a declared
+  3V3 bypass with both pad centers within 5 mm of the transition. Report
+  the closest candidate by its farther pad. A ground stitching via alone
+  cannot bridge these different nets. A missing or more distant bypass
+  fails the screening budget.
+
+Treat 5 mm as an initial placement target. Move the transition toward a
+bypass or keep the signal on F.Cu over continuous GND. Review long detours
+around slots and the bypass's own plane connections. These geometric
+checks do not measure return current, loop inductance or radiated emissions.
+
 ## Interactive routing candidates
 
 `boards/ci/candidates/` preserves the two independent KiCad editing sessions as

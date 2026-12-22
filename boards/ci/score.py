@@ -18,15 +18,17 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pcbnew
 
+from boards.ci.emc import screen
 from boards.ci.freeroute import ConservativeRouting, RouteError, route, router_options
 from design.ci_layout import ci_rules
 from oparroy.dsl import check_layout, decoupling_metrics, parse_board, parse_project
 
 if TYPE_CHECKING:
+    from boards.ci.emc import ReturnReport
     from oparroy.dsl import Board, LayoutRules
 
 _SOURCE = Path(__file__).with_name("oparroy-ci.kicad_pcb")
@@ -235,6 +237,7 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         "filled_zones": len(zones),
         "filled_area_mm2": areas,
         "plane_issues": plane_issues,
+        "return_paths": screen(loaded, rules),
         "vias": len(board.vias),
         "via_land_conflicts": via_land_conflicts(loaded),
         "copper_mm": {k: round(v, 6) for k, v in lengths.items()},
@@ -335,15 +338,19 @@ def main() -> int:
         report.write_text(
             json.dumps({**metadata, **score}, sort_keys=True, indent=2) + "\n"
         )
+        paths = cast("ReturnReport", score["return_paths"])
         sys.stdout.write(
             f"score: {report}\n"
             f"unconnected pairs after fill: {score['unconnected_pairs']}\n"
+            f"return paths: {paths['violations']} findings, "
+            f"{len(paths['incomplete'])} incomplete nets\n"
         )
     except (OSError, RouteError, subprocess.CalledProcessError) as error:
         sys.stderr.write(f"error: {error}\n")
         return 2
     return int(
-        any(
+        bool(paths["incomplete"] or paths["violations"])
+        or any(
             score[key]
             for key in (
                 "unconnected_pairs",

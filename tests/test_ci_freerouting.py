@@ -182,6 +182,11 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     )
     assert score["filled_area_mm2"] == areas
     assert score["plane_issues"] == issues
+    assert score["return_paths"]["violations"] == 0
+    assert "srclk" in score["return_paths"]["nets"]
+    assert set(score["return_paths"]["incomplete"]) == {
+        net for net in score["return_paths"]["nets"] if not score["copper_mm"][net]
+    }
     assert score["vias"] > 0
     assert score["usb_skew_mm"]["USB connector pair"] == pytest.approx(
         abs(score["copper_mm"]["USB_DP"] - score["copper_mm"]["USB_DM"]), abs=1e-6
