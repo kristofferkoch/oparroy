@@ -22,9 +22,24 @@ def test_committed_signal_returns() -> None:
     board.BuildConnectivity()
     report = screen(board, rules)
     assert report["violations"] == 0, report
-    # Placement may leave a net entirely unrouted. A partial net must fail.
+    # Only the latch has a partial escape. The score still rejects all opens.
     present = {t.GetNetname() for t in board.GetTracks()}
-    assert set(report["incomplete"]) == (SCAN_NETS | SUPERVISOR_NETS) - present
+    incomplete = set(report["incomplete"])
+    assert incomplete - {"commit"} == (SCAN_NETS | SUPERVISOR_NETS) - present
+    assert not incomplete & SUPERVISOR_NETS
+    fixed_links = {
+        f"PLANE/chain_{stage}"
+        for stage in ("aux0", "aux1", "obs0", "t1", "t2", "t4", "t5", "t6")
+    }
+    assert fixed_links <= present
+    assert "PLANE/chain_t0" in present - incomplete
+    transfers = [t for t in report["transfers"] if t["net"] == "PLANE/chain_t0"]
+    assert len(transfers) == 2  # noqa: PLR2004 — drop below USB and return to the front
+    assert all(
+        t.GetLayer() == pcbnew.F_Cu and not isinstance(t, pcbnew.PCB_VIA)
+        for t in board.GetTracks()
+        if t.GetNetname() in fixed_links
+    )
     names = {pad.GetNetname() for pad in board.GetPads()}
     assert names >= SCAN_NETS | SUPERVISOR_NETS
     assert {name for name in names if name.startswith("PLANE/chain_")} <= SCAN_NETS

@@ -403,3 +403,44 @@ def test_core_supply_rejects_isolated_pad() -> None:
     pin.SetPosition(pcbnew.VECTOR2I_MM(-10, -10))
     with pytest.raises(AssertionError, match=r"disconnected from VREG_OUT: .*'23'"):
         _assert_dvdd_connected(board)
+
+
+@pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_supervisor_escapes_reach_open_routing_space() -> None:
+    """Keep the adjacent debug and ring pins accessible with the PWM and latch."""
+    import pcbnew  # noqa: PLC0415 — KiCad shell only
+
+    board = pcbnew.LoadBoard(str(PCB))
+    mapping = json.loads(MAP.read_text())
+    ref = next(ref for ref, path in mapping.items() if path == "SUP/U1")
+    supervisor = board.FindFootprintByReference(ref)
+    connectivity = board.GetConnectivity()
+    for pin, net, y_limit in (
+        ("6", "SUP/ring_txa", 44.0),
+        ("7", "SUP/ring_rxb", 44.5),
+        ("8", "SUP/ring_rxa", 44.5),
+        ("9", "SUP/ring_txb", 44.5),
+        ("15", "swio", 47.0),
+        ("16", "dbg_rx", 46.5),
+        ("17", "T1/POT_PWM", 46.0),
+        ("18", "T3/POT_PWM", 46.0),
+        ("32", "commit", 59.0),
+    ):
+        pad = supervisor.FindPadByNumber(pin)
+        assert pad.GetNetname() == net
+        tracks = [
+            track
+            for track in connectivity.GetConnectedItems(pad)
+            if isinstance(track, pcbnew.PCB_TRACK) and track.GetNetname() == net
+        ]
+        assert tracks, net
+        assert all(
+            track.GetLayer() == pcbnew.F_Cu and not isinstance(track, pcbnew.PCB_VIA)
+            for track in tracks
+        ), net
+        ys = [
+            pcbnew.ToMM(p.y)
+            for track in tracks
+            for p in (track.GetStart(), track.GetEnd())
+        ]
+        assert max(ys) >= y_limit if net == "commit" else min(ys) <= y_limit, net
