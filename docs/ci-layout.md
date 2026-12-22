@@ -207,6 +207,30 @@ internal dimensions, mounting-boss pattern, lid intrusion, standoffs, USB and
 boundary-cable access, control/LED visibility, and cable bend space. The
 placement sketch does not yet define mounting holes.
 
+## Conservative CI routing
+
+Use `--conservative` to restrict the autorouter's new copper while keeping
+the smaller vias in the fixed routes. For a short comparison, run:
+
+```sh
+uv run python -m boards.ci.score build/ci/conservative --conservative --max-items 64
+```
+
+KiCad exports both via sizes in the DSN. Freerouting can choose 0.45/0.20 mm
+vias on GND and 3V3 despite their 0.60/0.30 mm class settings. This mode
+offers only 0.60/0.30 mm vias for new copper, updates the LocalPower and Tap
+via rules in the temporary DSN, and retains the fixed wiring and its
+0.45/0.20 mm padstack. A changed class map or unlocked wiring stops the run.
+Freerouting uses strict DRC with automatic neckdown and narrowed starts
+disabled. Inspect `dsn_edits` and `router.options` in `score.json` for the
+exact changes.
+
+In a 64-item trial on the critical-route placement, the default settings
+left 630 open pairs and 17 width or via findings. Conservative routing
+left 633 open pairs and zero layout findings. Both retained all source
+copper and nine KiCad clearance errors. Compare the full score before
+selecting a candidate.
+
 ## Cost priorities
 
 Four-layer area and finish drive bare-board fabrication. Assembly cost is led
