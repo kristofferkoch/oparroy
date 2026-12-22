@@ -32,7 +32,7 @@ extern "C" int klee_echo() {
     klee_assume(frame[2] & 0x80u);
 
     // Loop-init, not = {}: the memset intrinsic is unimplemented in klee
-    // 3.2's partial LLVM 19 build (flake.nix).
+    // 3.2's LLVM 19 build.
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     lib::Array<uint8_t, node_count> telemetry;
     for (uint8_t& byte : telemetry) {

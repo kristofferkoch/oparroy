@@ -14,19 +14,24 @@ MEMORY {
     RAM (xrw)  : ORIGIN = 0x20000000, LENGTH = 2K
 }
 
+PHDRS {
+    text PT_LOAD FLAGS(5); /* read + execute */
+    data PT_LOAD FLAGS(6); /* read + write */
+}
+
 SECTIONS {
     /* Vector table first: entry 0 (the reset `j`) at 0x08000000. */
     .vectors : {
         _vector_base = .;
         KEEP(*(.vectors.reset))
         KEEP(*(.vectors.table))
-    } > FLASH
+    } > FLASH :text
     ASSERT(_vector_base == ORIGIN(FLASH),
            "vector table must sit at the flash origin (reset entry 0)")
 
     .text : {
         *(.text .text.*)
-    } > FLASH
+    } > FLASH :text
 
     .rodata : {
         *(.srodata .srodata.*)
@@ -34,7 +39,7 @@ SECTIONS {
         /* .data's load address follows this section; startup copies it
          * a word at a time, so the LMA must be word-aligned. */
         . = ALIGN(4);
-    } > FLASH
+    } > FLASH :text
 
     /* .data runs from RAM, loads from flash; startup copies
      * _sidata.. into _sdata.._edata. __global_pointer$ is only the
@@ -48,7 +53,7 @@ SECTIONS {
         *(.data .data.*)
         . = ALIGN(4);
         _edata = .;
-    } > RAM AT > FLASH
+    } > RAM AT > FLASH :data
     _sidata = LOADADDR(.data);
     ASSERT(_sidata % 4 == 0, ".data load address must be word-aligned (word-wise startup copy)")
 
@@ -60,7 +65,7 @@ SECTIONS {
         *(COMMON)
         . = ALIGN(4);
         _ebss = .;
-    } > RAM
+    } > RAM :data
 
     /* Stack descends from the top of SRAM (startup sets sp = _estack). */
     _estack = ORIGIN(RAM) + LENGTH(RAM);

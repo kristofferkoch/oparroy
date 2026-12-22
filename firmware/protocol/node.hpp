@@ -49,7 +49,7 @@ struct NodeConfig {
 
 // latch()'s swap must lower to scalar loads/stores: clang batches any
 // struct copy past scalar width into one llvm.memcpy, which klee 3.2's
-// partial LLVM 19 build (flake.nix) cannot execute — the proof dies at
+// LLVM 19 build cannot execute — the proof dies at
 // the first instruction with 0 completed paths (the memset sibling case,
 // klee/tx.cpp's header comment). The swap survives intact where SROA
 // cannot promote the buffer — a Node behind a reference, like the
