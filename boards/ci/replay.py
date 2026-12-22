@@ -13,7 +13,7 @@ from boards.ci.stitch import stitch
 _SOURCE = Path(__file__).with_name("oparroy-ci.kicad_pcb")
 _ROUTE = _SOURCE.parent / "candidates/scan-route.txt"
 _SOURCE_SHA = "88c06216ac13f8b8af8d3f5587914dc0b5f1f4499f7b968c0905b3ab74544f9d"
-_ROUTE_SHA = "68fe9c17e105bab2c71cebfa903d9c446d30c43059fc9d25595fdd1fc071ae28"
+_ROUTE_SHA = "251ba3479563c9e29bcb103b075733ae2ea2c795223ca157591c8c2fc625f5ea"
 
 
 def _add(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, line: str) -> None:
@@ -47,7 +47,7 @@ def replay(source: Path = _SOURCE, route: Path = _ROUTE) -> pcbnew.BOARD:
     """Restore extra tracks and vias in nm, then regenerate outer ground."""
     if hashlib.sha256(source.read_bytes()).hexdigest() != _SOURCE_SHA:
         raise ValueError("CI placement or fixed board changed, review routing first")
-    data = route.read_bytes()
+    data = route.read_bytes() + _ROUTE.with_name("other-route.txt").read_bytes()
     if hashlib.sha256(data).hexdigest() != _ROUTE_SHA:
         raise ValueError("routing snapshot changed or incomplete")
     board = pcbnew.LoadBoard(str(source))
