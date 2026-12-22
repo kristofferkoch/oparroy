@@ -1,0 +1,123 @@
+CI scan plane - supervisor transactions, node faults and serial readback
+.include scan-plane.cir
+
+* Control ports follow QA..QH, omitting spares. The sense pair for each
+* tile is sel then 3V3N. Unexercised tiles report healthy throughout.
+Xplane sdo srclk commit oe_n sdi
++ sup_ba sup_ga sup_va sup_bb sup_gb sup_vb a0 a1
++ a2 defeat pot1 btn1a btn1b pot3 btn3a btn3b
++ pot5 btn5a btn5b pot7 btn7a btn7b
++ ba0 ga0 va0 bb0 gb0 vb0 ka0 pwr0
++ ba1 ga1 va1 bb1 gb1 vb1 ka1 pwr1
++ ba2 ga2 va2 bb2 gb2 vb2 ka2 pwr2
++ ba3 ga3 va3 bb3 gb3 vb3 ka3 pwr3
++ ba4 ga4 va4 bb4 gb4 vb4 ka4 pwr4
++ ba5 ga5 va5 bb5 gb5 vb5 ka5 pwr5
++ pwr6
++ ba7 ga7 va7 bb7 gb7 vb7 ka7 pwr7
++ sel0 vdd vdd vdd vdd vdd vdd vdd
++ vdd vdd vdd vdd sel6 rail6 vdd vdd
++ scan_plane
+
+* RP2040 mock. Send 104 rising edges at 1 MHz per 110 us frame.
+* Pulse COMMIT low after shifting. Float /OE until frame 0 commits zero.
+Vdd vdd 0 3.3
+Vclock osc 0 pulse(0 3.3 1u 10n 10n 450n 1u)
+Vgate gate 0 pulse(0 1 0.5u 10n 10n 104u 110u)
+Bclk srclk 0 v=v(osc)*v(gate)
+Vcommit commit 0 pulse(3.3 0 106u 10n 10n 1u 110u)
+Venable enable 0 pwl(0 0 108u 0 108.01u 3.3)
+Senable oe_n 0 enable 0 driver
+.model driver sw(ron=5 roff=1g vt=1.65 vh=0.1)
+
+* Frame N shifts bit i on edge (104-i). T6 PWR = bit 72 (QA)
+* in frames 1..3, T0 KA_CUT = bit 30 (QG) in frame 2 only.
+Vsdo sdo 0 pwl(0 0
++ 141.5u 0 141.51u 3.3 142.5u 3.3 142.51u 0
++ 251.5u 0 251.51u 3.3 252.5u 3.3 252.51u 0
++ 293.5u 0 293.51u 3.3 294.5u 3.3 294.51u 0
++ 361.5u 0 361.51u 3.3 362.5u 3.3 362.51u 0)
+
+* Accelerated node mocks. A 10 us RC models loss/recovery of keep-alive.
+* T0 hangs while powered. T6 stops generating pulses on power cut and
+* stays stopped even if leakage lifts the sense voltage. The switch,
+* load and injected current are illustrative, not board timing or limits.
+Bkeep0 keep0 0 v=3.3-v(ka0)
+Rwd0 keep0 sel0 10k
+Cwd0 sel0 0 1n
+Bkeep6 keep6 0 v=3.3-v(pwr6)
+Rwd6 keep6 sel6 10k
+Cwd6 sel6 0 1n
+Spower vdd rail6 keep6 0 driver
+Rload rail6 0 10k
+Cload rail6 0 1n
+Iback 0 rail6 pwl(0 0 440u 0 441u 300u 550u 300u 551u 0)
+
+* Sum magnitudes so opposite glitches cannot cancel during startup.
+Bsum activity 0 v=
++ abs(v(sup_ba))+abs(v(sup_ga))+abs(v(sup_va))+abs(v(sup_bb))+abs(v(sup_gb))+abs(v(sup_vb))
++ +abs(v(a0))+abs(v(a1))+abs(v(a2))+abs(v(defeat))
++ +abs(v(pot1))+abs(v(btn1a))+abs(v(btn1b))
++ +abs(v(pot3))+abs(v(btn3a))+abs(v(btn3b))
++ +abs(v(pot5))+abs(v(btn5a))+abs(v(btn5b))
++ +abs(v(pot7))+abs(v(btn7a))+abs(v(btn7b))
++ +abs(v(ba0))+abs(v(ga0))+abs(v(va0))+abs(v(bb0))+abs(v(gb0))+abs(v(vb0))+abs(v(ka0))+abs(v(pwr0))
++ +abs(v(ba1))+abs(v(ga1))+abs(v(va1))+abs(v(bb1))+abs(v(gb1))+abs(v(vb1))+abs(v(ka1))+abs(v(pwr1))
++ +abs(v(ba2))+abs(v(ga2))+abs(v(va2))+abs(v(bb2))+abs(v(gb2))+abs(v(vb2))+abs(v(ka2))+abs(v(pwr2))
++ +abs(v(ba3))+abs(v(ga3))+abs(v(va3))+abs(v(bb3))+abs(v(gb3))+abs(v(vb3))+abs(v(ka3))+abs(v(pwr3))
++ +abs(v(ba4))+abs(v(ga4))+abs(v(va4))+abs(v(bb4))+abs(v(gb4))+abs(v(vb4))+abs(v(ka4))+abs(v(pwr4))
++ +abs(v(ba5))+abs(v(ga5))+abs(v(va5))+abs(v(bb5))+abs(v(gb5))+abs(v(vb5))+abs(v(ka5))+abs(v(pwr5))
++ +abs(v(ba7))+abs(v(ga7))+abs(v(va7))+abs(v(bb7))+abs(v(gb7))+abs(v(vb7))+abs(v(ka7))+abs(v(pwr7))
++ +abs(v(pwr6))
+
+.control
+save v(sdi) v(oe_n) v(activity) v(pwr6) v(ka0)
+tran 50n 770u
+meas tran disabled min v(oe_n) from=0 to=107.9u
+meas tran enabled max v(oe_n) from=108.1u to=770u
+meas tran quiet max v(activity) from=0 to=217u
+meas tran cut min v(pwr6) from=217.1u to=547u
+meas tran restored max v(pwr6) from=547.1u to=770u
+meas tran running max v(ka0) from=0 to=327u
+meas tran hung min v(ka0) from=327.1u to=437u
+meas tran resumed max v(ka0) from=437.1u to=770u
+if (disabled > 3) & (enabled < 0.3) & (quiet < 0.3) & (cut > 3) & (restored < 0.3) & (running < 0.3) & (hung > 3) & (resumed < 0.3)
+  echo "PASS startup and atomic control updates"
+else
+  echo "FAIL startup or atomic control updates"
+  quit 1
+end
+
+* Sample OBS1 H first, 200 ns before each of the first 16 clocks.
+* Frame N commits after the capture window closes. Frame N+1 captures
+* the settled response, which shifts out in N+2. Ignore startup garbage.
+* Frames 1..6 expect FFFF FFFF CFFF CFFE EFFF FFFF.
+let frame = 1
+foreach expected 65535 65535 53247 53246 61439 65535
+  let word = 0
+  let pos = 0
+  repeat 16
+    let instant = frame * 110u + 0.8u + pos * 1u
+    let sample = -1
+    meas tran sample find v(sdi) at=$&instant
+    if (sample > 3) & (sample < 3.6)
+      let word = 2 * word + 1
+    else
+      if (sample < -0.3) | (sample > 0.3)
+        echo "FAIL invalid SDI frame=$&frame bit=$&pos voltage=$&sample"
+        quit 1
+      end
+      let word = 2 * word
+    end
+    let pos = pos + 1
+  end
+  if word <> $expected
+    echo "FAIL frame=$&frame expected=$expected received=$&word"
+    quit 1
+  end
+  let frame = frame + 1
+end
+echo "PASS scan readback through power cut, hang, backfeed and recovery"
+quit 0
+.endc
+.end
