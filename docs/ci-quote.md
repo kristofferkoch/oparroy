@@ -15,7 +15,7 @@ nothing.
 
 **Quote only.** The exporter does not gate on connectivity, DRC, mechanical
 fit or layout approval. For the [first CI build](../DESIGN.md#6-test-board), set PCB quantity
-to **5** and PCBA quantity to **3**. Use four layers, 1.6 mm FR4, ENIG
+to **5** and Economic PCBA quantity to **5**. Use four layers, 1.6 mm FR4, ENIG
 and top assembly. Compare with the [checkout quote](pcba-research.md#ci-prototype-quote).
 Confirm the stackup with the fab.
 
@@ -32,7 +32,7 @@ Confirm the stackup with the fab.
   the board edge and confirm who solders its through-hole shell slots.
 - `review.txt` identifies the input board by SHA256, lists the DNP and
   test-point exclusions and hand-fit parts (J1, J3 and four pots), and
-  compares three assemblies against committed stock snapshots before attrition.
+  compares five assemblies against committed stock snapshots before attrition.
   Check live availability, minimum order quantities and substitutions at
   quote time. The SMD headers follow the parts DB's hand-fit policy even
   though the CI board places them on top.

@@ -56,12 +56,12 @@ def test_export_quote(tmp_path: Path) -> None:
     assert not {"J1", "J3", "RV1", "TP1", "U87"}.intersection(refs)
     review = (out / "review.txt").read_text()
     assert "Hand fit J1 C22385222" in review
-    assert "3 assemblies before attrition" in review
+    assert "5 assemblies before attrition" in review
     for line in bom:
         count = len(line["Designator"].split(","))
         code = line["LCSC Part #"]
         assert any(
-            row.startswith(f"{code} ") and f" need {3 * count} " in row
+            row.startswith(f"{code} ") and f" need {5 * count} " in row
             for row in review.splitlines()
         )
     with ZipFile(out / "quote-only.zip") as archive:

@@ -42,28 +42,30 @@ lines, TSSOP CH32V003 + QFN RP2040): ~$10 fixed + ~$25–30 Extended fees
 
 ## CI prototype quote
 
-The [first CI build](../DESIGN.md#6-test-board) uses the middle quantity.
-JLCPCB Standard PCBA checkout quotes supplied by the project owner on
+The [first CI build](../DESIGN.md#6-test-board) uses five Economic assemblies.
+JLCPCB checkout quotes supplied by the project owner on
 2026-12-22 cover five 240 × 180 mm, four-layer, 1.6 mm ENIG boards. The
 quote uses the partially routed CI board and 516 top-side placements
 across 39 BOM lines per assembly. These are price comparisons only.
 Requote the released files. Budget separately for shipping, VAT and the
 hand-fit parts listed in the [quote instructions](ci-quote.md).
 
-| Assembled |  Bare |        PCB |        PCBA |       Total |
-| --------: | ----: | ---------: | ----------: | ----------: |
-|         2 |     3 |     €70.13 |     €140.69 |     €210.82 |
-|     **3** | **2** | **€70.13** | **€162.75** | **€232.88** |
-|         5 |     0 |     €70.13 |     €201.91 |     €272.04 |
+| Tier         | Assembled |  Bare |        PCB |        PCBA |       Total |
+| ------------ | --------: | ----: | ---------: | ----------: | ----------: |
+| Economic     |         2 |     3 |     €68.45 |     €101.17 |     €169.62 |
+| **Economic** |     **5** | **0** | **€68.45** | **€162.69** | **€231.14** |
+| Standard     |         2 |     3 |     €70.13 |     €140.69 |     €210.82 |
+| Standard     |         3 |     2 |     €70.13 |     €162.75 |     €232.88 |
+| Standard     |         5 |     0 |     €70.13 |     €201.91 |     €272.04 |
 
-The three-assembly quote includes €62.13 components, €55.00 feeder
-loading, €24.05 setup, €7.72 stencil and €9.66 SMT assembly. The balance
-covers hand soldering, manual assembly, packaging, special components
-and rounding. PCB engineering is €23.34 and finish is €20.45 within
-the PCB subtotal. Use the displayed subtotals because rounded lines
-differ by a cent.
+The configurator offers two or five Economic assemblies for this build.
+Five cost €1.74 less than three Standard assemblies. The five-unit
+Economic assembly subtotal includes €93.78 for components, €40.40 for
+Extended parts fees, €7.69 for setup, €1.45 for the stencil and €14.62
+for SMT assembly. The PCB subtotal includes €20.17 for ENIG.
+Use displayed subtotals because rounded line items can differ by a cent.
 
-Compare Economic with Standard on the same files first. JLCPCB's
+JLCPCB's
 [assembly capabilities](https://jlcpcb.com/capabilities/pcb-assembly-capabilities)
 list four layers, green mask, 1.6 mm and ENIG as an Economic option
 with a standard stackup. Confirm the exact parts and USB-C shell process

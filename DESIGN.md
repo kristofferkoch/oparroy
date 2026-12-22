@@ -618,12 +618,11 @@ layout-driven mapping freedom, and uses a **240 × 180 mm** outline below the
 PCBA large-board threshold. The mechanical target is a nominal
 300 × 250 × 100 mm ABS enclosure, pending selection of the actual case.
 
-For the first CI revision, fabricate **five boards** and have JLCPCB
-**assemble three** on the top side. Keep two bare boards for probing
-and planning modifications. Three assemblies cover development,
-automated tests and an untouched reference without committing to rework
-on five units. The [Standard PCBA quote](docs/pcba-research.md#ci-prototype-quote)
-sets the budget. Compare Economic with the same population before ordering.
+For the first CI revision, fabricate **five boards and assemble all five**
+with JLCPCB Economic PCBA, top side only, with ENIG. The
+[checkout quote](docs/pcba-research.md#ci-prototype-quote) fits the R&D
+budget. Prioritize routing quality, test coverage and easy rework on this
+board. Focus value engineering on recurring standalone node cost.
 
 Fabricate the CI board first. Validate the eight node tiles on the bench
 before fabricating the standalone node board. The standalone proof uses
