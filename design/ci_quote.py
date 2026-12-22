@@ -84,6 +84,34 @@ def _inventory(fitted: dict[str, str], review: list[str]) -> None:
         review.append(line)
 
 
+def _check_paste(footprint: pcbnew.FOOTPRINT) -> None:
+    copper, paste = (
+        (pcbnew.B_Cu, pcbnew.B_Paste)
+        if footprint.IsFlipped()
+        else (pcbnew.F_Cu, pcbnew.F_Paste)
+    )
+    pads = list(footprint.Pads())
+    # A windowed exposed pad uses separate paste-only apertures.
+    apertures = [
+        pad.GetPosition()
+        for pad in pads
+        if pad.IsOnLayer(paste) and not pad.IsOnLayer(copper)
+    ]
+    for pad in pads:
+        if (
+            pad.GetAttribute() != pcbnew.PAD_ATTRIB_SMD
+            or not pad.IsOnLayer(copper)
+            or pad.IsOnLayer(paste)
+        ):
+            continue
+        shape = pad.GetEffectiveShape(copper)
+        if not any(shape.Collide(position, 0) for position in apertures):
+            raise ValueError(
+                f"Missing solder paste for {footprint.GetReference()} "
+                f"pad {pad.GetNumber()}"
+            )
+
+
 def _stage(source: Path, target: Path, review: list[str]) -> dict[str, str]:
     shutil.copyfile(source.with_suffix(".kicad_pro"), target.with_suffix(".kicad_pro"))
     shutil.copyfile(source, target)
@@ -111,6 +139,7 @@ def _stage(source: Path, target: Path, review: list[str]) -> dict[str, str]:
         else:
             source_part = source_for(fp.GetValue(), name)
             if source_part.tier != Tier.NONE and source_part.lcsc:
+                _check_paste(fp)
                 fitted[ref] = source_part.lcsc
                 continue
             review.append(f"Hand fit {ref} {source_part.lcsc} {name}")
