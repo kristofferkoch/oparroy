@@ -97,3 +97,58 @@ def test_only_same_net_transition_masks_a_small_antipad() -> None:
     assert {i["layer"] for i in plane_crossings(board, {"CLK"})} == {"F.Cu", "B.Cu"}
     via.SetNet(board.FindNet("CLK"))
     assert [i["layer"] for i in plane_crossings(board, {"CLK"})] == ["B.Cu"]
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "none",
+        "one anchor",
+        "wrong net",
+        "opposite",
+        "far",
+        "broken strip",
+        "broken leg",
+        "second hole",
+        "island",
+        "back",
+    ],
+)
+def test_stitched_return_requires_continuous_copper(fault: str) -> None:
+    board = _board()
+    _run(board, pcbnew.B_Cu if fault == "back" else pcbnew.F_Cu)
+    hole = _box(5, 5, 0.2)
+    if fault == "broken leg":
+        hole.BooleanAdd(_box(4, 5.3, 0.01))
+    if fault == "second hole":
+        hole.BooleanAdd(_box(7, 5, 0.1))
+    if fault == "island":
+        ring = _box(4, 5.3, 0.5)
+        ring.BooleanSubtract(_box(4, 5.3, 0.45))
+        hole.BooleanAdd(ring)
+    _plane(board, pcbnew.In1_Cu, "GND", hole)
+    _plane(board, pcbnew.In2_Cu, "3V3", hole)
+    _plane(
+        board, pcbnew.F_Cu, "GND", _box(5, 5.7 if fault == "broken strip" else 5, 0.01)
+    )
+    for second, x in enumerate((4, 6)):
+        via = pcbnew.PCB_VIA(board)
+        y = 6.5 if fault == "far" else 5.7
+        if second and fault == "opposite":
+            y = 4.3
+        via.SetPosition(pcbnew.VECTOR2I_MM(x, y))
+        via.SetWidth(pcbnew.FromMM(0.6))
+        via.SetDrill(pcbnew.FromMM(0.3))
+        via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+        via.SetNet(board.FindNet("3V3" if fault == "wrong net" else "GND"))
+        board.Add(via)
+        if fault == "one anchor":
+            break
+    stitched: list[dict[str, object]] = []
+    issues = plane_crossings(board, {"CLK"}, stitched=stitched)
+    if fault == "none":
+        assert not issues
+        assert stitched[0]["via_pair_mm"] == [(4, 5.7), (6, 5.7)]
+    else:
+        assert not stitched
+        assert len(issues) == 1

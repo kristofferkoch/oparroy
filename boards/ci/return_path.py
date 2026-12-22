@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from itertools import combinations
+
 import pcbnew
 
 _PLANES = {
@@ -23,7 +26,8 @@ def _cells(box: pcbnew.BOX2I) -> list[tuple[int, int]]:
 class _Gaps:
     """Index whole polygons by grid cell, preserving each polygon's holes."""
 
-    def __init__(self, gaps: pcbnew.SHAPE_POLY_SET) -> None:
+    def __init__(self, gaps: pcbnew.SHAPE_POLY_SET, islands: int) -> None:
+        self.single_island = islands == 1
         self.gaps = gaps
         self.cells: dict[tuple[int, int], list[int]] = {}
         for index in range(gaps.OutlineCount()):
@@ -65,7 +69,7 @@ def _gaps(board: pcbnew.BOARD, net: str, layer: int) -> _Gaps | None:
     ):
         gaps.Append(x, y)
     gaps.BooleanSubtract(fill)
-    return _Gaps(gaps)
+    return _Gaps(gaps, fill.OutlineCount())
 
 
 def _transitions(tracks: list[pcbnew.PCB_TRACK]) -> dict[_Point, pcbnew.PCB_VIA]:
@@ -123,11 +127,110 @@ def _mm(point: pcbnew.VECTOR2I) -> tuple[float, float]:
     return pcbnew.ToMM(point.x), pcbnew.ToMM(point.y)
 
 
-def plane_crossings(board: pcbnew.BOARD, nets: set[str]) -> list[dict[str, object]]:
+def _path(start: pcbnew.VECTOR2I, end: pcbnew.VECTOR2I) -> pcbnew.PCB_TRACK:
+    """Probe for a continuous 0.15 mm strip of filled copper."""
+    probe = pcbnew.PCB_TRACK(None)
+    probe.SetStart(start)
+    probe.SetEnd(end)
+    probe.SetWidth(pcbnew.FromMM(0.15))
+    return probe
+
+
+def _anchors(
+    track: pcbnew.PCB_TRACK,
+    point: pcbnew.VECTOR2I,
+    vias: list[pcbnew.VECTOR2I],
+    plane: _Gaps,
+) -> list[tuple[pcbnew.VECTOR2I, pcbnew.VECTOR2I, float]]:
+    """Project nearby stitches onto the extended line through the track."""
+    anchors = []
+    start = track.GetStart()
+    delta = track.GetEnd() - start
+    length = delta.EuclideanNorm()
+    if not length:
+        return anchors
+    for via in vias:
+        offset = delta.Cross(via - start) / length
+        if (
+            abs(offset) > pcbnew.FromMM(1)
+            or abs(delta.Dot(via - point)) > pcbnew.FromMM(2) * length
+        ):
+            continue
+        fraction = delta.Dot(via - start) / delta.SquaredEuclideanNorm()
+        foot = start + pcbnew.VECTOR2I(
+            round(fraction * delta.x), round(fraction * delta.y)
+        )
+        leg = _path(via, foot)
+        if not plane.near(leg).Collide(leg.GetEffectiveShape()):
+            anchors.append((via, foot, offset))
+    return anchors
+
+
+@dataclass
+class _Stitches:
+    vias: list[pcbnew.VECTOR2I]
+    plane: _Gaps
+    front: _Gaps
+
+
+def _bridge(
+    track: pcbnew.PCB_TRACK,
+    point: pcbnew.VECTOR2I,
+    stitches: _Stitches,
+    transitions: dict[_Point, pcbnew.PCB_VIA],
+) -> list[tuple[float, float]] | None:
+    """Require two In1 anchors and an unbroken coplanar GND strip."""
+    if isinstance(track, pcbnew.PCB_ARC) or not stitches.plane.single_island:
+        return None
+    anchors = _anchors(track, point, stitches.vias, stitches.plane)
+    for (a, left, side_a), (b, right, side_b) in combinations(anchors, 2):
+        strip = _path(a, b)
+        if side_a * side_b <= 0 or stitches.front.near(strip).Collide(
+            strip.GetEffectiveShape()
+        ):
+            continue
+        # Credit only the span between the two perpendicular projections.
+        # Any other void on the same segment must still fail.
+        if left == right:
+            continue
+        normal = (right - left).Perpendicular().Resize(pcbnew.FromMM(0.05))
+        span = pcbnew.SHAPE_POLY_SET()
+        span.NewOutline()
+        for corner in (left + normal, left - normal, right - normal, right + normal):
+            span.Append(corner)
+        remaining = stitches.plane.near(track)
+        remaining.BooleanSubtract(span)
+        if _crossing(track, remaining, pcbnew.In1_Cu, transitions) is None:
+            return [_mm(a), _mm(b)]
+    return None
+
+
+def plane_crossings(
+    board: pcbnew.BOARD,
+    nets: set[str],
+    *,
+    stitched: list[dict[str, object]] | None = None,
+) -> list[dict[str, object]]:
     """Report one witness per affected signal track or arc on a filled CI board."""
     tracks = [t for t in board.GetTracks() if t.GetNetname() in nets]
     transitions = _transitions(tracks)
     gaps = {side: _gaps(board, *ref) for side, ref in _PLANES.items()}
+    front = _gaps(board, "GND", pcbnew.F_Cu)
+    vias = [
+        v.GetPosition()
+        for v in board.GetTracks()
+        if isinstance(v, pcbnew.PCB_VIA)
+        and v.GetNetname() == "GND"
+        and v.IsOnLayer(pcbnew.F_Cu)
+        and v.IsOnLayer(pcbnew.In1_Cu)
+    ]
+    vias.sort(key=_mm)
+    plane = gaps[pcbnew.F_Cu]
+    stitches = (
+        _Stitches(vias, plane, front)
+        if plane is not None and front is not None
+        else None
+    )
     issues = []
     for track in tracks:
         if isinstance(track, pcbnew.PCB_VIA):
@@ -146,19 +249,26 @@ def plane_crossings(board: pcbnew.BOARD, nets: set[str]) -> list[dict[str, objec
                     continue
                 reason = "plane_gap"
         x, y = _mm(point)
-        issues.append(
-            {
-                "net": track.GetNetname(),
-                "layer": board.GetLayerName(side),
-                "reference": net,
-                "reference_layer": reference,
-                "reason": reason,
-                "x_mm": x,
-                "y_mm": y,
-                "start_mm": _mm(track.GetStart()),
-                "end_mm": _mm(track.GetEnd()),
-            }
-        )
+        issue: dict[str, object] = {
+            "net": track.GetNetname(),
+            "layer": board.GetLayerName(side),
+            "reference": net,
+            "reference_layer": reference,
+            "reason": reason,
+            "x_mm": x,
+            "y_mm": y,
+            "start_mm": _mm(track.GetStart()),
+            "end_mm": _mm(track.GetEnd()),
+        }
+        if (
+            side == pcbnew.F_Cu
+            and stitches is not None
+            and (pair := _bridge(track, point, stitches, transitions))
+        ):
+            if stitched is not None:
+                stitched.append({**issue, "via_pair_mm": pair})
+            continue
+        issues.append(issue)
     return sorted(
         issues,
         key=lambda item: (item["net"], item["layer"], item["start_mm"], item["end_mm"]),
