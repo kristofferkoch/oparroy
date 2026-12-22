@@ -495,14 +495,27 @@ current, and mV-class against the 3V3 port's 3.2…3.4 V band
 (`design/ci_power.py`). 3 mW dissipation at the clip point, nothing
 against the 0603 rating.
 
-**Full scale, resolution, floor.** 50 mA → 4.1 mV × 200 = **0.82 V**
-output; the ADC clips only when the amp hits its VS−0.2 V ceiling, at
-~190 mA — inrush bursts above the nominal ceiling still register
-without saturating the interesting range. Resolution 0.805 mV/LSB →
-**49 µA/LSB** referred to the shunt; amp offset ±8 µV × 200 = ±1.6 mV
-≈ ±2 LSB. At the low end the ~4 mA MCU idle reads 66 mV, 3.3× the
-amp's 20 mV max swing-to-GND floor — the run/idle/sleep deltas stay
-above the nonlinearity.
+**Full scale, resolution, floor.** At 3.3 V with REF1 high and REF2
+low, the nominal zero is 1.65 V. The 82 mΩ shunt and gain of 200
+give 16.4 V/A. At 50 mA the output rises by 0.82 V to 2.47 V.
+The [INA241 swing allowance](../datasheets/INA241/notes/facts.md)
+of 0.2 V below the supply leaves 1.45 V of positive headroom, about
+**88 mA** under that load assumption. Include tolerances and reference
+error in the bench calibration. Large inrush events can saturate the
+readout. Resolution is 0.805 mV/LSB or **49 µA/LSB** referred to the
+shunt. The ±8 µV input offset contributes about ±2 LSB. An idle current
+of 4 mA adds 65.6 mV to mid-rail.
+
+**Input settling.** The [ngspice acquisition test](../tests/test_ci_acquisition.py)
+takes R232 and C61 from the solved design. It connects the
+[ADC sampling network](../datasheets/ADCS7476/notes/facts.md#analog-input-drive-ds-811)
+to a precharged input with a full-scale initial difference. With 47 Ω
+and 1 nF, the sample capacitor misses the target by 0.030 LSB after
+400 ns for an ideal source. Adding 10 Ω gives 0.125 LSB. Adding 47 Ω
+gives 1.756 LSB and fails the half-LSB target. These are sensitivity
+cases. Verify amplifier output impedance, dynamic settling, rail noise
+and the actual track interval from the 13th rising edge to the next
+sample before relying on 12-bit acquisition.
 
 **Capture model.** USB full-speed cannot stream 1 MS/s × 12 bit
 continuously, so the supervisor burst-captures to SRAM: 264 kB at
