@@ -36,6 +36,21 @@ def _geometry(board: Board) -> Counter[tuple[object, ...]]:
     return items
 
 
+def _copy_library(reference: Path, directory: Path) -> None:
+    """Keep KIPRJMOD-relative Oparroy footprints resolvable outside boards/ci."""
+    table = reference.with_name("fp-lib-table")
+    if not table.is_file():
+        table = _SOURCE.with_name("fp-lib-table")
+    content = table.read_text()
+    location = "Oparroy.pretty"
+    source = table.parent / location
+    if "${KIPRJMOD}/../lib/Oparroy.pretty" in content:
+        source = table.parent.parent / "lib" / location
+        content = content.replace("${KIPRJMOD}/../lib/", "${KIPRJMOD}/")
+    shutil.copytree(source, directory / location)
+    (directory / table.name).write_text(content)
+
+
 def _render_and_check(output: Path) -> None:
     cli = shutil.which("kicad-cli")
     if not cli:
@@ -94,6 +109,10 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         else None
         for pair in rules.differential_pairs
     }
+    for footprint in board.footprints:
+        for pad in footprint.pads:
+            if pad.net:
+                lengths.setdefault(pad.net, 0.0)
     original = parse_board(source.read_text())
     missing = _geometry(original) - _geometry(board)
     loaded = pcbnew.LoadBoard(str(output))
@@ -132,9 +151,14 @@ def main() -> int:
         default=_SOURCE,
         help="CI source with sibling project and placement map",
     )
-    parser.add_argument("--passes", type=int, default=4)
+    parser.add_argument("--passes", type=int, default=1)
     parser.add_argument("--timeout", type=float, default=1200)
+    parser.add_argument(
+        "--max-items", type=int, help="cap attempted items for a partial run"
+    )
     args = parser.parse_args()
+    if args.max_items is not None and args.max_items < 1:
+        parser.error("--max-items must be positive")
     if args.passes < 1 or args.timeout <= 0:
         parser.error("passes and timeout must be positive")
     directory: Path = args.directory.resolve()
@@ -146,6 +170,7 @@ def main() -> int:
         mapping = reference.with_name("placement-map.json")
         shutil.copyfile(project, output.with_suffix(".kicad_pro"))
         shutil.copyfile(mapping, directory / mapping.name)
+        _copy_library(reference, directory)
         source = args.candidate or reference
         metadata = {
             "input_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -157,7 +182,7 @@ def main() -> int:
             if args.candidate
             else {
                 "executable": "freerouting",
-                "options": router_options(args.passes),
+                "options": router_options(args.passes, args.max_items),
                 "timeout_seconds": args.timeout,
                 "lock_existing": True,
             },
@@ -170,8 +195,10 @@ def main() -> int:
                 output,
                 router="freerouting",
                 passes=args.passes,
+                max_items=args.max_items,
                 timeout=args.timeout,
                 lock_existing=True,
+                log=directory / "router.log",
             )
         _render_and_check(output)
         score = _score(output, reference)

@@ -46,13 +46,17 @@ def _check_output(source: Path, output: Path) -> None:
         raise RouteError(msg)
 
 
-def router_options(passes: int) -> list[str]:
+def router_options(passes: int, max_items: int | None = None) -> list[str]:
     """Return the exact options used for a routing run."""
-    return [
+    options = [
         f"--router.autorouter.max_passes={passes}",
         "--router.max_threads=1",
-        "--router.optimizer.item_selection_strategy=sequential",
+        "--router.fanout.max_passes=1",
+        "--router.optimizer.enabled=false",
     ]
+    if max_items is not None:
+        options.append(f"--router.autorouter.max_items={max_items}")
+    return options
 
 
 def _run_router(
@@ -60,9 +64,9 @@ def _run_router(
     dsn: Path,
     ses: Path,
     *,
-    passes: int,
+    options: list[str],
     timeout: float,
-) -> None:
+) -> str:
     executable = shutil.which(router)
     if executable is None:
         msg = f"router executable not found: {router}"
@@ -74,7 +78,7 @@ def _run_router(
         str(dsn),
         "-do",
         str(ses),
-        *router_options(passes),
+        *options,
     ]
     try:
         result = subprocess.run(  # noqa: S603 — explicit, resolved router executable
@@ -85,6 +89,9 @@ def _run_router(
             timeout=timeout,
             env={
                 **os.environ,
+                # Freerouting reads and writes user defaults on each launch.
+                "XDG_CONFIG_HOME": str(dsn.parent.resolve() / "config"),
+                "XDG_STATE_HOME": str(dsn.parent.resolve() / "state"),
                 "JAVA_TOOL_OPTIONS": "-Djava.awt.headless=true",
                 "DISPLAY": "",
                 "WAYLAND_DISPLAY": "",
@@ -93,10 +100,10 @@ def _run_router(
     except subprocess.TimeoutExpired as error:
         msg = f"router exceeded the {timeout:g} second timeout"
         raise RouteError(msg) from error
+    output = "\n".join(
+        part.strip() for part in (result.stdout, result.stderr) if part.strip()
+    )
     if result.returncode != 0:
-        output = "\n".join(
-            part.strip() for part in (result.stdout, result.stderr) if part.strip()
-        )
         msg = f"router exited {result.returncode}"
         if output:
             msg = f"{msg}:\n{output}"
@@ -104,6 +111,7 @@ def _run_router(
     if not ses.is_file() or ses.stat().st_size == 0:
         msg = f"router exited 0 but did not create a nonempty session: {ses}"
         raise RouteError(msg)
+    return output
 
 
 def _unconnected_count(board: pcbnew.BOARD) -> int:
@@ -120,6 +128,8 @@ def route(  # noqa: PLR0913 — independent router settings and paths
     passes: int,
     timeout: float,
     lock_existing: bool = False,
+    log: Path | None = None,
+    max_items: int | None = None,
 ) -> int:
     """Route source into output and return its reloaded unconnected-pair count."""
     _check_output(source, output)
@@ -144,7 +154,12 @@ def route(  # noqa: PLR0913 — independent router settings and paths
             raise RouteError(msg)
         _check_source(source, source_bytes)
 
-        _run_router(router, dsn, ses, passes=passes, timeout=timeout)
+        transcript = _run_router(
+            router, dsn, ses, options=router_options(passes, max_items), timeout=timeout
+        )
+        if log is not None:
+            with log.open("x") as stream:
+                stream.write(transcript + "\n")
         if not pcbnew.ImportSpecctraSES(board, str(ses)):
             msg = f"KiCad failed to import Specctra SES: {ses}"
             raise RouteError(msg)

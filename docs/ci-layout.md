@@ -38,8 +38,8 @@ a placement starting point, not a routed fabrication release.
 ## Autorouting round trip
 
 `boards/ci/freeroute.py` exports the placed board through pcbnew, runs the
-nix-provisioned Freerouting with its GUI and Java display access disabled and one
-optimizer thread, and imports the returned session into a separate candidate:
+nix-provisioned Freerouting with its GUI and Java display access disabled, one
+fanout pass and no optimizer, and imports the returned session into a separate candidate:
 
 ```sh
 python boards/ci/freeroute.py
@@ -119,12 +119,17 @@ Run from the repository root inside the nix shell. Use a fresh directory per
 candidate so a failed command cannot mix new files with an old score.
 
 ```sh
-uv run python -m boards.ci.score build/ci/baseline --passes 4 --timeout 1200
+uv run python -m boards.ci.score build/ci/baseline --passes 1 --timeout 1200
 ```
 
-The command locks existing tracks and vias in memory before DSN export. KiCad
+The baseline uses one fanout pass and one routing pass. The command
+isolates Freerouting settings in the temporary workspace and saves the
+router transcript as `router.log`. Use `--max-items 64` to bound a partial
+trial to 64 autorouter items after fanout. The command locks existing tracks
+and vias in memory before DSN export. KiCad
 marks them fixed in the DSN and retains them on session import. Each run saves
-a separate board, its project rules and placement map, refills zones with
+a separate board, project rules, placement map and local footprint library,
+refills zones with
 KiCad DRC, and plots each copper layer with the outline. Open the four SVGs
 from the top side. Compare candidates using these outputs:
 
