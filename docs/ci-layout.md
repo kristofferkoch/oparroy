@@ -260,7 +260,7 @@ Four-layer area and finish drive bare-board fabrication. Assembly cost is led
 by components, unique BOM/feeder lines, setup, and inspection; ordinary SMT
 joint count is comparatively cheap. Compaction saves board area and avoids the
 large-board surcharge but does not materially change the BOM. See the
-[five-board planning estimate](pcba-research.md#ci-board-size-and-cost-snapshot)
+[CI prototype quote](pcba-research.md#ci-prototype-quote)
 for the current snapshot and assumptions.
 
 ## Reserve both inner planes
