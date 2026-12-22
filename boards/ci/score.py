@@ -94,6 +94,36 @@ def _render_and_check(output: Path) -> None:
             raise RouteError(f"empty plot: {svg}")
 
 
+def via_land_conflicts(board: pcbnew.BOARD) -> list[str]:
+    """Return SMT lands touched by via drills, including same-net holes."""
+    pads = []
+    for pad in board.GetPads():
+        if pad.GetAttribute() == pcbnew.PAD_ATTRIB_SMD:
+            box = pad.GetBoundingBox()
+            pads.append(
+                (pad, box.GetLeft(), box.GetTop(), box.GetRight(), box.GetBottom())
+            )
+    conflicts = []
+    for via in board.GetTracks():
+        if not isinstance(via, pcbnew.PCB_VIA):
+            continue
+        position = via.GetPosition()
+        x, y = position.x, position.y
+        radius = via.GetDrillValue() // 2
+        for pad, left, top, right, bottom in pads:
+            if (
+                left - radius <= x <= right + radius
+                and top - radius <= y <= bottom + radius
+                and pad.HitTest(position, radius)
+            ):
+                ref = pad.GetParentFootprint().GetReference()
+                conflicts.append(
+                    f"{ref}.{pad.GetNumber()} at "
+                    f"({pcbnew.ToMM(x):g}, {pcbnew.ToMM(y):g}) mm"
+                )
+    return sorted(conflicts)
+
+
 def _score(output: Path, source: Path) -> dict[str, object]:
     drc = json.loads(output.with_name("drc.json").read_text())
     board = parse_board(output.read_text())
@@ -132,6 +162,7 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         "missing_source_tracks_or_vias": missing.total(),
         "filled_zones": len(zones),
         "vias": len(board.vias),
+        "via_land_conflicts": via_land_conflicts(loaded),
         "copper_mm": {k: round(v, 6) for k, v in lengths.items()},
         "total_copper_mm": round(sum(lengths.values()), 6),
         "usb_skew_mm": skew,
@@ -234,6 +265,7 @@ def main() -> int:
                 "violations",
                 "layout_issues",
                 "missing_source_tracks_or_vias",
+                "via_land_conflicts",
             )
         )
     )
