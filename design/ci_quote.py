@@ -21,6 +21,7 @@ from oparroy.dsl import PartRecord, Tier, ValueSource
 from oparroy.dsl.ir import natural_key
 from oparroy.dsl.parts_db import STOCK_MAX_AGE_DAYS
 
+_ASSEMBLIES = 3
 BOARD = Path(__file__).resolve().parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 _LAYERS = (
     "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,"
@@ -59,7 +60,9 @@ def source_for(value: str, footprint: str) -> PartRecord | ValueSource:
 
 def _inventory(fitted: dict[str, str], review: list[str]) -> None:
     today = datetime.now(UTC).date()
-    review.append("Committed stock snapshots for five boards before attrition")
+    review.append(
+        f"Committed stock snapshots for {_ASSEMBLIES} assemblies before attrition"
+    )
     for code, count in sorted(Counter(fitted.values()).items()):
         source = next(
             item
@@ -68,7 +71,7 @@ def _inventory(fitted: dict[str, str], review: list[str]) -> None:
             if item.lcsc == code
         )
         stock = source.stock
-        required = 5 * count
+        required = _ASSEMBLIES * count
         line = f"{code} {source.tier} need {required}"
         if stock is None:
             line += " CHECK unknown stock"
