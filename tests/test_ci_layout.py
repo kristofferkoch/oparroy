@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -23,6 +24,9 @@ from oparroy.dsl import (
     parse_board,
     parse_project,
 )
+
+if TYPE_CHECKING:
+    import pcbnew
 
 ROOT = Path(__file__).parent.parent
 PCB = ROOT / "boards" / "ci" / "oparroy-ci.kicad_pcb"
@@ -342,3 +346,45 @@ def test_supply_pads_reach_their_filled_planes() -> None:
             for pad in pads
             if pad.m_Uuid.AsString() not in reached
         ]
+
+
+def _assert_dvdd_connected(board: pcbnew.BOARD) -> None:
+    """Local bypasses can pass on separate islands of the core supply."""
+    mapping = json.loads(MAP.read_text(encoding="utf-8"))
+    ref = next(ref for ref, path in mapping.items() if path == "SUP/U1")
+    regulator = board.FindFootprintByReference(ref).FindPadByNumber("45")
+    assert regulator.GetNetname() == "SUP/dvdd"
+    board.BuildConnectivity()
+    connectivity = board.GetConnectivity()
+    reached = {
+        item.m_Uuid.AsString() for item in connectivity.GetConnectedItems(regulator)
+    }
+    isolated = [
+        (pad.GetParentFootprint().GetReference(), pad.GetNumber())
+        for pad in board.GetPads()
+        if pad.GetNetname() == "SUP/dvdd" and pad.m_Uuid.AsString() not in reached
+    ]
+    assert not isolated, f"SUP/dvdd pads disconnected from VREG_OUT: {isolated}"
+
+
+@pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_core_supply_reaches_vreg_out() -> None:
+    import pcbnew  # noqa: PLC0415 — KiCad dev shell only
+
+    _assert_dvdd_connected(pcbnew.LoadBoard(str(PCB)))
+
+
+@pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_core_supply_rejects_isolated_pad() -> None:
+    import pcbnew  # noqa: PLC0415 — KiCad dev shell only
+
+    board = pcbnew.LoadBoard(str(PCB))
+    # Keep the net assignment and move one core supply pin clear of all copper.
+    pin = next(
+        pad
+        for pad in board.GetPads()
+        if pad.GetNetname() == "SUP/dvdd" and pad.GetNumber() == "23"
+    )
+    pin.SetPosition(pcbnew.VECTOR2I_MM(-10, -10))
+    with pytest.raises(AssertionError, match=r"disconnected from VREG_OUT: .*'23'"):
+        _assert_dvdd_connected(board)
