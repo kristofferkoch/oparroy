@@ -164,6 +164,18 @@ def test_pcbnew_ingests_keepout_zones(tmp_path: Path) -> None:
     assert layers == {"F.Cu", "B.Cu"}
 
 
+def test_committed_boards_mark_dnp_footprints() -> None:
+    """Every value-DNP footprint on both boards carries KiCad's DNP flag."""
+    import pcbnew  # noqa: PLC0415 — dev-shell only, see the module docstring
+
+    ci_board = Path(__file__).parent.parent / "boards" / "ci" / "oparroy-ci.kicad_pcb"
+    for path in (_NODE_BOARD, ci_board):
+        board = pcbnew.LoadBoard(str(path))
+        dnps = [fp for fp in board.GetFootprints() if fp.GetValue() == "DNP"]
+        assert dnps, path
+        assert all(fp.IsDNP() for fp in dnps), path
+
+
 def test_pcbnew_loads_the_committed_node_board() -> None:
     import pcbnew  # noqa: PLC0415 — dev-shell only, see the module docstring
 

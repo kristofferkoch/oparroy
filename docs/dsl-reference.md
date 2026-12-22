@@ -31,7 +31,7 @@ are part of the suite (`--doctest-modules`).
 `Circuit(name, symbols)` — one captured circuit; `symbols` is a
 `SymbolTable` (a `lookup(ref: str) -> Symbol` protocol). Methods:
 
-- `part(ref, spec=None, *, symbol=None, value=None, footprint=None, note=None)` — place from a typed spec (places *and* wires) or a
+- `part(ref, spec=None, *, symbol=None, value=None, footprint=None, note=None, dnp=False)` — place from a typed spec (places *and* wires) or a
   `"Lib:Name"` symbol string (places unwired; wire with `connect`).
   `note` is a short human note for the layout author, emitted as the
   netlist comp's Comment field (pcbnew lands it as a footprint
@@ -39,7 +39,9 @@ are part of the suite (`--doctest-modules`).
   (`"decoupling cap for {U1}"`) and resolve to the annotated refdes at
   emission. Flattening prepends the note's instance path
   (`"T2: node MCU"`), so a tiled capture's copies stay distinguishable
-  after annotation renumbers refdes board-wide.
+  after annotation renumbers refdes board-wide. `dnp=True` marks a
+  do-not-populate part; emission adds KiCad's `(property (name "dnp"))`
+  so pcbnew imports it as the footprint's DNP attribute.
 - `net(name)` — declare an internal net.
 - `port(name, *, source=Limits|None, sink=Limits|None)` — declare an
   interface net; exempt from dangling-net checks; ranges feed the
@@ -74,8 +76,8 @@ Data types:
 - `Part` — `ref` (current name; the refdes after annotation),
   `identity` (capture name, what tstamps key on), `path` (instance
   path), `symbol`, `value` (a literal string, a `ValueRange`, a
-  `DividerHalf` marker, or a `Generator`), `footprint`, `note`, `pins`;
-  `pin(number)`, `unit(n)`, integer indexing (`part[1]`).
+  `DividerHalf` marker, or a `Generator`), `footprint`, `note`, `dnp`,
+  `pins`; `pin(number)`, `unit(n)`, integer indexing (`part[1]`).
 - `Interval(low, high)` — closed interval, inclusive containment.
   `Limits(voltage, current=None)` — a port's electrical ranges;
   `current` checked only when both sides declare it.
@@ -279,7 +281,8 @@ geographic renumbering back via the content-derived tstamps.
   symbols excluded; hierarchy survives as each comp's `sheetpath`; a
   part's `note` emits as the comp's Comment field with `{ref}`
   placeholders resolved to refdes (an unknown placeholder raises) —
-  subcircuit notes carry the instance-path prefix flattening gave them.
+  subcircuit notes carry the instance-path prefix flattening gave them;
+  a DNP part carries KiCad's `(property (name "dnp"))`.
 - `emit_spice(circuit, *, name=None, models=None, includes=(), params=None)`
   (`spice_emit.py`) — the ngspice DUT `.subckt`; only symbols with a
   declared binding emit (R, C, L, LED, BAT54S); the caller passes

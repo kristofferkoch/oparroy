@@ -679,7 +679,9 @@ class Part:
     placeholders naming sibling parts resolve to the annotated refdes
     at emission. Flattening prepends the note's capture location
     (``T2/PHY1: …``), so a tiled capture's copies stay distinguishable
-    after annotation renumbers refdes board-wide.
+    after annotation renumbers refdes board-wide. ``dnp`` is the
+    do-not-populate flag (``Circuit.part``'s ``dnp=``), emitted as
+    KiCad's ``dnp`` netlist property.
     """
 
     def __init__(  # noqa: PLR0913 — ref/symbol/value/footprint + identity/placement
@@ -701,6 +703,7 @@ class Part:
         self.partial_power_down: bool | None = None
         self.value_bin: ValueBin | None = None
         self.note: str | None = None
+        self.dnp = False
         self._identity = ref if identity is None else identity
         base = Placement() if placement is None else placement
         units = base.units
@@ -1482,6 +1485,7 @@ class Circuit:
         value: str | ValueRange | DividerHalf | Generator | None = None,
         footprint: str | None = None,
         note: str | None = None,
+        dnp: bool = False,
     ) -> Part:
         """Place a part, from a typed spec or a ``Lib:Name`` symbol.
 
@@ -1502,6 +1506,11 @@ class Circuit:
         refdes at emission, so the note survives re-annotation. On a
         tiled board the note reaches the netlist prefixed with its
         instance path (``T2: node MCU``), flattening's doing.
+
+        ``dnp`` marks the part do-not-populate: the KiCad netlist
+        carries the ``dnp`` property pcbnew's importer turns into the
+        footprint's DNP attribute, so BOM exports can exclude it
+        without relying on a magic ``Value`` string.
         """
         _reject_separator("part reference", ref)
         if isinstance(spec, str):
@@ -1521,6 +1530,7 @@ class Circuit:
                 raise DefinitionError(msg)
             placed = self._place(ref, self._symbols.lookup(symbol), value, footprint)
         placed.note = note
+        placed.dnp = dnp
         return placed
 
     def _place_typed(
@@ -2169,6 +2179,7 @@ class Circuit:
             placed.partial_power_down = part.partial_power_down
             placed.value_bin = part.value_bin
             placed.note = _flatten_note(part.note, self._parts, path)
+            placed.dnp = part.dnp
             for pin in part.pins:
                 if pin.net is not None:
                     nets[pin.net]._attach(placed.pin(pin.number))  # noqa: SLF001
@@ -2257,6 +2268,7 @@ class Circuit:
             placed.partial_power_down = part.partial_power_down
             placed.value_bin = part.value_bin
             placed.note = part.note
+            placed.dnp = part.dnp
             for pin in part.pins:
                 if pin.net is not None:
                     nets[pin.net]._attach(placed.pin(pin.number))  # noqa: SLF001

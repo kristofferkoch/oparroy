@@ -241,3 +241,43 @@ def test_note_unknown_ref_raises(symbols: StubSymbols) -> None:
     c.connect(n, r1[1], r1[2])
     with pytest.raises(DefinitionError, match="U9"):
         emit_netlist(c)
+
+
+def test_dnp_emits_kicad_dnp_property(symbols: StubSymbols) -> None:
+    # KiCad 10's netlist dialect carries DNP as an empty-valued "dnp"
+    # property; pcbnew's importer turns it into the footprint's DNP flag.
+    c = Circuit("emit", symbols)
+    r1 = c.part(
+        "R1",
+        symbol="Stub:R",
+        value="DNP",
+        footprint="StubFP:R_0603",
+        dnp=True,
+    )
+    r2 = c.part("R2", symbol="Stub:R", value="1k", footprint="StubFP:R_0603")
+    n = c.net("a")
+    c.connect(n, r1[1], r2[1])
+    rendered = emit_netlist(c)
+    comps = rendered.split('    (comp (ref "')[1:]
+    by_ref = {comp.split('"', 1)[0]: comp for comp in comps}
+    assert '(property (name "dnp"))' in by_ref["R1"]
+    assert '(property (name "dnp"))' not in by_ref["R2"]
+    assert rendered.count('(property (name "dnp"))') == 1
+
+
+def test_dnp_survives_flatten_and_rename(symbols: StubSymbols) -> None:
+    def child(c: Circuit) -> None:
+        c.part(
+            "r",
+            symbol="Stub:R",
+            value="DNP",
+            footprint="StubFP:R_0603",
+            dnp=True,
+        )
+
+    board = Circuit("emit", symbols)
+    board.instance("S1", child)
+    flat = board.flatten()
+    assert flat.parts["S1/r"].dnp is True
+    renamed = flat.renamed({"S1/r": "R9"})
+    assert renamed.parts["R9"].dnp is True
