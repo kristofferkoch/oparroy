@@ -134,9 +134,21 @@ def test_usb_width_guard_is_not_vacuous() -> None:
     )
 
 
-def test_external_usb_copper_stays_on_one_layer() -> None:
+def test_supervisor_signals_stay_connected_on_front_copper() -> None:
     board, _ = _board_and_rules()
-    nets = {"USB_DP", "USB_DM"}
+    nets = {
+        "USB_DP",
+        "USB_DM",
+        "SUP/usb_dp_r",
+        "SUP/usb_dm_r",
+        "SUP/xin",
+        "SUP/xout",
+        "SUP/xosc",
+        *(
+            f"SUP/qspi_{signal}"
+            for signal in ("ss", "sd0", "sd1", "sd2", "sd3", "sclk")
+        ),
+    }
     assert {segment.layer for segment in board.segments if segment.net in nets} == {
         "F.Cu"
     }
@@ -149,7 +161,8 @@ def test_external_usb_copper_stays_on_one_layer() -> None:
             for pad in fp.pads
             if pad.net == net
         ]
-        # Both receptacle orientations must reach the termination resistor.
+        # Include branches to the crystal loads, flash pulls and both USB orientations.
+        assert len(pads) > 1, net
         pending = [pads[0]]
         reached: set[Point] = set()
         while pending:
@@ -164,7 +177,9 @@ def test_external_usb_copper_stays_on_one_layer() -> None:
                     pending.append(segment.end)
                 if segment.end.distance(point) < tolerance:
                     pending.append(segment.start)
-        assert all(any(pad.distance(p) < tolerance for p in reached) for pad in pads)
+        assert all(any(pad.distance(p) < tolerance for p in reached) for pad in pads), (
+            net
+        )
 
 
 @pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")

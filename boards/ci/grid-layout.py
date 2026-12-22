@@ -170,7 +170,7 @@ def _tile_layout(  # noqa: PLR0915 — explicit deterministic part slots
     )
 
     if tile == 0:
-        place(f"{root}/FI1/SWAB", 37.0, 50.0)
+        place(f"{root}/FI1/SWAB", 36.0, 50.5)
         place(f"{root}/FI1/SWKA", 54.0, 51.0)
         place(f"{root}/FI1/SWWD", 54.0, 43.0)
         place(f"{root}/FI1/SWBV", 54.0, 38.0)
@@ -189,7 +189,7 @@ def _tile_layout(  # noqa: PLR0915 — explicit deterministic part slots
         place(f"{root}/WD1/Cs", 15.0, 48.0)
         place(f"{root}/WD1/Cp", 15.0, 43.0)
         place(f"{root}/WD1/D1", 22.0, 58.0)
-        place(f"{root}/WD1/Rb", 27.0, 43.0)
+        place(f"{root}/WD1/Rb", 21.0, 46.0)
         place(f"{root}/WD1/Rs", 20.0, 43.0)
     watchdog = sorted(
         path
@@ -213,6 +213,8 @@ def _tile_layout(  # noqa: PLR0915 — explicit deterministic part slots
     for name, x in (("POT1", 10.0), ("SWA", 30.0), ("SWB", 45.0)):
         optional(f"{root}/{name}", x, 13.0, -base_angle if name == "POT1" else 0.0)
     optional(f"{root}/BZ1", 42.0, 11.0)
+    if tile == 0:
+        place("T0/RBZ", 32.9, 32.15, 90.0)
     optional(f"{root}/J1", 4.0, 13.0, 90.0)
 
     tile_scan = f"PLANE/{root}"
@@ -260,13 +262,15 @@ def _center_layout(layout: _Layout) -> None:
     sup_fi = sorted(path for path in layout.parts if path.startswith("SUP/FI1/"))
     layout.grid(sup_fi, xs=[34.0, 40.0, 46.0], ys=[78.0, 86.0, 94.0, 102.0])
     layout.place("SUP/U1", point(45.0, 52.5, 270.0))
-    layout.place("SUP/U2", point(58.0, 48.0, 90.0))
-    layout.place("SUP/X1", point(36.0, 50.0, 180.0))
-    layout.place("SUP/R5", point(39.5, 53.0, 90.0))
-    layout.place("SUP/C2", point(39.5, 49.6, -90.0))
+    layout.place("SUP/U2", point(56.45, 47.24, -45.0))
+    layout.place("SUP/X1", point(36.1, 49.5, 180.0))
+    layout.place("SUP/R1", point(59.5, 43.87))
+    layout.place("SUP/R2", point(61.0, 45.4))
+    layout.place("SUP/R5", point(38.85, 52.6, 180.0))
+    layout.place("SUP/C2", point(39.5, 50.0, 90.0))
     layout.place("SUP/C3", point(32.9, 50.6, 90.0))
-    layout.place("SUP/R6", point(51.0, 50.5))
-    layout.place("SUP/R7", point(51.0, 48.0))
+    layout.place("SUP/R6", point(60.3, 56.0, 90.0))
+    layout.place("SUP/R7", point(58.4, 56.0, 90.0))
     layout.place("SUP/Rat", point(50.0, 72.0))
     layout.place("SUP/Rbr", point(54.0, 76.0))
     layout.place("SUP/Rar", point(58.0, 72.0))
@@ -274,21 +278,21 @@ def _center_layout(layout: _Layout) -> None:
     layout.place("SUP/Dat", point(12.0, 84.0))
     layout.place("SUP/Dbr", point(16.0, 84.0))
     sup_caps = {
-        "C_adc": (32.0, 48.0),
-        "C_dvdd23": (60.0, 56.0),
-        "C_dvdd50": (53.0, 44.0),
-        "C_io1": (33.0, 58.0),
-        "C_io10": (37.0, 58.0),
-        "C_io22": (41.0, 68.0),
-        "C_io33": (66.0, 58.0),
-        "C_io42": (62.0, 66.0),
-        "C_io49": (54.0, 56.0),
-        "C_usb": (54.0, 53.8),
-        "C_vreg_in": (57.8, 53.6),
-        "C_vreg_out": (52.0, 60.0),
+        "C_adc": (49.95, 59.25, -90),
+        "C_dvdd23": (38.975, 54.4, 180),
+        "C_dvdd50": (51.95, 52.5, 0),
+        "C_io1": (48.375, 46.8, 0),
+        "C_io10": (43.225, 45.9, 180),
+        "C_io22": (38.975, 56.2, 180),
+        "C_io33": (44.375, 57.85, 0),
+        "C_io42": (47.6, 57.8, 180),
+        "C_io49": (53.04, 55.425, -90),
+        "C_usb": (51.55, 56.175, -90),
+        "C_vreg_in": (51.5, 59.25, -90),
+        "C_vreg_out": (49.95, 56.1, -90),
     }
-    for cap, (x, y) in sup_caps.items():
-        layout.place(f"SUP/{cap}", point(x, y))
+    for cap, coords in sup_caps.items():
+        layout.place(f"SUP/{cap}", point(*coords))
     sup_rest = sorted(
         path
         for path in layout.parts
@@ -525,7 +529,7 @@ def _validate(board: pcbnew.BOARD, usb: pcbnew.FOOTPRINT) -> None:
         ):
             msg = f"{footprint.GetReference()} lies outside the board outline"
             raise RuntimeError(msg)
-        boxes.append((footprint.GetReference(), box))
+        boxes.append((footprint, box))
     overlaps = []
     for index, (ref_a, a) in enumerate(boxes):
         for ref_b, b in boxes[index + 1 :]:
@@ -535,7 +539,13 @@ def _validate(board: pcbnew.BOARD, usb: pcbnew.FOOTPRINT) -> None:
                 and a.GetTop() < b.GetBottom()
                 and a.GetBottom() > b.GetTop()
             ):
-                overlaps.append(f"{ref_a}/{ref_b}")
+                # A rotated body can leave large empty corners in its box.
+                # Keep the conservative box check if either courtyard is absent.
+                ca = ref_a.GetCourtyard(pcbnew.F_CrtYd)
+                cb = ref_b.GetCourtyard(pcbnew.F_CrtYd)
+                if ca.OutlineCount() and cb.OutlineCount() and not ca.Collide(cb):
+                    continue
+                overlaps.append(f"{ref_a.GetReference()}/{ref_b.GetReference()}")
     if overlaps:
         msg = f"{len(overlaps)} footprint overlaps: {', '.join(overlaps[:30])}"
         raise RuntimeError(msg)
@@ -1326,6 +1336,74 @@ def _add_zones(routing: _Routing) -> None:
         routing.zone(name, None, all_layers, rectangle, keepout=True)
 
 
+def _add_supervisor_power(routing: _Routing) -> None:
+    """Keep each RP2040 bypass tied to its own supply pin."""
+    point = _Point
+
+    def pad(pin: str) -> _Point:
+        pinpad = routing.parts["SUP/U1"].FindPadByNumber(pin)
+        return point(*pcbnew.ToMM(pinpad.GetPosition()))
+
+    def capacitor(name: str, net: str, gnd: _Point) -> _Point:
+        path = f"SUP/C_{name}"
+        routing.segment("GND", routing.pads(path, "GND")[0], gnd)
+        routing.via(gnd)
+        return routing.pads(path, net)[0]
+
+    def bypass(
+        name: str, pin: str, via: _Point, gnd: _Point, back: _Point | None = None
+    ) -> None:
+        land = capacitor(name, "3V3", gnd)
+        routing.segment("3V3", pad(pin), via)
+        routing.via(via, "3V3")
+        if back is not None:
+            routing.segment("3V3", via, back, 0.5, pcbnew.B_Cu)
+            routing.via(back, "3V3")
+        routing.segment("3V3", back or via, land, 0.5)
+
+    # Take the outer escapes directly to their capacitors. Cross the
+    # oscillator and USB routing on the back for the remaining pins.
+    bypass("io1", "1", point(47.6, 47.79), point(49.15, 47.8))
+    bypass("io10", "10", point(44.18, 47.2), point(42.45, 44.9))
+    bypass("io33", "33", point(44, 56.95), point(45.15, 56.95))
+    bypass("io42", "42", point(47.6, 56.95), point(46.825, 56.85))
+    bypass("io22", "22", point(42.6, 52.7), point(37.1, 56.2), point(40.8, 56.2))
+    bypass("io49", "49", point(49.475, 52.92), point(54, 56.725), point(51.55, 54.55))
+    bypass("usb", "48", point(49.475, 52.92), point(52.45, 57.45), point(51.55, 54.55))
+    bypass("adc", "43", point(47.05, 55.05), point(49.95, 61.0), point(50.725, 57.65))
+    bypass(
+        "vreg_in", "44", point(47.05, 55.05), point(51.5, 61.0), point(50.725, 57.65)
+    )
+
+    # Keep the regulator output and both core bypasses on the front.
+    # The back trace distributes DVDD under the package.
+    net = "SUP/dvdd"
+    west = point(40.62, 53.1)
+    east = point(47.15, 52.3)
+    regulator = point(47.15, 54.3)
+    for via in (west, east, regulator):
+        routing.via(via, net)
+    dvdd23 = capacitor("dvdd23", net, point(37.1, 54.4))
+    dvdd50 = capacitor("dvdd50", net, point(53.7, 52.5))
+    vreg_out = capacitor("vreg_out", net, point(50.75, 56.725))
+    routing.polyline(net, [pad("23"), west, dvdd23], 0.3)
+    routing.polyline(net, [east, pad("50"), point(50.975, 52.3), dvdd50], 0.3)
+    routing.polyline(
+        net,
+        [regulator, pad("45"), point(49.1, 54.3), point(49.95, 55.15), vreg_out],
+        0.3,
+    )
+    routing.polyline(
+        net,
+        [west, point(41.8, 49.7), point(43.35, 49.7), point(44.85, 51.2), east],
+        0.3,
+        pcbnew.B_Cu,
+    )
+    routing.polyline(
+        net, [east, point(46.15, 52.3), point(46.15, 54.3), regulator], 0.3, pcbnew.B_Cu
+    )
+
+
 def _add_decoupling(routing: _Routing) -> None:
     for tile in range(8):
         for cap in ("C1", "C2"):
@@ -1343,23 +1421,7 @@ def _add_decoupling(routing: _Routing) -> None:
         "OBS1",
     ):
         routing.decoupling(f"PLANE/{stage}/C1", f"PLANE/{stage}/U1", "3V3")
-    for cap in (
-        "C_vreg_out",
-        "C_adc",
-        "C_dvdd50",
-        "C_dvdd23",
-        "C_io1",
-        "C_io10",
-        "C_io22",
-        "C_io33",
-        "C_io42",
-        "C_io49",
-        "C_usb",
-        "C_vreg_in",
-        "C_vreg_out",
-    ):
-        supply = "SUP/dvdd" if cap in {"C_dvdd23", "C_dvdd50", "C_vreg_out"} else "3V3"
-        routing.decoupling(f"SUP/{cap}", "SUP/U1", supply)
+    _add_supervisor_power(routing)
     routing.decoupling("PWR/Cin", "PWR/U1", "5V")
     routing.decoupling("PWR/Cout", "PWR/U1", "3V3")
 
@@ -1452,10 +1514,11 @@ def _add_usb_routes(routing: _Routing) -> None:
             _Point(9.5, 107.0),
             _Point(26.0, 107.0),
             _Point(28.0, 105.0),
-            _Point(28.0, 47.875),
-            _Point(30.0, 45.875),
-            _Point(50.175, 45.875),
-            _Point(50.175, 48.0),
+            _Point(28.0, 64.05),
+            _Point(30.0, 62.05),
+            _Point(56.4, 62.05),
+            _Point(58.4, 60.05),
+            _Point(58.4, 56.825),
         ],
     )
     routing.polyline(
@@ -1466,32 +1529,136 @@ def _add_usb_routes(routing: _Routing) -> None:
             _Point(9.65, 107.35),
             _Point(26.145, 107.35),
             _Point(28.35, 105.145),
-            _Point(28.35, 48.02),
-            _Point(30.145, 46.225),
-            _Point(49.25, 46.225),
-            _Point(49.25, 49.575),
-            _Point(50.175, 50.5),
+            _Point(28.35, 64.195),
+            _Point(30.145, 62.4),
+            _Point(56.545, 62.4),
+            _Point(58.75, 60.195),
+            _Point(58.75, 59.375),
+            _Point(60.3, 57.825),
+            _Point(60.3, 56.825),
         ],
     )
     routing.polyline(
         "SUP/usb_dp_r",
         [
-            _Point(51.825, 50.5),
-            _Point(51.825, 52.5),
-            _Point(50.825, 53.5),
+            _Point(60.3, 55.175),
+            _Point(60.3, 54.8),
+            _Point(59.0, 53.5),
             _Point(48.4375, 53.5),
         ],
     )
     routing.polyline(
         "SUP/usb_dm_r",
         [
-            _Point(51.825, 48.0),
-            _Point(52.5, 48.675),
-            _Point(52.5, 52.79),
-            _Point(51.39, 53.9),
+            _Point(58.4, 55.175),
+            _Point(58.4, 54.7),
+            _Point(57.6, 53.9),
             _Point(48.4375, 53.9),
         ],
     )
+
+
+def _add_supervisor_signals(routing: _Routing) -> None:
+    """Escape the flash in pin order and keep the oscillator loop on F.Cu."""
+
+    def trace(name: str, *points: tuple[float, float]) -> None:
+        routing.polyline(f"SUP/{name}", [_Point(x, y) for x, y in points])
+
+    trace(
+        "xin",
+        (41.5625, 51.9),
+        (40.625, 51.9),
+        (39.5, 50.775),
+        (38.9, 50.775),
+        (38.9, 50.15),
+        (37.4, 48.65),
+        (37.2, 48.65),
+    )
+    trace("xout", (41.5625, 52.3), (39.975, 52.3), (39.675, 52.6))
+    trace(
+        "xosc",
+        (38.025, 52.6),
+        (37.25, 52.6),
+        (35, 50.35),
+        (34.8, 50.35),
+        (33.775, 51.375),
+        (32.9, 51.375),
+    )
+    # Keep QSPI on F.Cu. The clock and SD3 wrap around flash pad 5.
+    trace(
+        "qspi_ss",
+        (48.4375, 49.9),
+        (49.04, 49.9),
+        (50.31, 48.63),
+        (50.31, 43.316216),
+        (51.01, 42.616216),
+        (54.520293, 42.616216),
+        (55.260293, 43.356216),
+        (55.774077, 43.87),
+        (58.675, 43.87),
+        (60.175, 45.37),
+        (60.175, 45.4),
+    )
+    trace(
+        "qspi_sd1",
+        (48.4375, 50.3),
+        (49.2, 50.3),
+        (50.79, 48.71),
+        (50.79, 44.214242),
+        (51.49, 43.514242),
+        (53.622267, 43.514242),
+        (54.362267, 44.254242),
+    )
+    trace(
+        "qspi_sd2",
+        (48.4375, 50.7),
+        (49.36, 50.7),
+        (51.27, 48.79),
+        (51.27, 45.112267),
+        (51.97, 44.412267),
+        (52.724242, 44.412267),
+        (53.464242, 45.152267),
+    )
+    trace(
+        "qspi_sd0",
+        (48.4375, 51.1),
+        (49.52, 51.1),
+        (50.32, 50.3),
+        (56.815923, 50.3),
+        (57.639707, 51.123784),
+    )
+    trace(
+        "qspi_sclk",
+        (48.4375, 51.5),
+        (49.68, 51.5),
+        (50.48, 50.7),
+        (55.55, 50.7),
+        (57.14, 52.29),
+        (58.717733, 52.29),
+        (59.457733, 51.55),
+        (59.457733, 51.145758),
+        (58.537733, 50.225758),
+    )
+    trace(
+        "qspi_sd3",
+        (48.4375, 51.9),
+        (49.84, 51.9),
+        (50.64, 51.1),
+        (55.1, 51.1),
+        (56.75, 52.75),
+        (58.995758, 52.75),
+        (60.355758, 51.39),
+        (60.355758, 50.247733),
+        (59.435758, 49.327733),
+    )
+
+    for net, pin, via in (
+        ("GND", _Point(52.566216, 46.050293), _Point(53.666216, 47.150293)),
+        ("3V3", _Point(60.333784, 48.429707), _Point(59.233784, 47.329707)),
+        ("3V3", _Point(61.825, 45.4), _Point(61.825, 46.42)),
+    ):
+        routing.segment(net, pin, via, 0.5)
+        routing.via(via, net)
 
 
 def _add_power_entry(routing: _Routing) -> None:
@@ -1514,6 +1681,8 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     routing = _Routing(board, mapping)
     _add_zones(routing)
     _add_usb_routes(routing)
+    _add_supervisor_signals(routing)
+    routing.segment("T0/buzzer", _Point(40.3625, 42.975), _Point(42.9, 42.975))
     _add_power_entry(routing)
     _add_tap_routes(routing)
     _add_decoupling(routing)

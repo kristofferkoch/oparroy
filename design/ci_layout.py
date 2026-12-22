@@ -73,7 +73,10 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                     refs[path],
                     refs[f"T{tile}/U1"],
                     supply,
+                    max_distance_mm=10 if cap == "C2" else 8.5,
                     max_supply_length_mm=24 if cap == "C2" else 16,
+                    max_supply_squares=72 if cap == "C2" else 45,
+                    max_supply_vias=2,
                 )
             )
         for cap, target in (("CIM", "UIM"), ("CAD1", "UAD"), ("CAD2", "UAD")):
@@ -86,7 +89,10 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                     refs[path],
                     refs[f"T{tile}/FI1/{target}"],
                     "3V3",
+                    max_distance_mm=11,
                     max_supply_length_mm=16,
+                    max_supply_squares=32,
+                    max_supply_vias=2,
                 )
             )
     for stage in _SCAN_STAGES:
@@ -97,15 +103,19 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                 refs[path],
                 refs[f"PLANE/{stage}/U1"],
                 "3V3",
+                max_distance_mm=12 if stage.startswith("OBS") else 5.5,
                 max_supply_length_mm=15,
+                max_supply_squares=30,
+                max_supply_vias=2,
             )
         )
-    # Placement and routing budgets for the supervisor. Allow a 3 mm
-    # detour at the placement limit and one excursion to another layer.
-    # 32 squares allows 8 mm at 0.25 mm or short fine-pitch escapes.
+    # Preserve direct core-rail paths and the four front-side IO escapes.
+    # Other 3V3 paths cross USB or the oscillator on the back.
     for cap, pin in _SUPERVISOR_CAPS.items():
         path = f"SUP/{cap}"
-        supply = "SUP/dvdd" if cap in {"C_dvdd23", "C_dvdd50", "C_vreg_out"} else "3V3"
+        core = pin in {"23", "45", "50"}
+        supply = "SUP/dvdd" if core else "3V3"
+        front = core or pin in {"1", "10", "33", "42"}
         decoupling.append(
             DecouplingRule(
                 f"{path} local bypass",
@@ -113,10 +123,11 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                 refs["SUP/U1"],
                 supply,
                 target_pin=pin,
-                max_distance_mm=5,
-                max_supply_length_mm=8,
-                max_supply_squares=32,
-                max_supply_vias=2,
+                max_distance_mm=3 if core else 5,
+                max_supply_length_mm=3 if core else 8,
+                max_supply_squares=10 if core else 20,
+                max_supply_vias=0 if front else 2,
+                max_ground_length_mm=1.25,
                 escape_width_mm=0.2 if supply == "3V3" else None,
                 max_escape_mm=2.0,
             )
@@ -130,7 +141,10 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                 refs[path],
                 refs["PWR/U1"],
                 supply,
+                max_distance_mm=8 if cap == "Cin" else 10.5,
                 max_supply_length_mm=15,
+                max_supply_squares=30,
+                max_supply_vias=2,
             )
         )
 
