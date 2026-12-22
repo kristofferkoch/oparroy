@@ -689,7 +689,7 @@ PARTS = PartsDb(
             kind="connector",
             lcsc="C2894897",
             symbol="Connector:USB_C_Receptacle_USB2.0_16P",
-            footprint="Connector_USB:USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A",
+            footprint="Oparroy:USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A_PowerLand1.22mm",
             value="HC-TYPE-C-16P-01A",
             tier=Tier.EXTENDED,
             stock=Stock(
@@ -705,6 +705,8 @@ PARTS = PartsDb(
                 "(5 A VBUS, 20 V max; the drawing's pin table matches "
                 "the KiCad symbol/footprint pair pad for pad — "
                 "datasheets/HC-TYPE-C-16P-01A/notes/facts.md). "
+                "The project footprint shortens GND and VBUS lands at "
+                "the locating holes (design/ci_power.py). "
                 "Extended tier — no Basic USB-C receptacle exists. "
                 "Rejected: Korean Hroparts TYPE-C-31-M-12 (C165948 — "
                 "362,485 in stock but $0.1879 @5, 2.2x the price; its "

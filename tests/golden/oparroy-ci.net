@@ -530,7 +530,7 @@
       (tstamps "8de48a2a-dc70-5b01-857c-8162fa10387c"))
     (comp (ref "J2")
       (value "HC-TYPE-C-16P-01A")
-      (footprint "Connector_USB:USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A")
+      (footprint "Oparroy:USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A_PowerLand1.22mm")
       (sheetpath (names "/PWR/") (tstamps "/a360f9d3-80b0-567c-ae7b-17438ad8e8d3/"))
       (tstamps "99ef8808-26a2-58c3-9237-77d35ceb6635"))
     (comp (ref "J3")

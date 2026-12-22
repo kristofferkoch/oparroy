@@ -8,6 +8,8 @@ ingests; regenerate it from the dev shell with:
 
 from __future__ import annotations
 
+import dataclasses
+import os
 from pathlib import Path
 
 from design.ci_power import CiPower, capture
@@ -16,9 +18,11 @@ from oparroy.dsl import (
     Interval,
     KiCadLibraries,
     Limits,
+    Point,
     Severity,
     check,
     emit_netlist,
+    parse_board,
     raise_on_errors,
 )
 
@@ -79,6 +83,30 @@ def test_receptacle_wiring(kicad_libs: KiCadLibraries) -> None:
         "Cout.2",
         "U1.1",
     } == nets["GND"]
+
+
+def test_receptacle_only_trims_power_lands(kicad_libs: KiCadLibraries) -> None:
+    """Preserve the locating holes, shield slots, signal pads and outer toes."""
+    original = "USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A"
+    variant = f"{original}_PowerLand1.22mm"
+    assert capture(kicad_libs).parts["J1"].footprint == f"Oparroy:{variant}"
+    stock = Path(os.environ["OPARROY_KICAD_FOOTPRINT_DIR"]) / "Connector_USB.pretty"
+    project = Path(os.environ["OPARROY_PROJECT_FOOTPRINT_DIR"]) / "Oparroy.pretty"
+    source = (stock / f"{original}.kicad_mod").read_text(encoding="utf-8")
+    target = (project / f"{variant}.kicad_mod").read_text(encoding="utf-8")
+    # Library footprints have no board position. Place both at the origin.
+    placed = [text.rstrip()[:-1] + "(at 0 0))" for text in (source, target)]
+    before, after = parse_board(f"(kicad_pcb (layers) {' '.join(placed)})").footprints
+    power = {"A1", "A4", "A9", "A12", "B1", "B4", "B9", "B12"}
+    for pad, actual in zip(before.pads, after.pads, strict=True):
+        if pad.number in power:
+            assert pad.size == Point(0.6, 1.3)
+            assert pad.at == Point(pad.at.x, -3.745)
+            assert actual == dataclasses.replace(
+                pad, at=Point(pad.at.x, -3.785), size=Point(0.6, 1.22)
+            )
+        else:
+            assert actual == pad
 
 
 def test_regulator_drives_3v3(kicad_libs: KiCadLibraries) -> None:
