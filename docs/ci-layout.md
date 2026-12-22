@@ -111,6 +111,20 @@ issues. The current real-KiCad baseline is 275 violations: 112 silk overlap,
 499 unconnected items remain for general autorouting.
 This is the optimization baseline, not a fabrication release.
 
+## Interactive routing candidates
+
+`boards/ci/candidates/` preserves the two independent KiCad editing sessions as
+geometry inputs for autorouting and optimization:
+
+- `interactive.kicad_pcb` contains the broader interactive routing session;
+  `interactive.kicad_pro` preserves its accompanying design-rule edits.
+- `interactive-t0.kicad_pcb` contains the boundary-tile cleanup, including
+  direct 45° routes and local placement adjustments.
+
+These candidates are fixed snapshots. The placement and critical-routing
+generator owns only `boards/ci/oparroy-ci.kicad_pcb`; transfer accepted geometry
+into deterministic routing rules before promoting it to that board.
+
 ## Scan-chain mapping freedom
 
 The scan chain's logical signals do not require a particular physical stage
