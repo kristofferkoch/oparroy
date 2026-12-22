@@ -35,7 +35,8 @@ vendored datasheet notes and the KiCad symbols:
 
 The sourcing rows live in the parts DB (``design/parts_db.py``);
 the classes here stay capture-local, like ``design/phy_frontend.py``
-keeps its ``Sn74lvc1g3157``.
+keeps its ``Sn74lvc1g3157`` pin map (bound to the parts DB's UMW
+record there).
 """
 
 from __future__ import annotations

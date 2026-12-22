@@ -102,7 +102,8 @@ pull-down park against a real floating conductor — a long reel at the
 boundary pair — with crosstalk from adjacent conductors.
 
 Part selection: **SN74LVC1G3157 everywhere** — already a stocked BOM
-line in two vendors (parts DB: TI C10426, UMW C3040658), datasheet
+line in two vendors (parts DB: UMW C3040658 is the bound line, TI
+C10426 the second source), datasheet
 extracted, spice model in `circuits/lib/`, and its 7 Ω is already
 inside the §2 measured baseline (tb_decode swept the inserted-switch
 path). 42 switches for the tile-side segment wires (7 tiles × 2 wires ×

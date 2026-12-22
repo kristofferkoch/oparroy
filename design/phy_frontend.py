@@ -41,6 +41,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 from design.bins import R0603, TvsSod323
+from design.parts_db import PARTS
 from oparroy.dsl import (
     Circuit,
     DividerSpec,
@@ -54,7 +55,7 @@ if TYPE_CHECKING:
     from oparroy.dsl import Net
 
 
-class Sn74lvc1g3157(TypedPart):
+class _Sn74lvc1g3157(TypedPart):
     """SN74LVC1G3157 SPDT analog switch (SOT-23-6, SCES424O §4).
 
     ``a`` is the common, ``b1`` the S-low throw (bypass default),
@@ -70,7 +71,7 @@ class Sn74lvc1g3157(TypedPart):
         "vcc": "5",
         "s": "6",
     }
-    default_value = "SN74LVC1G3157"
+    default_value = "74LVC1G3157"
     default_footprint = "Package_TO_SOT_SMD:SOT-23-6"
 
     def __init__(  # noqa: PLR0913 — one keyword per physical pin
@@ -90,6 +91,14 @@ class Sn74lvc1g3157(TypedPart):
             footprint,
             {"a": a, "b1": b1, "b2": b2, "s": s, "vcc": vcc, "gnd": gnd},
         )
+
+
+#: The board's one 3157 BOM line: bound to the stocked UMW record so the
+#: PHY bypass switch and the scan-plane mux trees share the instrumentation
+#: switches' LCSC number and value (design/ci_instrumentation.py).
+Sn74lvc1g3157 = PARTS.bind(
+    "sn74lvc1g3157-umw", _Sn74lvc1g3157, class_name="Sn74lvc1g3157"
+)
 
 
 class Sn74lvc1g17(TypedPart):

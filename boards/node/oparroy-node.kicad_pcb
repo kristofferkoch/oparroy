@@ -2036,7 +2036,7 @@
 				)
 			)
 		)
-		(property "Value" "SN74LVC1G3157"
+		(property "Value" "74LVC1G3157"
 			(at 0 2.4 0)
 			(layer "F.Fab")
 			(uuid "f9d272c4-65a8-43b3-8cec-585373804ab5")

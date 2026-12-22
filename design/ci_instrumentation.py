@@ -166,7 +166,7 @@ class _FiSwitch(TypedPart):
 #: the ADC are the measurement tile's §12 chain (extras of its F8
 #: record — extras need only a value for the proof's EXTRA_LOADING
 #: residual, which the DB bindings carry).
-FiSwitch = PARTS.bind("sn74lvc1g3157-ti", _FiSwitch, class_name="FiSwitch")
+FiSwitch = PARTS.bind("sn74lvc1g3157-umw", _FiSwitch, class_name="FiSwitch")
 PowerCutFet = PARTS.bind("ao3401a", Ao3401a, class_name="PowerCutFet")
 ButtonFet = PARTS.bind("2n7002", N2n7002, class_name="ButtonFet")
 SenseAmp = PARTS.bind("csa-ina241a5", Ina241a5, class_name="SenseAmp")

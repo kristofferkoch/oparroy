@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from design import parts_db, watchdog_chargepump
+from design import ci_instrumentation, parts_db, phy_frontend, watchdog_chargepump
 from oparroy.dsl import (
     Bat54s,
     Circuit,
@@ -325,3 +325,11 @@ def test_seed_records_resolve_against_kicad_libraries(
     for record in parts_db.PARTS.records:
         assert kicad_libs.lookup(record.symbol).ref == record.symbol, record.name
         assert kicad_libs.exists(record.footprint), record.name
+
+
+def test_3157_bindings_share_the_stocked_record() -> None:
+    record = parts_db.PARTS.find("sn74lvc1g3157-umw")
+    for bound in (phy_frontend.Sn74lvc1g3157, ci_instrumentation.FiSwitch):
+        assert bound.symbol == record.symbol
+        assert bound.default_value == record.value
+        assert bound.default_footprint == record.footprint
