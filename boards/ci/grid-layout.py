@@ -750,6 +750,10 @@ class _Routing:
             layer_set.addLayer(layer)
         zone.SetLayerSet(layer_set)
         zone.SetZoneName(name)
+        if name in {"ground-return", "board-3v3"}:
+            zone.SetLocalClearance(pcbnew.FromMM(0.15))
+            zone.SetMinThickness(pcbnew.FromMM(0.15))
+            zone.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
         zone.SetNetCode(0 if net is None else self.board.FindNet(net).GetNetCode())
         zone.SetIsRuleArea(keepout)
         zone.SetDoNotAllowTracks(False)  # noqa: FBT003 — pcbnew API
@@ -1118,17 +1122,122 @@ class _Routing:
         else:
             self.route(net, start, start_via, width)
         self.via(start_via, net)
-        if grid:
-            self.back_route(
-                net, start_via, end_via, width, orthogonal=escape_width != width
-            )
-        else:
-            self.segment(net, start_via, end_via, width, pcbnew.B_Cu)
+        self.join_vias(
+            net, start_via, end_via, width, grid=grid, orthogonal=escape_width != width
+        )
         self.via(end_via, net)
         if self.clear(net, end_via, end, 0.002):
             self.segment(net, end_via, end, escape_width)
         else:
             self.route(net, end_via, end, width)
+
+    def join_vias(  # noqa: PLR0913 — layer path and escape policy
+        self,
+        net: str,
+        start_via: _Point,
+        end_via: _Point,
+        width: float,
+        *,
+        grid: bool,
+        orthogonal: bool,
+    ) -> None:
+        if net == "SEG1_A":
+            # Leave space for the adjacent RP2040 supply escape.
+            self.polyline(
+                net,
+                [start_via, _Point(43.43, 55.4), _Point(43.43, 54.2), end_via],
+                width,
+                pcbnew.B_Cu,
+            )
+        elif grid:
+            self.back_route(net, start_via, end_via, width, orthogonal=orthogonal)
+        else:
+            self.segment(net, start_via, end_via, width, pcbnew.B_Cu)
+
+    def plane_fanout(self) -> None:
+        """Escape isolated surface lands to the two internal supply planes."""
+        for path, part in sorted(self.parts.items()):
+            for pad in part.Pads():
+                net = pad.GetNetname()
+                if (
+                    net not in {"GND", "3V3"}
+                    or pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH
+                ):
+                    continue
+                point = _Point(*pcbnew.ToMM(pad.GetPosition()))
+                self.activate_obstacles(point, point)
+                if any(
+                    other == net and point in (a, b)
+                    for other, a, b, _, _ in self.active_tracks
+                ):
+                    continue
+                width = 0.2 if net == "GND" or path == "SUP/U1" else 0.5
+                if not self.escape_supply(point, net, width):
+                    msg = f"no plane escape for {path}.{pad.GetNumber()} ({net})"
+                    raise RuntimeError(msg)
+        self.active_tracks = self.track_obstacles
+        self.active_pads = self.pad_obstacles
+
+    def escape_supply(self, point: _Point, net: str, width: float) -> bool:
+        reuse_distance = 1.8
+        via_pitch = 0.8
+        vias = [(name, a) for name, a, _, _, layer in self.active_tracks if layer == -1]
+        for name, via in sorted(vias, key=lambda item: point.distance(item[1])):
+            if (
+                name == net
+                and point.distance(via) <= reuse_distance
+                and self.clear(net, point, via, width)
+            ):
+                self.segment(net, point, via, width)
+                return True
+        for radius in (
+            0.75,
+            0.9,
+            1.0,
+            1.15,
+            1.3,
+            1.5,
+            1.8,
+            2.0,
+            2.5,
+            3.0,
+            3.5,
+            4.0,
+            4.75,
+            5.0,
+            5.5,
+            6.0,
+            7.0,
+        ):
+            for dx, dy in (
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (-1, 1),
+                (1, -1),
+                (-1, -1),
+            ):
+                candidate = _Point(point.x + radius * dx, point.y + radius * dy)
+                if (
+                    self._via_off_pads(candidate, net)
+                    and all(candidate.distance(via) >= via_pitch for _, via in vias)
+                    and self.clear(net, candidate, candidate, 0.6)
+                    and self.clear(net, candidate, candidate, 0.6, pcbnew.B_Cu)
+                    and self.clear(net, point, candidate, width)
+                    and not any(
+                        z.GetIsRuleArea()
+                        and z.GetBoundingBox()
+                        .GetInflated(pcbnew.FromMM(0.31))
+                        .Contains(self.vector(candidate))
+                        for z in self.zones
+                    )
+                ):
+                    self.segment(net, point, candidate, width)
+                    self.via(candidate, net)
+                    return True
+        return False
 
     def ground_via(self, capacitor: str) -> None:
         ground = self.pads(capacitor, "GND")[0]
@@ -1408,7 +1517,16 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     _add_power_entry(routing)
     _add_tap_routes(routing)
     _add_decoupling(routing)
+    # Escape the TVS before routing its signal past the ground land.
+    routing.segment("GND", _Point(17.05, 31), _Point(17.05, 32.6))
+    routing.via(_Point(17.05, 32.6))
+    routing.polyline(
+        "3V3", [_Point(11.46, 26.8), _Point(11.46, 23.0), _Point(5.5, 23.0)], 0.5
+    )
+    routing.via(_Point(5.5, 23.0), "3V3")
+    routing.segment("GND", _Point(45, 52.5), _Point(42.4625, 51.5))
     _add_phy_routes(routing)
+    routing.plane_fanout()
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:

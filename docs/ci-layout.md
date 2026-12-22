@@ -96,7 +96,16 @@ without touching other routing objects:
   separate F.Cu 3V3 pour surrounds the regulator tab. Connector rule areas
   block vias. The boundary connectors also block pours. The USB connector
   allows pours to preserve the In1.Cu return under both data pins. The
-  candidate scoring step fills the zones.
+  candidate scoring step fills the zones. Both inner planes use solid
+  pad connections, 0.15 mm clearance and 0.15 mm minimum copper width.
+- Connect GND and 3V3 before exporting fixed copper. Reuse an accessible
+  same-net via within 1.8 mm or search radially for a new 0.60/0.30 mm
+  through via. Route the boundary TVS ground before its cable signal,
+  take the IDC supply between pad rows to clear the via keepout, and
+  bend the back-side boundary tap around the RP2040 pin 33 supply via.
+  After a fresh fill, the layout test requires every GND and 3V3 pad
+  to reach its plane and each plane to have a single filled outline.
+  Switched tile supplies and the RP2040 core rail are separate nets.
 - Every captured decoupling capacitor gets a bounded supply connection and a
   ground-plane via within 4 mm. Local PHY and power-entry routes use direct
   copper when clear and a deterministic 0.25 mm obstacle-avoiding grid path
