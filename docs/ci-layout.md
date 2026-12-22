@@ -272,6 +272,32 @@ bounding boxes to avoid drilling lands or cutting into return paths.
 The grid is a placement heuristic. Inspect the actual fills and return
 report before accepting a candidate.
 
+## Replay the fully routed review board
+
+From the repository root inside the dev shell, use fresh output paths.
+
+```sh
+mkdir -p build/ci-pcba
+uv run --frozen python -m boards.ci.replay build/ci-pcba/review.kicad_pcb
+uv run --frozen python -m boards.ci.score build/ci-pcba/review \
+  --candidate build/ci-pcba/review.kicad_pcb
+```
+
+The [score](#autorouted-baseline-and-score) exits 1 with 44 distant
+transfers on the baseline. Inspect the findings before using this board.
+Keep fabrication on hold. The filled KiCad 10.0.9 PCB has SHA-256 prefix
+`018706088915`.
+
+The [snapshot](../boards/ci/candidates/scan-route.txt) stores the extra
+escape, autorouted and hand-finished copper. Each `@ net` header starts a
+group. Track rows give `F|B width x1 y1 x2 y2 uuid` and through vias give
+`V diameter drill x y uuid`. Dimensions use integer nanometres. A trailing
+`locked` preserves a locked item. Replay regenerates the outer GND pours
+and stitching after adding the copper. The input hashes bind this route
+to one generated board. After placement or routing changes, review the
+delta against the new fixed tracks, recheck capture parity, refill and
+rescore before updating the hashes and regression baseline.
+
 ## Interactive routing candidates
 
 `boards/ci/candidates/` preserves the two independent KiCad editing sessions as
