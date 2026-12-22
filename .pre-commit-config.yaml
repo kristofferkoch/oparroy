@@ -82,6 +82,8 @@ repos:
 
     - id: lychee
       name: lychee link check
-      entry: lychee --config .lychee.toml --no-progress
+      entry: >-
+        bash -c 'exec lychee --config .lychee.toml --no-progress
+        --offline="${LYCHEE_OFFLINE:-false}" "$@"' --
       language: system
       types: [markdown]

@@ -137,6 +137,8 @@ infrastructure, by contrast, may cost freely.
   (mdformat + markdownlint-cli2 + lychee link checks) — cheap checks
   only, ~2 s warm. Hooks are `language: system` against the
   nix-pinned tools, so the flake stays the single tool source.
+  Local pre-commit checks external URLs. CI runs lychee offline to
+  check local files and anchors even when external sites are down.
 - **CI** (`.github/workflows/ci.yml`): GitHub Actions runs every gate
   — pytest, firmware host build + unit tests, KLEE proofs, bounded
   fuzz runs, ngspice benches, the rv32ec cross build, the
