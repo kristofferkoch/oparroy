@@ -19,9 +19,7 @@ max_concurrency = 12
 # backoff starting at retry_wait_time: 2s, 4s, 8s.
 max_retries = 3
 retry_wait_time = 2
-# Cache verified links in .lycheecache (persisted across CI runs via
-# actions/cache in .github/workflows/ci.yml). Only successes are cached —
-# errors are re-checked every run so fixed or flaky URLs never go sticky.
+# Cache successful checks locally. Retry remote errors on the next run.
 cache = true
 max_cache_age = '1d'
 cache_exclude_status = ['400..=599']
