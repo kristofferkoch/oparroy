@@ -33,8 +33,9 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T45a[T45a Replay full CI routing] --> T45[T45 Final CI layout]
-    T45b[T45b Scan returns] --> T45
+    T45b[T45b Scan returns] --> T45[T45 Final CI layout]
+    T59[T59 CI fabrication checks] --> T10c
+    T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45
     T58[T58 Scan signal integrity] --> T45
     T45 --> T10c[T10c CI layout release + fab]
@@ -53,32 +54,24 @@ ______________________________________________________________________
 
 ## Next
 
-- **T45a — Reproduce the complete CI routing.** *Shape: implementation.*
-  Preserve the local review candidate `build/ci-pcba/ci-stitch-final/`
-  (PCB SHA-256 prefix `018706088915`) before cleaning build outputs.
-  The generated PCB contains only the fixed routes. Capture the extra
-  escapes, signal copper and [ground stitching](docs/ci-layout.md#finishing-a-routed-ci-candidate)
-  as reproducible inputs. Replay from a clean checkout, refill and
-  [score](docs/ci-layout.md#autorouted-baseline-and-score). Match the
-  capture, retain fixed copper and reproduce zero opens, DRC findings
-  and plane crossings. Reject stale placement or a dropped route.
-  **Blocked by:** — · **Unblocks:** T45
 - **T45b — Close CI scan return paths.** *Shape: implementation.*
-  Start from the T45a review candidate. The
+  Start from the routed review candidate (PCB SHA-256 prefix
+  `eddc3eb731b4`, local copy in `build/ci-pcba/night-clean/`). The
   [return screen](docs/ci-layout.md#single-ended-return-paths) flags
-  44 of 76 reference changes beyond the 5 mm bypass target. Start with
-  the 18 on `oe_n`. Remove unnecessary layer swaps, prefer F.Cu over
+  23 of 71 reference changes beyond the 5 mm bypass target. Start with
+  the eight on `oe_n`. Remove unnecessary layer swaps, prefer F.Cu over
   GND and move remaining transitions near a verified plane connection.
   Check the bypass loop and score after each change. Keep zero opens,
   DRC findings and plane crossings. Resolve each exception with evidence
   and a regression test. Retain the default limit elsewhere.
   **Blocked by:** — · **Unblocks:** T45
 - **T57 — Check scan timing on routed copper.** *Shape: verification.*
-  Extract driver-to-pin paths and branches for SRCLK, COMMIT and data
-  from the filled PCB. Compare all adjacent stages, especially U14 to
-  U15 (94.6 vs 452.2 mm from U28.29 on the T45a candidate). Include
+  Use the filled PCB driver-to-pin paths for SRCLK, COMMIT and data.
+  Check all adjacent stages. The largest clock path differences on the
+  review candidate are −367.5 mm from U10 to U13 and +356.5 mm from
+  U14 to U15 (capture minus launch). Convert lengths to delays. Include
   device and interconnect delay bounds, clock skew, setup and hold,
-  SRCLK-to-COMMIT separation and the 341.8 mm SDI return to U28.31.
+  SRCLK-to-COMMIT separation and the 343.4 mm SDI return to U28.31.
   At each 165, check the earliest control-to-sense change against
   COMMIT arrival and hold time. Report worst pins and margins for
   1 and 4 MHz. Inject skew to prove the checks fail. Record any limits
@@ -94,7 +87,8 @@ ______________________________________________________________________
   return checks after rerouting.
   **Blocked by:** — · **Unblocks:** T45
 - **T55 — Guarantee CI reset margins.** *Shape: implementation.*
-  R1 and R231 each pull up through 47 kΩ against the
+  The 4.7 kΩ ngspice trial clears the sampled settled targets. Verify
+  the assumed GPIO loads before changing the BOM. R1 and R231 each pull up through 47 kΩ against the
   [RP2040 reset pull-downs](datasheets/RP2040/notes/pinout.md)
   on GPIO22 (scan `oe_n`) and GPIO1 (ADC `F8_cs`). Even ignoring
   leakage, a [595 high at 0.7 VCC](datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
@@ -105,6 +99,26 @@ ______________________________________________________________________
   pulls so the scan outputs stay disabled until the zero word latches
   and the ADC stays deselected through reset. Test both margins against
   the capture and update the reset proof assumptions.
+  **Blocked by:** — · **Unblocks:** T10c
+- **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
+  Review plotted mask, paste, silk and copper against the intended
+  stackup, finish and assembly tier. Resolve the 199 undersized legends
+  on the stitched trial. Check connector pin 1, polarity, probe access,
+  J2 shell slots, edge clearance and plug fit. Confirm the eight plated
+  1.80 × 2.10 mm potentiometer slots with the fab or revise them against
+  the tabs and annular rings. Check mounting and fixture clearance,
+  board support, panel rails and fiducial needs. Regenerate Gerbers,
+  drills, BOM and CPL from the same reviewed board. Match rotations,
+  DNP and hand-fit exclusions in the assembly preview.
+  **Blocked by:** — · **Unblocks:** T10c
+- **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
+  Sweep cable and source impedance, existing rail load, effective
+  capacitance, ESR and gate slew for single and simultaneous tile
+  restart. Record peak USB current, 3V3 minimum, regulator recovery
+  and reset risk. Include live IO during cut, capacitor discharge and
+  brownout cycling. Check the limits from T36 before release. Compare
+  gate damping and staggered restart. Decide whether to reserve pads
+  before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
   Use the port current intervals to sum CI loads per rail, flag
@@ -227,10 +241,10 @@ ______________________________________________________________________
   unwaived DRC, layout or return issues and reviewed timing margins.
   Compare via count and copper length between qualifying candidates.
   Archive the inputs, score and layer renders for fabrication review.
-  **Blocked by:** T45a, T45b, T57, T58 · **Unblocks:** T56, T10c
+  **Blocked by:** T45b, T57, T58 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
-  board. The T45a candidate gives U21 only
+  board. The routed candidate gives U21 only
   221 mm² of total front thermal-zone fill. The
   [AMS1117 thermal example](datasheets/AMS1117/notes/facts.md#electrical-quick-table)
   uses 2500 mm² for 55 °C/W. Measure tab-connected copper, necks,
@@ -255,7 +269,7 @@ ______________________________________________________________________
   standalone node board. On the fully populated CI board, verify
   scan and ADC reset levels, input current, rail droop, regulator
   temperature and load-step stability against the release limits.
-  **Blocked by:** T36, T45, T55, T56 · **Unblocks:** T12, T15, T41,
+  **Blocked by:** T36, T45, T55, T56, T59, T60 · **Unblocks:** T12, T15, T41,
   T22b after bench validation
 - **T22b — Node board fab.** *Shape: chore — needs a human.* Split
   from T22: everything past the settled design. BAT54S verified
@@ -318,7 +332,10 @@ ______________________________________________________________________
   USB upload after the burst), then the signature catalog: boot,
   SWIO flash programming, idle-listen vs relaying, per-frame activity
   at 800 kbit/s, the F8-turn-on inrush ([instrumented-ci.md §10](docs/instrumented-ci.md#10-bench-verify-list-feeds-the-test-bench-harness)),
-  and the cut-state clamp back-feed as a measured number against
+  and the cut-state clamp back-feed. Measure each input resistor drop
+  directly. The supply shunt misses clamp current consumed on the
+  isolated tile. Check for amplifier clipping on inrush and confirm
+  ADC settling at the actual acquisition interval. Compare injection to
   [§3's ≈5.7 mA bound](docs/instrumented-ci.md#3-per-node-power-cut--and-the-tile-rail-split).
   Reconcile against the rail budget (`design/ci_power.py`; T36's
   machine-checked successor) and record the measured numbers where
