@@ -250,7 +250,7 @@ def _center_layout(layout: _Layout) -> None:
         return _Point(x, y, angle)
 
     layout.place("J0", point(12.0, 75.0, 90.0))
-    layout.place("PWR/J1", point(5.0, 108.0, 90.0))
+    layout.place("PWR/J1", point(5.85, 108.0, 90.0))
     layout.place("PWR/U1", point(22.0, 103.0))
     layout.place("PWR/Cin", point(14.0, 100.0))
     layout.place("PWR/Cout", point(24.0, 92.0))
@@ -679,7 +679,7 @@ class _Routing:
         zone.SetDoNotAllowTracks(False)  # noqa: FBT003 — pcbnew API
         zone.SetDoNotAllowVias(keepout)
         zone.SetDoNotAllowPads(False)  # noqa: FBT003 — pcbnew API
-        zone.SetDoNotAllowZoneFills(keepout)
+        zone.SetDoNotAllowZoneFills(keepout and name != "usb-connector-keepout")
         zone.SetDoNotAllowFootprints(False)  # noqa: FBT003 — pcbnew API
         for point in points:
             zone.AppendCorner(self.vector(point), -1)
@@ -705,6 +705,15 @@ class _Routing:
         physical_pads: bool = False,
     ) -> bool:
         clearance = 0.15
+        edge = 0.3 + width / 2
+        if any(
+            not (
+                edge <= p.x <= _BOARD_WIDTH - edge
+                and edge <= p.y <= _BOARD_HEIGHT - edge
+            )
+            for p in (start, end)
+        ):
+            return False
         extra = (
             0.0 if physical_pads or width <= _CLEARANCE_PROBE_LIMIT_MM else clearance
         )
@@ -1199,7 +1208,7 @@ def _add_usb_routes(routing: _Routing) -> None:
     dp_start = min(dp, key=lambda point: abs(point.y - 107.25))
     dm_start = min(dm, key=lambda point: abs(point.y - 107.75))
     routing.polyline("USB_DP", [dp_start, _Point(3.0, dp_start.y), _Point(5.0, 107.0)])
-    routing.polyline("USB_DM", [dm_start, _Point(3.0, dm_start.y), _Point(5.0, 107.3)])
+    routing.polyline("USB_DM", [dm_start, _Point(3.1, dm_start.y), _Point(5.0, 107.36)])
     routing.polyline(
         "USB_DP",
         [
@@ -1214,19 +1223,19 @@ def _add_usb_routes(routing: _Routing) -> None:
     routing.polyline(
         "USB_DM",
         [
-            _Point(5.0, 107.3),
-            _Point(28.35, 107.3),
+            _Point(5.0, 107.36),
+            _Point(28.35, 107.36),
             _Point(28.35, 97.5),
             _Point(28.35, 97.5),
             _Point(28.35, 46.225),
-            _Point(49.5, 46.225),
+            _Point(49.3, 46.225),
         ],
     )
     routing.polyline("USB_DP", [_Point(50.6, 45.875), _Point(50.175, 46.5)])
-    routing.polyline("USB_DM", [_Point(49.5, 46.225), _Point(50.175, 50.5)])
+    routing.polyline("USB_DM", [_Point(49.3, 46.225), _Point(50.175, 50.5)])
     routing.polyline(
         "SUP/usb_dp_r",
-        [_Point(51.825, 46.5), _Point(50.6, 53.5), _Point(48.4375, 53.5)],
+        [_Point(51.825, 46.5), _Point(50.45, 53.5), _Point(48.4375, 53.5)],
     )
     routing.polyline(
         "SUP/usb_dm_r",
@@ -1236,7 +1245,14 @@ def _add_usb_routes(routing: _Routing) -> None:
 
 def _add_power_entry(routing: _Routing) -> None:
     routing.direct("5V", "PWR/J1", "PWR/Cin", 0.5)
-    routing.direct("PWR/cc1", "PWR/J1", "PWR/Rcc1")
+    routing.polyline(
+        "PWR/cc1",
+        [
+            *routing.pads("PWR/J1", "PWR/cc1"),
+            _Point(3.3, 109.25),
+            *routing.pads("PWR/Rcc1", "PWR/cc1"),
+        ],
+    )
     routing.direct("PWR/cc2", "PWR/J1", "PWR/Rcc2")
 
 
@@ -1248,6 +1264,10 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     _add_tap_routes(routing)
     _add_decoupling(routing)
     _add_phy_routes(routing)
+    # Wrap D+ around the board-edge side of A7 and D- behind A6.
+    for net, x in (("USB_DP", 0.62), ("USB_DM", 3.1)):
+        first, last = sorted(routing.pads("PWR/J1", net), key=lambda pad: pad.y)
+        routing.polyline(net, [first, _Point(x, first.y), _Point(x, last.y), last])
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
