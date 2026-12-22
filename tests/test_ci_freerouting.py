@@ -130,3 +130,94 @@ def test_refuses_to_overwrite_input(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "output must differ from input" in result.stderr
     assert source.read_bytes() == before
+
+
+@pytest.mark.skipif(shutil.which("kicad-cli") is None, reason="KiCad CLI required")
+def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) -> None:
+    import json  # noqa: PLC0415
+
+    import pcbnew  # noqa: PLC0415 — dev-shell only
+
+    source = _SCRIPT.with_name("oparroy-ci.kicad_pcb")
+    before = source.read_bytes()
+    folder = tmp_path / "score"
+    command = [
+        sys.executable,
+        "-m",
+        "boards.ci.score",
+        str(folder),
+        "--candidate",
+        str(source),
+    ]
+    result = subprocess.run(  # noqa: S603 — checked-in score command
+        command, cwd=_ROOT, check=False, capture_output=True, text=True
+    )
+    assert result.returncode == 1, result.stderr
+    assert source.read_bytes() == before
+    score = json.loads((folder / "score.json").read_text())
+    assert score["router"] is None
+    board = pcbnew.LoadBoard(str(folder / source.name))
+    connectivity = board.GetConnectivity()
+    connectivity.RecalculateRatsnest()
+    assert score["unconnected_pairs"] == connectivity.GetUnconnectedCount(False)  # noqa: FBT003
+    assert score["unconnected_pairs"] > score["drc_unconnected_items"]
+    assert score["missing_source_tracks_or_vias"] == 0
+    assert score["layout_issues"] == []
+    assert score["filled_zones"] > 0
+    assert score["vias"] > 0
+    assert score["usb_skew_mm"]["USB connector pair"] == pytest.approx(
+        abs(score["copper_mm"]["USB_DP"] - score["copper_mm"]["USB_DM"]), abs=1e-6
+    )
+    assert sum(score["violations"].values()) == len(
+        json.loads((folder / "drc.json").read_text())["violations"]
+    )
+    for layer in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu"):
+        assert "<svg" in (folder / f"{layer}.svg").read_text()
+
+    again = subprocess.run(  # noqa: S603 — checked-in score command
+        command, cwd=_ROOT, check=False, capture_output=True, text=True
+    )
+    assert again.returncode != 0
+    assert json.loads((folder / "score.json").read_text()) == score
+
+
+def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
+    from boards.ci.freeroute import route  # noqa: PLC0415 — dev-shell only
+    from oparroy.dsl import parse_board  # noqa: PLC0415
+
+    # Remove the fixture's placement so the session adds no tracks or parts.
+    session = tmp_path / "empty.ses"
+    template = _UNROUTED_SES.read_text()
+    session.write_text(
+        template[: template.index("(component")]
+        + ")\n"
+        + template[template.index("(was_is") :]
+    )
+    router = _executable(
+        tmp_path / "empty-router",
+        "#!/usr/bin/env python3\n"
+        "import pathlib, shutil, sys\n"
+        "dsn = pathlib.Path(sys.argv[sys.argv.index('-de') + 1]).read_text()\n"
+        "assert '(type fix)' in dsn and '(type route)' not in dsn\n"
+        f"shutil.copyfile({str(session)!r}, sys.argv[sys.argv.index('-do') + 1])\n",
+    )
+    source = _SCRIPT.with_name("oparroy-ci.kicad_pcb")
+    candidate = tmp_path / source.name
+    assert (
+        route(
+            source,
+            candidate,
+            router=str(router),
+            passes=1,
+            timeout=30,
+            lock_existing=True,
+        )
+        > 0
+    )
+    before = parse_board(source.read_text())
+    after = parse_board(candidate.read_text())
+    assert before.segments
+    assert before.vias
+    assert after.segments == before.segments
+    assert after.vias == before.vias
+    assert '(group "critical-routes"' in candidate.read_text()

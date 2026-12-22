@@ -113,6 +113,40 @@ list stops at 499 items on this board. Use the reloaded board's connectivity
 count after filling to judge routing progress. A clean clearance report
 still leaves general routing and physical review outstanding.
 
+## Autorouted baseline and score
+
+Run from the repository root inside the nix shell. Use a fresh directory per
+candidate so a failed command cannot mix new files with an old score.
+
+```sh
+uv run python -m boards.ci.score build/ci/baseline --passes 4 --timeout 1200
+```
+
+The command locks existing tracks and vias in memory before DSN export. KiCad
+marks them fixed in the DSN and retains them on session import. Each run saves
+a separate board, its project rules and placement map, refills zones with
+KiCad DRC, and plots each copper layer with the outline. Open the four SVGs
+from the top side. Compare candidates using these outputs:
+
+- `score.json` records the input hashes, KiCad version, router options and
+  timeout, DRC counts, layout issues, missing source copper, filled zones,
+  vias, per-net and total track lengths, and absolute USB length differences.
+  Lengths include arcs and branches and exclude via barrels. Missing copper
+  counts changed or absent primitives, so a split segment counts as changed.
+- `drc.json` contains KiCad's item descriptions, positions and identifiers.
+  KiCad can truncate the unconnected list at 499. Use `unconnected_pairs` in
+  the score, recounted from the saved board's connectivity after fill.
+
+Use `--source path/to/board.kicad_pcb` to route another placement with its
+matching project and sibling placement map. Use `--candidate path/to/routed.kicad_pcb`
+to score an existing candidate against the source without invoking Freerouting.
+Its router settings are unknown and appear as `null`.
+
+Exit 1 retains the review artifacts when any DRC finding, open connection,
+layout issue or missing source copper remains. Exit 2 signals command failure.
+A zero exit covers these automated checks only. Review mechanical fit,
+assembly and fabrication constraints separately.
+
 ## Interactive routing candidates
 
 `boards/ci/candidates/` preserves the two independent KiCad editing sessions as

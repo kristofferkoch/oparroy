@@ -1,0 +1,204 @@
+"""Route and score a CI board in a fresh directory, retaining incomplete results."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import pcbnew
+
+from boards.ci.freeroute import RouteError, route, router_options
+from design.ci_layout import ci_rules
+from oparroy.dsl import check_layout, parse_board, parse_project
+
+if TYPE_CHECKING:
+    from oparroy.dsl import Board
+
+_SOURCE = Path(__file__).with_name("oparroy-ci.kicad_pcb")
+
+
+def _geometry(board: Board) -> Counter[tuple[object, ...]]:
+    """Compare physical copper independently of segment endpoint order."""
+    items: Counter[tuple[object, ...]] = Counter()
+    for track in (*board.segments, *board.arcs):
+        ends = frozenset((track.start, track.end))
+        mid = getattr(track, "mid", None)
+        items[track.net, track.layer, track.width, ends, mid] += 1
+    for via in board.vias:
+        items[via.net, via.at, via.size, via.drill, via.layers] += 1
+    return items
+
+
+def _render_and_check(output: Path) -> None:
+    cli = shutil.which("kicad-cli")
+    if not cli:
+        raise RouteError("kicad-cli not found")
+    subprocess.run(  # noqa: S603 — resolved KiCad executable
+        [
+            cli,
+            "pcb",
+            "drc",
+            "--refill-zones",
+            "--save-board",
+            "--severity-all",
+            "--format",
+            "json",
+            "--output",
+            str(output.parent / "drc.json"),
+            str(output),
+        ],
+        check=True,
+    )
+    for layer in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu"):
+        svg = output.with_name(f"{layer}.svg")
+        subprocess.run(  # noqa: S603 — resolved KiCad executable
+            [
+                cli,
+                "pcb",
+                "export",
+                "svg",
+                "--mode-single",
+                "--page-size-mode",
+                "2",
+                "--layers",
+                f"{layer},Edge.Cuts",
+                "--output",
+                str(svg),
+                str(output),
+            ],
+            check=True,
+        )
+        if svg.stat().st_size == 0:
+            raise RouteError(f"empty plot: {svg}")
+
+
+def _score(output: Path, source: Path) -> dict[str, object]:
+    drc = json.loads(output.with_name("drc.json").read_text())
+    board = parse_board(output.read_text())
+    project = parse_project(output.with_suffix(".kicad_pro").read_text())
+    rules = ci_rules(json.loads(output.with_name("placement-map.json").read_text()))
+    issues = check_layout(board, rules, project)
+    lengths: defaultdict[str, float] = defaultdict(float)
+    for track in (*board.segments, *board.arcs):
+        lengths[track.net] += track.length
+    skew = {
+        pair.name: round(abs(lengths[pair.positive] - lengths[pair.negative]), 6)
+        if pair.positive in lengths and pair.negative in lengths
+        else None
+        for pair in rules.differential_pairs
+    }
+    original = parse_board(source.read_text())
+    missing = _geometry(original) - _geometry(board)
+    loaded = pcbnew.LoadBoard(str(output))
+    zones = [zone for zone in loaded.Zones() if not zone.GetIsRuleArea()]
+    if not zones or not all(zone.IsFilled() for zone in zones):
+        raise RouteError("missing or unfilled copper zones")
+    # DRC truncates large lists. Always recount from the saved board.
+    connectivity = loaded.GetConnectivity()
+    connectivity.RecalculateRatsnest()
+    return {
+        "board_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+        "unconnected_pairs": connectivity.GetUnconnectedCount(False),  # noqa: FBT003
+        "drc_unconnected_items": len(drc["unconnected_items"]),
+        "violations": Counter(issue["type"] for issue in drc["violations"]),
+        "severity": Counter(issue["severity"] for issue in drc["violations"]),
+        "layout_issues": [issue.message for issue in issues],
+        "missing_source_tracks_or_vias": missing.total(),
+        "filled_zones": len(zones),
+        "vias": len(board.vias),
+        "copper_mm": {k: round(v, 6) for k, v in lengths.items()},
+        "total_copper_mm": round(sum(lengths.values()), 6),
+        "usb_skew_mm": skew,
+    }
+
+
+def main() -> int:
+    """Save diagnostics even when a candidate has open connections or violations."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--candidate", type=Path, help="score an existing CI board instead of routing"
+    )
+    parser.add_argument(
+        "--source",
+        type=Path,
+        default=_SOURCE,
+        help="CI source with sibling project and placement map",
+    )
+    parser.add_argument("--passes", type=int, default=4)
+    parser.add_argument("--timeout", type=float, default=1200)
+    args = parser.parse_args()
+    if args.passes < 1 or args.timeout <= 0:
+        parser.error("passes and timeout must be positive")
+    directory: Path = args.directory.resolve()
+    output = directory / _SOURCE.name
+    try:
+        directory.mkdir(parents=True)
+        reference: Path = args.source.resolve()
+        project = reference.with_suffix(".kicad_pro")
+        mapping = reference.with_name("placement-map.json")
+        shutil.copyfile(project, output.with_suffix(".kicad_pro"))
+        shutil.copyfile(mapping, directory / mapping.name)
+        source = args.candidate or reference
+        metadata = {
+            "input_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+            "source_sha256": hashlib.sha256(reference.read_bytes()).hexdigest(),
+            "map_sha256": hashlib.sha256(mapping.read_bytes()).hexdigest(),
+            "project_sha256": hashlib.sha256(project.read_bytes()).hexdigest(),
+            "kicad": pcbnew.GetBuildVersion(),
+            "router": None
+            if args.candidate
+            else {
+                "executable": "freerouting",
+                "options": router_options(args.passes),
+                "timeout_seconds": args.timeout,
+                "lock_existing": True,
+            },
+        }
+        if args.candidate:
+            shutil.copyfile(source, output)
+        else:
+            route(
+                reference,
+                output,
+                router="freerouting",
+                passes=args.passes,
+                timeout=args.timeout,
+                lock_existing=True,
+            )
+        _render_and_check(output)
+        score = _score(output, reference)
+        report = directory / "score.json"
+        report.write_text(
+            json.dumps({**metadata, **score}, sort_keys=True, indent=2) + "\n"
+        )
+        sys.stdout.write(
+            f"score: {report}\n"
+            f"unconnected pairs after fill: {score['unconnected_pairs']}\n"
+        )
+    except (OSError, RouteError, subprocess.CalledProcessError) as error:
+        sys.stderr.write(f"error: {error}\n")
+        return 2
+    return int(
+        any(
+            score[key]
+            for key in (
+                "unconnected_pairs",
+                "drc_unconnected_items",
+                "violations",
+                "layout_issues",
+                "missing_source_tracks_or_vias",
+            )
+        )
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
