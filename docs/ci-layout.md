@@ -224,15 +224,11 @@ vias on GND and 3V3 despite their 0.60/0.30 mm class settings. This mode
 offers only 0.60/0.30 mm vias for new copper, updates the LocalPower and Tap
 via rules in the temporary DSN, and retains the fixed wiring and its
 0.45/0.20 mm padstack. A changed class map or unlocked wiring stops the run.
-Freerouting uses strict DRC with automatic neckdown and narrowed starts
-disabled. Inspect `dsn_edits` and `router.options` in `score.json` for the
-exact changes.
-
-In a 64-item trial on the critical-route placement, the default settings
-left 630 open pairs and 17 width or via findings. Conservative routing
-left 633 open pairs and zero layout findings. Both retained all source
-copper and nine KiCad clearance errors. Compare the full score before
-selecting a candidate.
+Freerouting uses strict DRC. Disable automatic neckdown, narrowed starts
+and vias inside or touching pads. Inspect `dsn_edits` and `router.options`
+in `score.json` for the exact settings. Check `via_land_conflicts` on the
+imported board, since fixed copper can already contain same-net drills
+inside SMT lands.
 
 ## Cost priorities
 
