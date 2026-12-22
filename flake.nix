@@ -12,17 +12,7 @@
         "x86_64-linux"
       ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
-      pkgsFor = system: import nixpkgs {
-        inherit system;
-        config = {
-          # klee 3.2 is marked broken: upstream has only partial
-          # LLVM >= 16 support, so nixpkgs builds it against LLVM 19
-          # with ~23% of its own test suite xfailed (POSIX-runtime,
-          # UBSan features — the core symbolic engine is intact).
-          # Accept that; oparroy's harnesses exercise the core.
-          problems.handlers.klee.broken = "ignore";
-        };
-      };
+      pkgsFor = system: import nixpkgs { inherit system; };
     in
     {
       packages = forAllSystems (system: {
@@ -34,8 +24,15 @@
         let
           pkgs = pkgsFor system;
           # Must match the LLVM that nixpkgs' klee is built against, or
-          # klee rejects our bitcode (verified: klee 3.2 → LLVM 19).
+          # klee rejects our bitcode (verified: klee 3.3 → LLVM 19).
           llvmPkgs = pkgs.llvmPackages_19;
+          riscvGcc = pkgs.pkgsCross.riscv64-embedded.buildPackages.gcc;
+          riscvGxxBareMetal = pkgs.writeShellScriptBin "riscv64-none-elf-g++-bare-metal" ''
+            # Bare-metal RISC-V ld rejects the wrapper's default -z relro
+            # and -z now flags. Host builds keep the default hardening.
+            export NIX_HARDENING_ENABLE=
+            exec ${riscvGcc}/bin/riscv64-none-elf-g++ "$@"
+          '';
           # mdformat + GFM plugin as one tool env. A packaged tool, not a
           # project Python dependency — uv's lane (project packages) is
           # untouched (DESIGN.md §8).
@@ -49,7 +46,8 @@
             packages = [
               # Node toolchain (CH32V003, RV32EC) — smoke-tested with
               # -march=rv32ec -mabi=ilp32e.
-              pkgs.pkgsCross.riscv64-embedded.buildPackages.gcc
+              riscvGcc
+              riscvGxxBareMetal
               # WCH-LinkE programmer for the node's SWIO debug port
               # (PD1) — flashing per DESIGN.md §6.
               self.packages.${system}.minichlink
@@ -102,7 +100,7 @@
               # builds it for Python 3.14, the same 3.14 the project pins —
               # uv finds nix's interpreter on PATH, so exporting pcbnew's
               # site-packages makes `import pcbnew` work in the project venv
-              # (verified against KiCad 10.0.6). The
+              # (verified against KiCad 10.0.9). The
               # python314 pin must track kicad's build.
               export PYTHONPATH=${pkgs.kicad.base}/lib/python${pkgs.python314.pythonVersion}/site-packages''${PYTHONPATH:+:$PYTHONPATH}
               echo "== oparroy dev shell =="
