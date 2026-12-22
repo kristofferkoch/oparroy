@@ -113,6 +113,8 @@ def router_options(
                 "--router.automatic_neckdown=false",
                 "--router.strict_drc=true",
                 "--router.autorouter.start_necked=false",
+                "--router.autorouter.via_in_pad=false",
+                "--router.autorouter.via_touching_pad=false",
             )
         )
     return options

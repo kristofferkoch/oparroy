@@ -206,6 +206,8 @@ def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
         "assert '--router.automatic_neckdown=false' in sys.argv\n"
         "assert '--router.strict_drc=true' in sys.argv\n"
         "assert '--router.autorouter.start_necked=false' in sys.argv\n"
+        "assert '--router.autorouter.via_in_pad=false' in sys.argv\n"
+        "assert '--router.autorouter.via_touching_pad=false' in sys.argv\n"
         "print('router finished')\n"
         "dsn = pathlib.Path(sys.argv[sys.argv.index('-de') + 1]).read_text()\n"
         "assert '(type fix)' in dsn and '(type route)' not in dsn\n"
