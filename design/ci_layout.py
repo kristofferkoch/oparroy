@@ -187,6 +187,9 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
             short("CC2 sink pull-down", "PWR/cc2", "PWR/J1", "PWR/Rcc2", 22),
         ),
         decoupling=tuple(decoupling),
+        stitching_capacitors=tuple(
+            ref for ref, path in mapping.items() if path.startswith("ViaC")
+        ),
         differential_pairs=(
             DifferentialPairRule(
                 "USB connector pair",

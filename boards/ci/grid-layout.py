@@ -247,6 +247,18 @@ def _tile_layout(  # noqa: PLR0915 — explicit deterministic part slots
     )
 
 
+# Group scan transitions within 5 mm of both pads.
+_STITCHING = {
+    "ViaC1": _Point(66.5, 167),
+    "ViaC2": _Point(36.5, 67),
+    "ViaC3": _Point(79, 78.75),
+    "ViaC4": _Point(181, 158.75),
+    "ViaC5": _Point(187.5, 88.5),
+    "ViaC6": _Point(187, 78.25, 90),
+    "ViaC7": _Point(34.5, 53.25),
+}
+
+
 def _center_layout(layout: _Layout) -> None:
     def point(x: float, y: float, angle: float = 0.0) -> _Point:
         return _Point(x, y, angle)
@@ -1172,6 +1184,8 @@ class _Routing:
     def plane_fanout(self) -> None:
         """Escape isolated surface lands to the two internal supply planes."""
         for path, part in sorted(self.parts.items()):
+            if path in _STITCHING:
+                continue  # Dedicated plane connections follow the fixed routes.
             for pad in part.Pads():
                 net = pad.GetNetname()
                 if (
@@ -1831,6 +1845,19 @@ def _add_power_entry(routing: _Routing) -> None:
     routing.direct("PWR/cc2", "PWR/J1", "PWR/Rcc2")
 
 
+def _add_stitching(routing: _Routing) -> None:
+    """Give each 0603 land a dedicated plane via clear of the land."""
+    for path, center in _STITCHING.items():
+        for pad in routing.parts[path].Pads():
+            start = _Point(*pcbnew.ToMM(pad.GetPosition()))
+            end = _Point(
+                center.x + (start.x - center.x) * 1.85 / 0.775,
+                center.y + (start.y - center.y) * 1.85 / 0.775,
+            )
+            routing.segment(pad.GetNetname(), start, end, 0.5)
+            routing.via(end, pad.GetNetname())
+
+
 def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     routing = _Routing(board, mapping)
     _add_zones(routing)
@@ -1855,6 +1882,7 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     routing.plane_fanout()
     _add_aux_links(routing)
     _add_scan_links(routing)
+    _add_stitching(routing)
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
@@ -1937,6 +1965,8 @@ def main() -> None:
     for column, tile in enumerate((7, 6, 5, 4)):
         _tile_layout(layout, tile, column, bottom=True)
     _center_layout(layout)
+    for path, point in _STITCHING.items():
+        layout.place(path, point)
     layout.finish()
     _set_outline(board)
     _draw_guides(board)

@@ -56,6 +56,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from design.bins import C0603
 from design.ci_instrumentation import ci_transform_plan
 from design.ci_power import CiPower
 from design.ci_tiles import (
@@ -195,6 +196,13 @@ def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
             "USB_DM": board.net("USB_DM"),
         },
     )
+    # Couple the reference planes at groups of scan signal transitions.
+    for index in range(1, 8):
+        board.part(
+            f"ViaC{index}",
+            C0603("100n", a=rails["v3v3"], b=rails["gnd"]),
+            note="scan return stitching",
+        )
     segments = [
         board.bundle(
             f"seg{index}",

@@ -93,3 +93,5 @@ def test_scan_return_budget(board: pcbnew.BOARD) -> None:
         assert "srclk" in report["incomplete"]
         assert report["transfers"][0]["too_far"] is expected
         assert report["violations"] == len(report["plane_crossings"]) + int(expected)
+    stitched = LayoutRules(stitching_capacitors=("C2",))
+    assert screen(board, stitched)["transfers"][0]["too_far"] is False
