@@ -465,7 +465,9 @@ flash-programming, and per-frame activity signatures.
 and
 [datasheets/ADCS7476/notes/facts.md](../datasheets/ADCS7476/notes/facts.md)):
 
-- **Shunt: 82 mΩ 1% 0603** from the §7 `R0603` bin (`R082`).
+- **Shunt: 82 mΩ 1% 0603** — the dedicated Extended record
+  `r-0603-r082` (LCSC C56322953, `R082`) because it sits below the
+  Basic bin's 1 Ω floor.
 - **Amp: TI INA241A5** (gain 200 V/V, A-grade offset ±8 µV max),
   SOT-23-8. 1.1 MHz small-signal bandwidth *at all gains* and 1 µs
   settling to 1 % (both typ-only —

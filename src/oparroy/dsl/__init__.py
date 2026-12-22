@@ -150,6 +150,7 @@ from oparroy.dsl.parts_db import (
     SpiceModel,
     Stock,
     Tier,
+    ValueSource,
     tier_from_library_type,
 )
 from oparroy.dsl.pcb_emit import (
@@ -325,6 +326,7 @@ __all__ = [
     "UnknownSymbolError",
     "ValueBin",
     "ValueRange",
+    "ValueSource",
     "Via",
     "Waiver",
     "Zone",

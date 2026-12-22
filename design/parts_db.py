@@ -10,7 +10,11 @@ currency of the area-bound filter knobs.
 
 Shared part bins are bound here (``R0603``/``C0603``) so captures draw
 them from the table; part-specific bindings happen at the capture
-site (``design/watchdog_chargepump.py`` binds its BAT54S).
+site (``design/watchdog_chargepump.py`` binds its BAT54S). Generic
+bins keep their solver grid and carry each board-used literal as a
+``ValueSource`` row (concrete LCSC/tier/stock); values with their own
+tier or range semantics (``0R``, ``27``, ``R082``) get dedicated
+records and bound classes here.
 
     python -m design.parts_db    # the stock-freshness report
 """
@@ -28,6 +32,7 @@ from oparroy.dsl import (
     Stock,
     Tier,
     ValueBin,
+    ValueSource,
 )
 from oparroy.stock import DEFAULT_CACHE_PATH, SqliteFeedCache
 
@@ -41,9 +46,101 @@ PARTS = PartsDb(
             tier=Tier.BASIC,
             area_mm2=1.28,
             bin=ValueBin(kind="resistor", series=24, tolerance=0.01, lo=1.0, hi=1e6),
+            value_sources=(
+                ValueSource(
+                    value="47",
+                    lcsc="C23182",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        680_902,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF470JT5E, 47 Ω ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="220",
+                    lcsc="C22962",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        2_799_685,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF2200T5E, 220 Ω ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="470",
+                    lcsc="C23179",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        4_827_549,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF4700T5E, 470 Ω ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="1k",
+                    lcsc="C21190",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        32_729_851,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF1001T5E, 1 kΩ ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="4k7",
+                    lcsc="C23162",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        23_311_606,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF4701T5E, 4.7 kΩ ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="5k1",
+                    lcsc="C23186",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        12_511_551,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF5101T5E, 5.1 kΩ ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="10k",
+                    lcsc="C25804",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        46_227_898,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF1002T5E, 10 kΩ ±1% 100 mW",
+                ),
+                ValueSource(
+                    value="47k",
+                    lcsc="C25819",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        4_906_761,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF4702T5E, 47 kΩ ±1% 100 mW",
+                ),
+            ),
             note=(
-                "generic 0603 Basic bin; per-value LCSC resolves at "
-                "quote time; the bin stocks the E24 1% grid, 1 Ω..1 MΩ"
+                "generic 0603 Basic bin; the solver grid is the E24 1% "
+                "1 Ω..1 MΩ range and the board-used values carry concrete "
+                "LCSC stock in value_sources (0 Ω, 27 Ω and the 82 mΩ "
+                "shunt live in dedicated records)"
             ),
         ),
         PartRecord(
@@ -56,9 +153,164 @@ PARTS = PartsDb(
             bin=ValueBin(
                 kind="capacitor", series=12, tolerance=0.10, lo=1e-12, hi=1e-6
             ),
+            value_sources=(
+                ValueSource(
+                    value="15p",
+                    lcsc="C1644",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        955_268,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="Samsung CL10C150JB8NNNC, 15 pF C0G",
+                ),
+                ValueSource(
+                    value="1n",
+                    lcsc="C1588",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        5_022_008,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="Samsung CL10B102KB8NNNC, 1 nF X7R",
+                ),
+                ValueSource(
+                    value="10n",
+                    lcsc="C57112",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        4_509_017,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="0603B103K500NT, 10 nF X7R",
+                ),
+                ValueSource(
+                    value="22n",
+                    lcsc="C21122",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        1_205_760,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="Samsung CL10B223KB8NNNC, 22 nF X7R",
+                ),
+                ValueSource(
+                    value="100n",
+                    lcsc="C14663",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        36_240_660,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="YAGEO CC0603KRX7R9BB104, 100 nF X7R",
+                ),
+                ValueSource(
+                    value="1u",
+                    lcsc="C15849",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        12_399_563,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="Samsung CL10A105KB8NNNC, 1 µF X5R",
+                ),
+                ValueSource(
+                    value="10u",
+                    lcsc="C19702",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        8_212_886,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="Samsung CL10A106KP8NNNC, 10 µF 10 V X5R ±10% — "
+                    "above the bin's 1 µF solver ceiling",
+                ),
+                ValueSource(
+                    value="22u",
+                    lcsc="C59461",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        3_043_660,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="Samsung CL10A226MQ8NRNC, 22 µF 6.3 V X5R ±20% — "
+                    "above the bin's 1 µF solver ceiling; check DC-bias "
+                    "derating against the AMS1117 stability bench "
+                    "(datasheets/AMS1117/notes/quirks.md)",
+                ),
+            ),
             note=(
-                "generic 0603 Basic bin; per-value LCSC resolves at "
-                "quote time; the bin stocks the E12 grid, 1 pF..1 µF"
+                "generic 0603 Basic bin; the solver grid is the E12 10% "
+                "1 pF..1 µF range and the board-used values carry concrete "
+                "LCSC stock in value_sources (10 µF/22 µF sit above the "
+                "solver ceiling and are literal-only)"
+            ),
+        ),
+        PartRecord(
+            name="r-0603-0r",
+            kind="resistor",
+            lcsc="C21189",
+            symbol="Device:R",
+            footprint="Resistor_SMD:R_0603_1608Metric",
+            value="0R",
+            tier=Tier.BASIC,
+            stock=Stock(
+                19_611_374,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
+            area_mm2=1.28,
+            note=(
+                "UNI-ROYAL 0603WAF0000T5E 0 Ω jumper — outside the E24 "
+                "bin (lo = 1 Ω) so it carries a dedicated record"
+            ),
+        ),
+        PartRecord(
+            name="r-0603-27",
+            kind="resistor",
+            lcsc="C25190",
+            symbol="Device:R",
+            footprint="Resistor_SMD:R_0603_1608Metric",
+            value="27",
+            tier=Tier.EXTENDED,
+            stock=Stock(
+                575_307,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
+            area_mm2=1.28,
+            note=(
+                "UNI-ROYAL 0603WAF270JT5E, 27 Ω ±1% 100 mW — Preferred "
+                "in the feed (Extended-class per §6), so it carries a "
+                "dedicated record instead of sitting in the Basic bin"
+            ),
+        ),
+        PartRecord(
+            name="r-0603-r082",
+            kind="resistor",
+            lcsc="C56322953",
+            symbol="Device:R",
+            footprint="Resistor_SMD:R_0603_1608Metric",
+            value="R082",
+            tier=Tier.EXTENDED,
+            stock=Stock(
+                5_000,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
+            area_mm2=1.28,
+            note=(
+                "Guangdong Hottech RI0603LR082FT — 82 mΩ ±1% 100 mW 75 V "
+                "0603 current-sense shunt (instrumented-ci.md §12); "
+                "Extended tier and below the E24 bin floor, so dedicated"
             ),
         ),
         PartRecord(
@@ -753,6 +1005,12 @@ PARTS = PartsDb(
 #: The project's 0603 bins, bound from the table (DESIGN.md §7).
 R0603 = PARTS.bind("r-0603", Resistor, class_name="R0603")
 C0603 = PARTS.bind("c-0603", Capacitor, class_name="C0603")
+#: 0603 resistor values that cannot ride the generic Basic bin: the 0 Ω
+#: jumper (outside the E24 range), the 27 Ω Preferred/Extended line and
+#: the 82 mΩ Extended current-sense shunt.
+R0R = PARTS.bind("r-0603-0r", Resistor, class_name="R0R")
+R27 = PARTS.bind("r-0603-27", Resistor, class_name="R27")
+R082 = PARTS.bind("r-0603-r082", Resistor, class_name="R082")
 
 
 def main() -> None:

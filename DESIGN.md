@@ -1187,7 +1187,12 @@ assembler-stock status is a column *and* a checkable constraint.
 owns symbol/value/footprint — so captures draw their bins from the
 table (`design/parts_db.py` binds `R0603`/`C0603`; capture-specific
 parts bind at the capture site) instead of re-declaring footprint
-pairs per capture, retiring the earlier ad-hoc bin classes.
+pairs per capture, retiring the earlier ad-hoc bin classes. A generic
+bin record carries its board-used values as `ValueSource` rows
+(literal → concrete LCSC/tier/stock, audited by the stock check),
+while values outside the bin's solver grid or tier (`0R`, the
+Extended 27 Ω USB series pair, the 82 mΩ shunt) get dedicated
+records; the bin stays the solver's grid, never a purchasable line.
 `PartsDb.check_stock` is the freshness audit: stale snapshots,
 never-queried parts, unverified tiers, and stock-outs surface as
 warnings (`python -m design.parts_db`); the per-capture

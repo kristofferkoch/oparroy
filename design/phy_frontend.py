@@ -41,7 +41,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 from design.bins import R0603, TvsSod323
-from design.parts_db import PARTS
+from design.parts_db import PARTS, R0R
 from oparroy.dsl import (
     Circuit,
     DividerSpec,
@@ -182,7 +182,7 @@ class PhyFrontEnd(Subcircuit):
         # sel Schmitt insurance (§4): the watchdog drives the
         # switch through a fitted 0 Ω bridge, with a DNP 74LVC1G17 across
         # it — depopulate Rsel, populate BUF1 if the bench disagrees.
-        circuit.part("Rsel", R0603("0R", a=sel, b=sel_sw))
+        circuit.part("Rsel", R0R("0R", a=sel, b=sel_sw))
         circuit.part(
             "BUF1",
             Sn74lvc1g17(a=sel, y=sel_sw, vcc=v3v3, gnd=gnd, value="DNP"),

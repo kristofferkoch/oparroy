@@ -87,7 +87,7 @@ import sys
 from typing import TYPE_CHECKING, ClassVar
 
 from design.bins import TvsSod323
-from design.parts_db import C0603, PARTS, R0603
+from design.parts_db import C0603, PARTS, R0603, R27
 from design.rp2040 import Rp2040 as _Rp2040
 from oparroy.dsl import (
     Circuit,
@@ -365,8 +365,8 @@ class Supervisor(Subcircuit):
         circuit.part("C2", C0603("15p", a=xin, b=gnd))
         circuit.part("C3", C0603("15p", a=xosc, b=gnd))
         # USB series termination, close to the chip (AN §2.4.1).
-        circuit.part("R6", R0603("27", a=usb_dp, b=usb_dp_r))
-        circuit.part("R7", R0603("27", a=usb_dm, b=usb_dm_r))
+        circuit.part("R6", R27("27", a=usb_dp, b=usb_dp_r))
+        circuit.part("R7", R27("27", a=usb_dm, b=usb_dm_r))
         # Decoupling (AN §2.1.2/§2.1.3): 100 nF per power pin — one per
         # IOVDD pad, one at USB_VDD, one at ADC_AVDD, one per DVDD pad
         # — plus the mandatory 1 µF at each VREG pin.
