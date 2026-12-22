@@ -401,7 +401,7 @@
 		(uuid "63a3a2b0-1a86-49a3-9be4-f520e50a5911")
 	)
 	(embedded_fonts no)
-	(model "${KICAD10_3DMODEL_DIR}/Connector_USB.3dshapes/USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A.stpZ"
+	(model "${KIPRJMOD}/models/HC-TYPE-C-16P-01A.stpZ"
 		(offset
 			(xyz 0 0 0)
 		)

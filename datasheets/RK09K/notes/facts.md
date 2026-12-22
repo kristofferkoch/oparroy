@@ -44,3 +44,16 @@ Matches the KiCad footprint
 `Potentiometer_THT:Potentiometer_Alps_RK09K_Single_Vertical` (pads
 1/2/3 in a row, 2 = middle = wiper, plus two `MP` snap-in tabs) and
 `Device:R_Potentiometer` (pin 2 = wiper per its Sim.Pins).
+
+## Mechanical envelope
+
+The shaft tip is 15 mm above the mounting surface. The Ø6 mm shaft
+has a 6 mm long flat leaving 4.5 mm across the profile. The body spans
+9.8 mm across the mounting tabs, and the rear edge lies 5.5 mm from
+the shaft axis. Signal leads project 3.2 mm below the mounting plane
+and snap tabs 3.8 mm (ALPS RK09K, p. 2, Dimensions).
+
+The three Ø1 mm terminal holes sit at 2.5 mm pitch. The mounting
+slots measure 1.8 × 2.1 mm, with an overall 10.6 mm span and their
+centerline 7 mm from the signal row (ALPS RK09K, p. 3, Mounting
+Hole Dimensions).
