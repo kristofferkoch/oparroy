@@ -153,7 +153,7 @@ startup window). Bit `PWR`: 0 = powered, 1 = cut. Doubles as the §6
 brick-recovery power cycle and the flash-power control for the SWIO
 mux.
 
-**Back-feed, bounded and benched.** A cut node on a live ring sees its
+**Back-feed through the input clamps.** A cut node on a live ring sees its
 `opa_p`/`opa_p_b` pins driven through `Rar`/`Rbr` (470 Ω) and phantom-
 powers through its ESD clamps: ≤ (3.3 − 0.6) / 470 ≈ 5.7 mA per pin,
 ~11 mA total — inside the Σ ±20 mA injection budget (CH32V003 facts
@@ -161,9 +161,9 @@ T3-1; the per-pin ±4 mA DC spec is exceeded on each high line pulse
 while `3V3N` sits low, decaying as the clamps charge `3V3N`'s 10 µF
 toward equilibrium). The §7
 terminal-protection sizing anticipated exactly this ("caps phantom-
-power injection into a powered-down node"). Equilibrium: the rail
-cannot source MCU startup current through 470 Ω, so `3V3N` floats below
-the operating threshold and the node stays inert. The unpowered clamp
+power injection into a powered-down node"). The equilibrium rail voltage depends
+on the node load and ring duty cycle. Check for brownout cycling on
+the board. The unpowered clamp
 loads the ring-A bypass route at `opa_p` — high-level clipping toward
 VDD + 0.6 against a 1.65 V downstream threshold: decode margin shrinks
 but holds, and this is also the production case of a locally-dead node
@@ -404,8 +404,9 @@ it gets a dedicated bench item.
 - Measurement chain (T6, §12): the first ADCS7476 read against a known
   voltage settles the Linux-driver shift discrepancy
   ([quirks](../datasheets/ADCS7476/notes/quirks.md)); then boot,
-  flash-programming, and per-frame signatures, plus the cut-state clamp
-  back-feed as a measured number against §3's ≈5.7 mA bound.
+  flash-programming, and per-frame signatures. For a cut tile, measure
+  the drop across each driven 470 Ω input resistor and divide by its
+  resistance. Record the pin current and `3V3N` together.
 - Keep-alive cut: bypass engage ~0.5 ms, per node, via `sel`-observe.
 - Watchdog defeat: SWIO-halted node stays in the ring; single-stepped
   execution observed on the taps.
@@ -475,8 +476,7 @@ and
   bit cells of 800 kbit/s line activity. Supply 2.7–20 V runs off `3V3`
   always; CM range −5…110 V covers the rail with decades of margin;
   the REF pair straps mid-rail (REF1 → `3V3`, REF2 → GND — no extra
-  parts) for the bidirectional read: the cut-state reverse flow
-  registers as a negative current (below).
+  parts). Reverse current through the supply shunt reads below mid-rail.
 - **ADC: TI ADCS7476** (12-bit, 1 MSPS), SOT-23-6. VDD-as-reference —
   0…3.3 V input straight off the rail, no reference part; 16-SCLK
   frames (4 leading zeros + 12 bits, SPI mode 0) stream conversions
@@ -524,20 +524,26 @@ draws ~3.1 mA typ (amp 2.5 + ADC 0.6) on the always-on rail — noise
 against the §6 500 mA budget.
 
 **Settled at the capture.** The shunt sits **downstream of the F8 FET**
-(`3V3` → QPW → shunt → `3V3N`): only the downstream placement reads the
-cut-state clamp back-feed, turning §3's ≈5.7 mA analytic bound into a
-measured number. With the REF pair strapped mid-rail, zero current
-reads 1.65 V, the 50 mA tile ceiling reads 2.47 V (inside the VS−0.2 V
-ceiling), and the −5.7 mA back-feed reads ≈1.56 V — ≈116 LSB below
-mid-scale at 49 µA/LSB. The amp→ADC charge-bucket RC is **47 Ω +
+(`3V3` → QPW → shunt → `3V3N`). With QPW open, the input clamps
+deliver current directly to `3V3N`, charging its bypass capacitors and
+supplying local loads. The shunt reads near zero apart from leakage and
+sense-input bias. The P-FET body diode points from drain to source.
+If `3V3N` rises sufficiently above the upstream rail to forward-bias
+that diode, the excess current returns through the shunt and reads
+negative. With the REF pair at mid-rail, 0 mA reads 1.65 V and +50 mA
+reads 2.47 V. The [back-feed bench](../circuits/measurement-tile/tb_cut_backfeed.cir)
+checks the powered load, the cut-state current balance, a deliberately
+lowered upstream rail and the capacitor-charging transient.
+
+The amp→ADC charge-bucket RC is **47 Ω +
 1 nF**: τ = 47 ns recovers the ADC's 26 pF sampling kick to 12 bits
 inside the 400 ns track window, and 1 nF sits at the amp's max
 capacitive load (quirks) behind the isolating series R, ≥ 20× the
 sampling cap. The SPI nets escape on taps **P1–P3** (§7) to supervisor
 **GPIO0/1/2** (`adc_sdata`/`adc_cs`/`adc_sclk` — all SPI0-capable pads,
 so the hardware-SPI fallback stays open though PIO burst capture is the
-plan); a 47 kΩ CS pull-up holds the ADC deselected through the POR Hi-Z
-window (scan-plane.md §4's discipline). Still deferred — to the bench,
+plan). The 47 kΩ CS pull-up is intended to keep the ADC deselected
+during reset. Pin-level reset analysis is pending. Still deferred — to the bench,
 not the capture: the first ADCS7476 read against a known voltage, to
 settle the Linux-driver shift discrepancy
 ([ADCS7476 quirks](../datasheets/ADCS7476/notes/quirks.md)); it lands on
