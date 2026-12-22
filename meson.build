@@ -58,20 +58,9 @@ if not meson.is_cross_build()
 
   # Bitcode recipe: the meson-covered part of the freestanding set plus
   # freestanding_flags + repro_flags composed by hand — see the
-  # freestanding_flags comment above. Lifetime markers are off: klee 3.2
-  # doesn't implement the intrinsic; they carry no semantics we need in
-  # proofs. The nix cc-wrapper appends its hardening bundle after these
-  # flags, so the compile runs at -O2 whether we want it or not — the
-  # vectorizers are the one -O2 pass klee 3.2 can't swallow
-  # (ShuffleVector, unimplemented), so they're off. The inliner still
-  # plants lifetime markers and llvm.memcpy calls the flag doesn't
-  # govern; both are dodged structurally — values-in at the entry point
-  # (firmware/node/klee/runtime.cpp's prove_width comment) and
-  # scalar-only aggregate copies in the core (firmware/protocol/
-  # node.hpp's swap_faces comment). scripts/klee-prove rejects the
-  # batched memory/lifetime intrinsics statically before klee runs, so
-  # a dodge that stops working fails at the lint, and gates on the
-  # completed-path count, so a proof that dodges nothing fails loud.
+  # freestanding_flags comment above. The nix cc-wrapper enables -O2.
+  # Keep the proofs scalar to avoid ShuffleVector instructions.
+  # KLEE 3.3 lowers memory intrinsics and strips lifetime markers.
   klee_bitcode_flags = [
     '-std=c++23', '-Wall', '-Wextra', '-Wpedantic', '-Werror',
   ] + freestanding_flags + repro_flags + [
@@ -79,7 +68,6 @@ if not meson.is_cross_build()
     # klee_report_error, so a reachable contract violation is a proof
     # failure with a counterexample.
     '-DOPARROY_KLEE',
-    '-Xclang', '-disable-lifetime-markers',
     '-fno-vectorize', '-fno-slp-vectorize',
     '-emit-llvm', '-c',
   ]
