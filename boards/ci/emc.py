@@ -64,6 +64,7 @@ class ReturnReport(TypedDict):
 
     nets: list[str]
     incomplete: list[str]
+    stitched_bridges: list[dict[str, object]]
     plane_crossings: list[dict[str, object]]
     transfer_limit_mm: float
     transfers: list[dict[str, object]]
@@ -78,7 +79,8 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
         for rule in rules.decoupling
         if rule.supply_net == "3V3" and rule.ground_net == "GND"
     }
-    crossings = plane_crossings(board, nets)
+    stitched: list[dict[str, object]] = []
+    crossings = plane_crossings(board, nets, stitched=stitched)
     transfers = transfer_distances(board, nets, capacitors)
     for transfer in transfers:
         distance = transfer["distance_mm"]
@@ -89,6 +91,7 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
         "nets": sorted(nets),
         "incomplete": _incomplete(board, nets),
         "plane_crossings": crossings,
+        "stitched_bridges": stitched,
         "transfer_limit_mm": _TRANSFER_MM,
         "transfers": transfers,
         "violations": len(crossings) + sum(bool(t["too_far"]) for t in transfers),

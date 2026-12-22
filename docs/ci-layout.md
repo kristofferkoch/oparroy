@@ -229,6 +229,14 @@ length.
   opening gets a local exception at its endpoint when that net continues
   on both faces. The exception extends 0.20 mm past the via copper.
   Missing pours and signal tracks on inner layers also fail.
+- `stitched_bridges` records exceptions to `plane_crossings` with the
+  coordinates of both GND vias. For a straight F.Cu segment, two vias must
+  bracket the gap on the same side of the trace, within 1 mm laterally and
+  2 mm longitudinally of the witness. Require uninterrupted 0.15 mm wide
+  strips of filled GND between vias on F.Cu and from each via perpendicular
+  to the extended trace centerline on In1.Cu. In1.Cu must form one GND
+  island. Any uncovered gap outside the bracket still fails. This screening
+  allowance applies only to coplanar returns over GND gaps.
 - `transfers` lists signal vias touching tracks on both outer layers.
   The adjacent reference changes from GND to 3V3. Look for a declared
   3V3 bypass with both pad centers within 5 mm of the transition. Report
