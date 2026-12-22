@@ -267,7 +267,7 @@ def _center_layout(layout: _Layout) -> None:
     layout.place("SUP/R1", point(59.5, 43.87))
     layout.place("SUP/R2", point(61.0, 45.4))
     layout.place("SUP/R5", point(38.85, 52.6, 180.0))
-    layout.place("SUP/C2", point(39.5, 50.0, 90.0))
+    layout.place("SUP/C2", point(39.35, 50.0, 90.0))
     layout.place("SUP/C3", point(32.9, 50.6, 90.0))
     layout.place("SUP/R6", point(60.3, 56.0, 90.0))
     layout.place("SUP/R7", point(58.4, 56.0, 90.0))
@@ -556,6 +556,7 @@ def _via_dimensions(net: str) -> tuple[float, float]:
         "3V3",
         "5V",
         "UNREG",
+        "PLANE/chain_t0",
         "USB_DP",
         "USB_DM",
         "SUP/usb_dp_r",
@@ -1092,7 +1093,11 @@ class _Routing:
         )
 
         def via_site(point: _Point, escape_width: float) -> _Point:
-            for dx, dy in offsets:
+            # Leave a northbound channel for the four pins beside the oscillator.
+            choices = offsets
+            if net == "T0/led_work" and point == end:
+                choices = ((-0.525, 0.0), *offsets)
+            for dx, dy in choices:
                 candidate = _Point(point.x + dx, point.y + dy)
                 via_width, _ = _via_dimensions(net)
                 clear_of_vias = True
@@ -1364,7 +1369,7 @@ def _add_supervisor_power(routing: _Routing) -> None:
     # Take the outer escapes directly to their capacitors. Cross the
     # oscillator and USB routing on the back for the remaining pins.
     bypass("io1", "1", point(47.6, 47.79), point(49.15, 47.8))
-    bypass("io10", "10", point(44.18, 47.2), point(42.45, 44.9))
+    bypass("io10", "10", point(44.11, 47.2), point(42.45, 44.9))
     bypass("io33", "33", point(44, 56.95), point(45.15, 56.95))
     bypass("io42", "42", point(47.6, 56.95), point(46.825, 56.85))
     bypass("io22", "22", point(42.6, 52.7), point(37.1, 56.2), point(40.8, 56.2))
@@ -1567,8 +1572,8 @@ def _add_supervisor_signals(routing: _Routing) -> None:
     trace(
         "xin",
         (41.5625, 51.9),
-        (40.625, 51.9),
-        (39.5, 50.775),
+        (40.475, 51.9),
+        (39.35, 50.775),
         (38.9, 50.775),
         (38.9, 50.15),
         (37.4, 48.65),
@@ -1661,6 +1666,155 @@ def _add_supervisor_signals(routing: _Routing) -> None:
         routing.via(via, net)
 
 
+def _add_ring_escapes(routing: _Routing) -> None:
+    """Fan the four ring lanes past the IO10 bypass via on F.Cu."""
+    for name, x, y, lane, bend, end_x in (
+        ("txb", 44.4, 48.25, 44.8, 44.9, 44.0),
+        ("rxa", 44.8, 48.36, 45.2, 44.7, 45.0),
+        ("rxb", 45.2, 48.47, 45.6, 44.7, 46.0),
+        ("txa", 45.6, 48.58, 46.0, 44.9, 47.0),
+    ):
+        routing.polyline(
+            f"SUP/ring_{name}",
+            [
+                _Point(x, 49.0625),
+                _Point(x, y),
+                _Point(lane, y - 0.4),
+                _Point(lane, bend),
+                _Point(end_x, bend - abs(end_x - lane)),
+            ],
+            width=0.2,
+        )
+
+
+def _add_pwm_escapes(routing: _Routing) -> None:
+    """Bring RP2040 pins 15..18 north between C16 and the LED tap."""
+    for net, coords in (
+        (
+            "swio",
+            [
+                (41.5625, 49.9),
+                (41.36, 49.9),
+                (41.36, 47.35),
+                (41.86, 46.85),
+                (42.9, 46.85),
+            ],
+        ),
+        (
+            "dbg_rx",
+            [
+                (41.5625, 50.3),
+                (40.855, 50.3),
+                (40.855, 46.4),
+                (41.55, 45.705),
+                (41.55, 45.3),
+            ],
+        ),
+        (
+            "T1/POT_PWM",
+            [
+                (41.5625, 50.7),
+                (40.74, 50.7),
+                (40.49, 50.45),
+                (40.49, 46.73),
+                (39.76, 46.0),
+            ],
+        ),
+        (
+            "T3/POT_PWM",
+            [
+                (41.5625, 51.1),
+                (40.63, 51.1),
+                (40.125, 50.595),
+                (40.125, 47.32),
+                (38.605, 45.8),
+            ],
+        ),
+    ):
+        routing.polyline(net, [_Point(x, y) for x, y in coords])
+
+
+def _add_scan_escapes(routing: _Routing) -> None:
+    """Take commit past the IO33 bypass on F.Cu above the ground plane."""
+    (start,) = routing.pads("SUP/U1", "commit")
+    routing.polyline(
+        "commit",
+        [start, _Point(43.6, 56.45), _Point(42.8, 57.25), _Point(42.8, 59.25)],
+    )
+
+
+def _add_scan_links(routing: _Routing) -> None:
+    """Route same-row serial links on F.Cu except where T0 crosses USB."""
+    for tile in (1, 2, 4, 5, 6):
+        net = f"PLANE/chain_t{tile}"
+        (source,) = routing.pads(f"PLANE/T{tile}/U1", net)
+        (target,) = routing.pads(f"PLANE/T{tile + 1}/U1", net)
+        sign = 1 if source.x < target.x else -1
+        points = [source]
+        lane = source.y
+        if sign > 0:
+            # Pass below the upper row of pull-downs.
+            lane = 66.0
+            x = source.x + 1.5
+            points.extend([_Point(x, source.y), _Point(x + lane - source.y, lane)])
+        # Enter between pins 4 and 5, leaving the control pins free on the
+        # opposite side. The lower row rotates the packages by 180 degrees.
+        entry = target.y + sign * 1.905
+        turn = target.x - sign * 9
+        points.extend(
+            [
+                _Point(turn - (lane - entry), lane),
+                _Point(turn, entry),
+                _Point(target.x - sign * 3.425, entry),
+                _Point(target.x - sign * 1.52, target.y),
+                target,
+            ]
+        )
+        routing.polyline(net, points)
+    # T0 crosses the USB trunk. Put both reference changes by the stage bypasses.
+    net = "PLANE/chain_t0"
+    (source,) = routing.pads("PLANE/T0/U1", net)
+    (target,) = routing.pads("PLANE/T1/U1", net)
+    first = _Point(23.225, source.y)
+    last = _Point(76.15, target.y)
+    routing.segment(net, source, first)
+    routing.via(first, net)
+    routing.polyline(
+        net,
+        [first, _Point(65, source.y), _Point(71.35, target.y), last],
+        layer=pcbnew.B_Cu,
+    )
+    routing.via(last, net)
+    routing.segment(net, last, target)
+
+
+def _add_aux_links(routing: _Routing) -> None:
+    """Pass the serial links between the receiving shift register's pads."""
+    for index, x in enumerate((170.475, 182.475)):
+        routing.polyline(
+            f"PLANE/chain_aux{index}",
+            [
+                _Point(x, 77.445),
+                _Point(x + 1.35, 77.445),
+                _Point(x + 5.795, 73.0),
+                _Point(x + 8.525, 73.0),
+                _Point(x + 10.43, 71.095),
+                _Point(x + 12.0, 71.095),
+            ],
+        )
+    routing.polyline(
+        "PLANE/chain_obs0",
+        [
+            _Point(206.475, 77.445),
+            _Point(208.0, 77.445),
+            _Point(208.635, 76.81),
+            _Point(215.0, 76.81),
+            _Point(215.635, 76.175),
+            _Point(218.475, 76.175),
+        ],
+    )
+
+
 def _add_power_entry(routing: _Routing) -> None:
     routing.direct("5V", "PWR/J1", "PWR/Cin", 0.5)
     routing.polyline(
@@ -1695,7 +1849,12 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     routing.via(_Point(5.5, 23.0), "3V3")
     routing.segment("GND", _Point(45, 52.5), _Point(42.4625, 51.5))
     _add_phy_routes(routing)
+    _add_scan_escapes(routing)
+    _add_pwm_escapes(routing)
+    _add_ring_escapes(routing)
     routing.plane_fanout()
+    _add_aux_links(routing)
+    _add_scan_links(routing)
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:

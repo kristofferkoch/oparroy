@@ -140,6 +140,14 @@ without touching other routing objects:
   oscillator pins. Rotate U29 by −45° to shorten the clock and longest
   data route. The oscillator and all six QSPI signals stay on F.Cu, with
   no vias. Review their return planes before release.
+- Route U28 pins 6–9 and 15–18 north on F.Cu. The first group clears
+  the IO10 supply via. The second fits between the crystal load and
+  the LED tap. Pin 32 carries the latch south past the IO33 bypass.
+  The nine ends are connection points for the autorouter. Check that
+  they reach their destinations after importing the routing session.
+- Fix the two AUX links, the OBS link and the six same-row tile links.
+  Eight stay on F.Cu. The T0 to T1 link runs under the USB trunk on
+  B.Cu with a reference transfer beside each stage's 3V3 bypass.
 
 `python -m design.ci_layout` audits the committed board against these rules
 using the capture-path placement map. `tests/test_ci_layout.py` adds mutation
@@ -213,8 +221,8 @@ length.
 
 - `incomplete` lists missing nets and signals whose pads do not share a
   copper island. The score fails on incomplete coverage. The placement
-  test allows the scan chain to remain unrouted while checking existing
-  copper.
+  test checks all fixed links, allows the latch escape to end short of
+  its receivers and reports the other unrouted signals separately.
 - `plane_crossings` gives one location per affected segment or arc.
   Compare its centerline against actual filled GND on In1.Cu for F.Cu,
   and filled 3V3 on In2.Cu for B.Cu. The signal via's own clearance

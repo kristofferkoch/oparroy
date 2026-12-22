@@ -184,7 +184,8 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     assert score["plane_issues"] == issues
     assert score["return_paths"]["violations"] == 0
     assert "srclk" in score["return_paths"]["nets"]
-    assert set(score["return_paths"]["incomplete"]) == {
+    # The fixed latch escape still needs to reach every scan stage.
+    assert set(score["return_paths"]["incomplete"]) == {"commit"} | {
         net for net in score["return_paths"]["nets"] if not score["copper_mm"][net]
     }
     assert score["vias"] > 0
