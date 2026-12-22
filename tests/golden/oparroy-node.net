@@ -191,7 +191,7 @@
       (sheetpath (names "/PHY1/") (tstamps "/9b932e05-b192-5f7e-acff-e27de1471945/"))
       (tstamps "32adcec0-4e4d-5514-901c-4baf6121627c"))
     (comp (ref "U2")
-      (value "SN74LVC1G3157")
+      (value "74LVC1G3157")
       (footprint "Package_TO_SOT_SMD:SOT-23-6")
       (sheetpath (names "/PHY1/") (tstamps "/9b932e05-b192-5f7e-acff-e27de1471945/"))
       (tstamps "14d5471e-516c-5664-b125-b043bf77e53b"))

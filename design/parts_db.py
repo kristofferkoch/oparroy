@@ -150,7 +150,9 @@ PARTS = PartsDb(
                 "25 °C, no max specified; leakage ±1 µA max. "
                 "No partial-power-down (Ioff) spec — behavior at "
                 "VCC = 0 with live signal pins is unspecified "
-                "(datasheets/SN74LVC1G3157/notes/facts.md)."
+                "(datasheets/SN74LVC1G3157/notes/facts.md). "
+                "The captures bind the UMW record (sn74lvc1g3157-umw); "
+                "this listing's stock has collapsed to 1."
             ),
         ),
         PartRecord(
@@ -178,7 +180,10 @@ PARTS = PartsDb(
             note=(
                 "UMW clone of the TI part ($0.047 vs $0.072, facts.md); "
                 "residuals as the TI part (SCES424O §5.5 — capacitances "
-                "are typ, no max specified)."
+                "are typ, no max specified). The captures bind this "
+                "record (design/phy_frontend.py, design/ci_instrumentation.py) "
+                "— the TI listing's stock has collapsed to 1, so all "
+                "3157 positions re-source here on one BOM line."
             ),
         ),
         PartRecord(
