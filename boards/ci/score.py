@@ -1,4 +1,11 @@
-"""Route and score a CI board in a fresh directory, retaining incomplete results."""
+"""Route and score a CI board in a fresh directory, retaining incomplete results.
+
+For each bypass, report pad-center separation and shortest explicit track
+paths from supply pad to target and ground pad to via. Squares sum trace
+length / width, a DC resistance proxy for uniform foil thickness. Via
+counts track layer changes separately. RF impedance and plane return
+paths are outside this model. Missing paths appear as JSON null.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +16,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,7 +24,7 @@ import pcbnew
 
 from boards.ci.freeroute import ConservativeRouting, RouteError, route, router_options
 from design.ci_layout import ci_rules
-from oparroy.dsl import check_layout, parse_board, parse_project
+from oparroy.dsl import check_layout, decoupling_metrics, parse_board, parse_project
 
 if TYPE_CHECKING:
     from oparroy.dsl import Board, LayoutRules
@@ -214,6 +222,14 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         "drc_unconnected_items": len(drc["unconnected_items"]),
         "violations": Counter(issue["type"] for issue in drc["violations"]),
         "severity": Counter(issue["severity"] for issue in drc["violations"]),
+        "decoupling": {
+            rule.name: {
+                "target": rule.target,
+                "pin": rule.target_pin,
+                **asdict(metrics),
+            }
+            for rule, metrics in decoupling_metrics(board, rules).items()
+        },
         "layout_issues": [issue.message for issue in issues],
         "missing_source_tracks_or_vias": missing.total(),
         "filled_zones": len(zones),
