@@ -113,6 +113,8 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                 refs["SUP/U1"],
                 supply,
                 max_supply_length_mm=30,
+                escape_width_mm=0.2 if supply == "3V3" else None,
+                max_escape_mm=2.0,
             )
         )
     for cap in ("Cin", "Cout"):

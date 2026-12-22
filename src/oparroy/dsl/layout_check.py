@@ -117,6 +117,9 @@ class DecouplingRule:
     ground_net: str = "GND"
     max_supply_length_mm: float = 10.0
     max_ground_length_mm: float = 4.0
+    # A short target-pad to via escape may neck down at fine-pitch pins.
+    escape_width_mm: float | None = None
+    max_escape_mm: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -315,7 +318,7 @@ def check_layout(
     """
     issues: list[Issue] = []
     issues.extend(_check_stackup(board, rules))
-    issues.extend(_check_net_class_compliance(board, project))
+    issues.extend(_check_net_class_compliance(board, project, rules))
     issues.extend(_check_trace_budgets(board, rules))
     issues.extend(_check_copper_zones(board, rules))
     issues.extend(_check_connector_keepouts(board, rules))
@@ -371,7 +374,30 @@ def _check_stackup(board: Board, rules: LayoutRules) -> list[Issue]:
     return issues
 
 
-def _check_net_class_compliance(board: Board, project: Project | None) -> list[Issue]:
+def _allowed_escape(board: Board, segment: Segment, rules: LayoutRules) -> bool:
+    for rule in rules.decoupling:
+        if (
+            rule.escape_width_mm is None
+            or segment.net != rule.supply_net
+            or segment.width + _EPSILON_MM < rule.escape_width_mm
+            or segment.length > rule.max_escape_mm + _EPSILON_MM
+        ):
+            continue
+        targets = _footprint_net_points(board, rule.target, segment.net)
+        for pad, end in ((segment.start, segment.end), (segment.end, segment.start)):
+            if _node(pad, segment.layer) in targets and any(
+                via.net == segment.net
+                and segment.layer in _via_layers(board, via)
+                and via.at.distance(end) <= _EPSILON_MM
+                for via in board.vias
+            ):
+                return True
+    return False
+
+
+def _check_net_class_compliance(
+    board: Board, project: Project | None, rules: LayoutRules
+) -> list[Issue]:
 
     def net_class_of(net: str) -> NetClass | None:
         if project is not None:
@@ -385,6 +411,7 @@ def _check_net_class_compliance(board: Board, project: Project | None) -> list[I
             net_class is not None
             and net_class.trace_width_mm is not None
             and segment.width + _EPSILON_MM < net_class.trace_width_mm
+            and not _allowed_escape(board, segment, rules)
         ):
             issues.extend(
                 _error(
