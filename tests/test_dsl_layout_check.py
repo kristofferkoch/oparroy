@@ -25,6 +25,7 @@ from oparroy.dsl import (
     HolePadClearanceRule,
     LayoutRules,
     PartOverHoleRule,
+    Point,
     Project,
     SheetPartsRule,
     ShortRouteRule,
@@ -1614,3 +1615,42 @@ def test_short_route_handles_equal_length_alternatives() -> None:
     )
     rule = ShortRouteRule("redundant route", "SIG", "U1", "U2", 3)
     assert check_layout(board, LayoutRules(short_routes=(rule,))) == []
+
+
+def test_short_route_requires_via_between_layers() -> None:
+    layout = (
+        '(kicad_pcb (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (net 1 "SIG")'
+        + _chain_footprint("U1", 0, 0, "SIG")
+        + _chain_footprint("U2", 3, 0, "SIG")
+        + ' (segment (start 0 0) (end 1 0) (width 0.2) (layer "F.Cu") (net 1))'
+        + ' (segment (start 1 0) (end 2 0) (width 0.2) (layer "B.Cu") (net 1))'
+        + ' (segment (start 2 0) (end 3 0) (width 0.2) (layer "F.Cu") (net 1))'
+    )
+    via = ' (via (at {} 0) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 1))'
+    rules = LayoutRules(short_routes=(ShortRouteRule("hop", "SIG", "U1", "U2", 3),))
+    broken = parse_board(layout + via.format(1) + ")")
+    assert [issue.message for issue in check_layout(broken, rules)] == [
+        "hop: SIG has no copper path from U1 to U2"
+    ]
+    connected = parse_board(layout + via.format(1) + via.format(2) + ")")
+    assert check_layout(connected, rules) == []
+
+
+def test_pair_rejects_unmatched_negative_run() -> None:
+    board = _usb_board()
+    positive, negative = board.segments
+    board = dataclasses.replace(
+        board,
+        segments=(
+            dataclasses.replace(positive, end=Point(5, 0.5)),
+            dataclasses.replace(positive, start=Point(5, 0.5)),
+            dataclasses.replace(negative, layer="B.Cu"),
+        ),
+    )
+    rule = DifferentialPairRule(
+        "USB", "USB_DP", "USB_DM", "GND", "In1.Cu", 0.15, max_uncoupled_mm=6
+    )
+    issues = check_layout(board, LayoutRules(differential_pairs=(rule,)))
+    assert [issue.message for issue in issues] == [
+        "USB: USB_DM has no parallel USB_DP segment at 0.15 ± 0.05 mm on B.Cu"
+    ]

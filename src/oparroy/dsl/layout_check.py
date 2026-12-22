@@ -26,7 +26,7 @@ import heapq
 import itertools
 import math
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from oparroy.dsl.check import Issue, Severity
@@ -494,42 +494,59 @@ def _check_connector_keepouts(board: Board, rules: LayoutRules) -> list[Issue]:
     return issues
 
 
-def _route_graph(board: Board, net: str) -> dict[Point, list[tuple[Point, float]]]:
-    graph: dict[Point, list[tuple[Point, float]]] = {}
+type _Node = tuple[Point, str]
+type _Graph = dict[_Node, list[tuple[_Node, float]]]
 
-    def edge(a: Point, b: Point, length: float) -> None:
-        a = Point(round(a.x, 5), round(a.y, 5))
-        b = Point(round(b.x, 5), round(b.y, 5))
+
+def _node(point: Point, layer: str) -> _Node:
+    return Point(round(point.x, 5), round(point.y, 5)), layer
+
+
+def _via_layers(board: Board, via: Via) -> tuple[str, ...]:
+    # KiCad stores the two ends of the plated span.
+    layers = board.copper_layers
+    if not via.layers or not set(via.layers) <= set(layers):
+        return via.layers
+    indices = [layers.index(layer) for layer in via.layers]
+    return layers[min(indices) : max(indices) + 1]
+
+
+def _route_graph(board: Board, net: str) -> _Graph:
+    graph: _Graph = {}
+
+    def edge(a: _Node, b: _Node, length: float) -> None:
         graph.setdefault(a, []).append((b, length))
         graph.setdefault(b, []).append((a, length))
 
     for segment in board.segments:
         if segment.net == net:
-            edge(segment.start, segment.end, segment.length)
+            edge(
+                _node(segment.start, segment.layer),
+                _node(segment.end, segment.layer),
+                segment.length,
+            )
     for arc in board.arcs:
         if arc.net == net:
             for a, b in arc.chords(_ARC_SAGITTA_MM):
-                edge(a, b, a.distance(b))
+                edge(_node(a, arc.layer), _node(b, arc.layer), a.distance(b))
+    for via in board.vias:
+        if via.net == net:
+            for first, second in itertools.pairwise(_via_layers(board, via)):
+                edge(_node(via.at, first), _node(via.at, second), 0.0)
     return graph
 
 
 def _path_length(
-    graph: dict[Point, list[tuple[Point, float]]],
-    sources: Iterable[Point],
-    targets: frozenset[Point],
+    graph: _Graph,
+    sources: Iterable[_Node],
+    targets: frozenset[_Node],
 ) -> float | None:
-    targets = frozenset(
-        Point(round(point.x, 5), round(point.y, 5))
-        for point in targets
-        if Point(round(point.x, 5), round(point.y, 5)) in graph
-    )
     if not targets:
         return None
-    distances: dict[Point, float] = {}
-    queue: list[tuple[float, int, Point]] = []
+    distances: dict[_Node, float] = {}
+    queue: list[tuple[float, int, _Node]] = []
     counter = itertools.count()
-    for original in sources:
-        source = Point(round(original.x, 5), round(original.y, 5))
+    for source in sources:
         if source in graph:
             distances[source] = 0.0
             heapq.heappush(queue, (0.0, next(counter), source))
@@ -547,22 +564,20 @@ def _path_length(
     return None
 
 
-def _footprint_net_points(
-    board: Board, pattern: str, net: str
-) -> tuple[list[Point], list[str]]:
-    refs = []
-    points = []
-    for footprint in _ref_matches(board, pattern):
-        refs.append(footprint.ref)
-        points.extend(
-            footprint.board_position(pad.at) for pad in footprint.pads if pad.net == net
-        )
-    return points, refs
+def _footprint_net_points(board: Board, pattern: str, net: str) -> list[_Node]:
+    return [
+        _node(footprint.board_position(pad.at), layer)
+        for footprint in _ref_matches(board, pattern)
+        for pad in footprint.pads
+        if pad.net == net
+        for layer in board.copper_layers or ("F.Cu", "B.Cu")
+        if _pad_on_side(pad, layer)
+    ]
 
 
 def _short_route_length(board: Board, rule: ShortRouteRule) -> float | None:
-    sources, _ = _footprint_net_points(board, rule.source, rule.net)
-    targets, _ = _footprint_net_points(board, rule.target, rule.net)
+    sources = _footprint_net_points(board, rule.source, rule.net)
+    targets = _footprint_net_points(board, rule.target, rule.net)
     return _path_length(_route_graph(board, rule.net), sources, frozenset(targets))
 
 
@@ -614,12 +629,13 @@ def _check_decoupling(board: Board, rules: LayoutRules) -> list[Issue]:
                     f"{rule.max_supply_length_mm:g} mm budget"
                 )
             )
-        cap_ground, _ = _footprint_net_points(board, rule.capacitor, rule.ground_net)
+        cap_ground = _footprint_net_points(board, rule.capacitor, rule.ground_net)
         graph = _route_graph(board, rule.ground_net)
         plane_vias = frozenset(
-            via.at
+            _node(via.at, layer)
             for via in board.vias
             if via.net == rule.ground_net and len(via.layers) > 1
+            for layer in _via_layers(board, via)
         )
         ground_length = _path_length(graph, cap_ground, plane_vias)
         if (
@@ -634,6 +650,28 @@ def _check_decoupling(board: Board, rules: LayoutRules) -> list[Issue]:
                 )
             )
     return issues
+
+
+def _straight_runs(segments: list[Segment]) -> list[Segment]:
+    """Join collinear pieces before applying the uncoupled length limit."""
+    pending = segments.copy()
+    runs = []
+    while pending:
+        run = pending.pop()
+        for other in pending:
+            if (other.layer, other.width) != (run.layer, run.width):
+                continue
+            ends = {run.start, run.end} ^ {other.start, other.end}
+            if len(ends) != _JUNCTION_LINE_COUNT:
+                continue
+            first, last = ends
+            if abs(first.distance(last) - run.length - other.length) <= _EPSILON_MM:
+                pending.remove(other)
+                pending.append(replace(run, start=first, end=last))
+                break
+        else:
+            runs.append(run)
+    return runs
 
 
 def _parallel_segment(
@@ -668,41 +706,34 @@ def _parallel_segment(
 def _check_differential_pairs(board: Board, rules: LayoutRules) -> list[Issue]:
     issues: list[Issue] = []
     for rule in rules.differential_pairs:
-        positive = [s for s in board.segments if s.net == rule.positive]
-        negative = [s for s in board.segments if s.net == rule.negative]
-        for segment in positive:
-            if (
-                rule.width_mm is not None
-                and abs(segment.width - rule.width_mm) > _EPSILON_MM
-            ):
-                issues.extend(
-                    _error(
-                        f"{rule.name}: {rule.positive} segment is "
-                        f"{segment.width:g} mm wide, expected {rule.width_mm:g} mm"
+        positive = _straight_runs([s for s in board.segments if s.net == rule.positive])
+        negative = _straight_runs([s for s in board.segments if s.net == rule.negative])
+        for segments, partners, partner_net in (
+            (positive, negative, rule.negative),
+            (negative, positive, rule.positive),
+        ):
+            for segment in segments:
+                if (
+                    rule.width_mm is not None
+                    and abs(segment.width - rule.width_mm) > _EPSILON_MM
+                ):
+                    issues.extend(
+                        _error(
+                            f"{rule.name}: {segment.net} segment is "
+                            f"{segment.width:g} mm wide, expected {rule.width_mm:g} mm"
+                        )
                     )
-                )
-            if (
-                segment.length > rule.max_uncoupled_mm + _EPSILON_MM
-                and not _parallel_segment(segment, negative, rule)
-            ):
-                issues.extend(
-                    _error(
-                        f"{rule.name}: {rule.positive} has no parallel "
-                        f"{rule.negative} segment at {rule.gap_mm:g} ± "
-                        f"{rule.gap_tolerance_mm:g} mm on {segment.layer}"
+                if (
+                    segment.length > rule.max_uncoupled_mm + _EPSILON_MM
+                    and not _parallel_segment(segment, partners, rule)
+                ):
+                    issues.extend(
+                        _error(
+                            f"{rule.name}: {segment.net} has no parallel "
+                            f"{partner_net} segment at {rule.gap_mm:g} ± "
+                            f"{rule.gap_tolerance_mm:g} mm on {segment.layer}"
+                        )
                     )
-                )
-        for segment in negative:
-            if (
-                rule.width_mm is not None
-                and abs(segment.width - rule.width_mm) > _EPSILON_MM
-            ):
-                issues.extend(
-                    _error(
-                        f"{rule.name}: {rule.negative} segment is "
-                        f"{segment.width:g} mm wide, expected {rule.width_mm:g} mm"
-                    )
-                )
         skew = abs(sum(s.length for s in positive) - sum(s.length for s in negative))
         if skew > rule.max_skew_mm + _EPSILON_MM:
             issues.extend(
