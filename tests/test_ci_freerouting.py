@@ -275,3 +275,21 @@ def test_conservative_mode_rejects_changed_dsn(
         policy.apply(dsn)
     assert dsn.read_text() == changed
     assert policy.edits == []
+
+
+def test_score_rejects_via_in_smd_land() -> None:
+    import pcbnew  # noqa: PLC0415 — dev-shell only
+
+    from boards.ci.score import via_land_conflicts  # noqa: PLC0415
+
+    board = pcbnew.LoadBoard(str(_SCRIPT.with_name("oparroy-ci.kicad_pcb")))
+    pad = next(p for p in board.GetPads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD)
+    via = pcbnew.PCB_VIA(board)
+    via.SetWidth(pcbnew.FromMM(0.6))
+    via.SetDrill(pcbnew.FromMM(0.3))
+    via.SetNetCode(pad.GetNetCode())
+    via.SetPosition(pcbnew.VECTOR2I(-1000000, -1000000))
+    board.Add(via)
+    before = via_land_conflicts(board)
+    via.SetPosition(pad.GetPosition())
+    assert len(via_land_conflicts(board)) > len(before)

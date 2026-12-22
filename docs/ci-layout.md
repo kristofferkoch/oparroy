@@ -138,6 +138,9 @@ from the top side. Compare candidates using these outputs:
   vias, per-net and total track lengths, and absolute USB length differences.
   Lengths include arcs and branches and exclude via barrels. Missing copper
   counts changed or absent primitives, so a split segment counts as changed.
+  `via_land_conflicts` lists via drills that touch SMT lands, including
+  same-net holes that pass clearance DRC. These fail the score because the
+  assembly process assumes unfilled vias.
 - `drc.json` contains KiCad's item descriptions, positions and identifiers.
   KiCad can truncate the unconnected list at 499. Use `unconnected_pairs` in
   the score, recounted from the saved board's connectivity after fill.
