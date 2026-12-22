@@ -39,18 +39,18 @@ RP2040 ──SER──▶ AUX0 ─▶ AUX1 ─▶ AUX2 ─▶ T0 ─▶ … ─�
   [SCLS041J](../datasheets/SN74HC595/notes/facts.md) Table 8-1);
   SH//LD on the 165s is level-sensitive (asynchronous capture while
   low, [SCLS116H](../datasheets/SN74HC165/notes/facts.md) Table 1).
-  COMMIT idles high; a transaction ends with a low pulse — the falling
-  edge captures observe, the rising edge latches control.
-- **Shifting is glitch-free.** 595 outputs change only on the RCLK
-  rising edge, never while clocking; the 165 parallel inputs are
-  read only at capture. The chain can be clocked at any speed or
-  stopped mid-byte with zero effect on the board.
-- **Observe lags commit by one transaction.** The capture edge comes
-  before the latch edge within a transaction, so the observe word read
-  during transaction N+1 reflects the board state under transaction
-  N's control word. At any practical clock (a full transaction is
-  ~100 µs at 1 MHz) the delay is irrelevant to the harness; firmware
-  that wants "commit, then read the effect" issues two transactions.
+  COMMIT idles high. Its low pulse opens the observe load window.
+  The rising edge closes that window and latches the new controls.
+- **Shifting leaves the outputs unchanged.** The 595 storage registers
+  hold their values even if the supervisor stops mid-byte.
+- **Read the effect of transaction N in N+2 at the earliest.** N
+  captures the state *before* its new controls propagate. Allow the
+  board to settle, then repeat the control word in N+1 to capture the
+  response. N+2 shifts that response out, OBS1 first, H through A,
+  then OBS0 in the same order. Sample SDI before each rising shift
+  edge. A slow rail or watchdog may need a longer wait before capture.
+  This sequence assumes the new outputs reach the observe inputs
+  after the 165 hold interval. Verify that margin on hardware.
 
 Chain scaling is a firmware constant: a future control bit adds a stage
 to the middle of the chain and one byte to the transaction. The 79/16
@@ -119,7 +119,7 @@ instrumented-ci.md §7):
 | 7   | `PWR`    | tile powered         | tile power cut                |
 
 Tile 6 (the measurement tile, instrumented-ci.md §12) is the
-exception: its byte carries only bit 7 (`PWR`); bits 0–6 are spare
+exception: its byte carries only bit 0 (`PWR`); bits 1–7 are spare
 outputs on internal nets (`t6_spare1..7`, no pull-downs).
 
 `AUX0` — supervisor originator-port injector + SWIO tree low bits:
@@ -291,7 +291,7 @@ Five pins (feeds the supervisor pin budget):
 
 | Pin      | RP2040 role            | Notes                                             |
 | -------- | ---------------------- | ------------------------------------------------- |
-| `SRCLK`  | SPI SCK or PIO         | shared shift clock, all 12 stages                 |
+| `SRCLK`  | SPI SCK or PIO         | shared shift clock, all 13 stages                 |
 | `SDO`    | SPI MOSI or PIO        | chain data in (SER of AUX0)                       |
 | `SDI`    | SPI MISO or PIO        | chain data out (QH of OBS1)                       |
 | `COMMIT` | GPIO                   | RCLK on 595s, SH//LD on 165s; idle high           |
@@ -299,7 +299,7 @@ Five pins (feeds the supervisor pin budget):
 
 An SPI peripheral covers the shift; COMMIT and `/OE` are plain GPIO.
 The whole plane is also trivially PIO-able — the firmware picks. Clock
-and COMMIT fan out to 12 stages each: fanout and stub length are a
+and COMMIT fan out to 13 stages each: fanout and stub length are a
 layout footnote at these speeds (§7 layout-checker territory), not a
 design constraint.
 
@@ -334,6 +334,36 @@ capture spends no chain bits.
   fee (~$3.07, §6) for its two observe stages. Parts-DB bindings land
   at the CI board capture.
 
+### Scan simulation
+
+Run `ninja -C build/host sim-scan-plane-tb_scan` in the configured
+host build. The [transaction bench](../circuits/scan-plane/tb_scan.cir)
+drives the [flattened scan plane](../design/scan_sim.py) through the five
+supervisor pins. Each 104-clock frame sends 16 padding bits, then T7
+through T0 and AUX2 through AUX0, most significant bit first.
+
+At 1 MHz the bench checks all 79 controls through startup with the
+storage registers initially high. It cuts power to tile 6, suppresses
+tile 0 keep-alive, injects current into the cut rail and restores power.
+The backfeed case reads `0xEFFF` on SDI. Tile 6 reports a high rail
+while its low `sel` still indicates bypass.
+
+Run `uv run --frozen pytest tests/test_scan_walk.py` to walk one bit
+through all 104 shifts and each observe input at 1 and 4 MHz. The test
+checks every active output at each control position, including the nine
+positions that must leave all outputs low.
+
+Run `uv run --frozen pytest tests/test_scan*.py` to include negative
+controls. These tests swap pins, break the serial link, bypass output
+enable, change latch timing and suppress each modeled fault in turn.
+They require the corresponding measurement to flag the change.
+
+The [register models](../circuits/lib/scan_hc.spi) use fixed delays and
+a nominal 3.3 V supply. The bench substitutes scripted GPIO, 10 µs RC
+responses and a 300 µA current source for node behavior. The remaining
+six tiles report healthy. Check actual watchdog timing, rail decay,
+backfeed current, clock skew and setup/hold margins on hardware.
+
 ## 8. Bench-verify additions
 
 On top of instrumented-ci.md §10's list:
@@ -344,8 +374,8 @@ On top of instrumented-ci.md §10's list:
   `/OE`-low sequence never transits a fault state (boundary-node taps
   watch `opa_p`/`TX_A#b` through boot).
 - **Observe round-trip:** commit a known fault pattern, read back the
-  expected `sel`/`3V3N` word two transactions later (the §1 one-transaction
-  lag), per tile.
+  expected `sel`/`3V3N` word two transactions later, per tile, with a
+  settling interval before the second capture.
 - **SWIO tree:** the §6 flash-fan-out checks (deselected-port noise
   margin, SDI false-trigger recovery) run against the tree; stacked-Ron
   and on-path-capacitance effects show up there if anywhere.
@@ -369,8 +399,8 @@ On top of instrumented-ci.md §10's list:
   pull-downs are still required for the Hi-Z window — the discipline
   buys the invariant with the cheapest logic on the market.
 - **Separate latch and capture pins** (capture-after-commit in one
-  transaction): one more RP2040 pin to remove a ~100 µs
-  one-transaction observe lag nothing cares about.
+  transaction) would spend another RP2040 pin to save one shift
+  transaction per readback.
 - **I2C/SPI port expanders:** addressing, pull-ups, bus contention,
   and per-transaction latency against one-bit-per-actuator determinism
   — §6's shift-register call, confirmed.

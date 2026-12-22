@@ -40,7 +40,7 @@ tap_led = 11
 # 8 nodes (§6).
 swio = 12
 
-# srclk — scan-chain shift clock, all 12 stages (scan-plane §6).
+# srclk — scan-chain shift clock, all 13 stages (scan-plane §6).
 srclk = 18
 
 # sdo — scan-chain data out, SER of AUX0 (scan-plane §6).
