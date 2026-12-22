@@ -12,12 +12,10 @@ through as ports for the supervisor capture to pick up. The per-tile
 
 Ports (the subcircuit interface):
 
-- ``5V`` — sink, 4.5..5.5 V. The floor tracks the LDO's worst-case
-  input requirement: 3.4 V max output + dropout (1.1 V typ / 1.3 V
-  max, the max specified at 0.8 A, lower at the CI load) puts the true
-  worst-case floor nearer 4.6 V — a compliant USB-C VBUS (4.75..5.25 V
-  at the device) clears either number; the ceiling is USB 5 V +10 %,
-  and the LDO itself tolerates 15 V.
+- ``5V`` — sink, 4.5..5.5 V. This input window alone cannot guarantee
+  regulation. At 0.8 A the 1.3 V maximum dropout plus 3.4 V high-side
+  output calls for 4.7 V at VIN. Check the actual load, cable drop and
+  board losses against the AMS1117 operating conditions.
 - ``3V3`` — source, 3.2..3.4 V: the AMS1117-3.3's full-range output
   band (3.201..3.399 V, ±3 %). Static band only — the DSL models no
   transients, so load-step undershoot on top of this band is the
@@ -27,22 +25,21 @@ Ports (the subcircuit interface):
 - ``USB_DP``/``USB_DM`` — pass-through (both faces declared), 0..3.6 V:
   full-speed USB data levels toward the supervisor's USB pins.
 
-Power budget (the prose arithmetic the machine-checked rail-current
-check will replace): 8 tiles at tens of mA each (CH32V003 ~4 mA run,
-status LEDs, PHY bias), the RP2040 at ~25..100 mA, the scan plane
-(10x74HC595 + 2x74HC165, µA static), the measurement tile's amp + ADC
-(~3.1 mA typ, instrumented-ci.md §12), fault-switch leakage — worst case
-≈ 500 mA on 3V3, plus the LDO's own 5..11 mA quiescent. Against USB-C
-baseline sink delivery that is trivially inside the 500 mA USB-2.0
-host floor, and a source advertising 1.5/3 A via Rp leaves it further
-behind still. Dissipation is the binding constraint, not current:
-(5.25 - 3.3) V x 0.5 A ≈ 0.86 W worst case; SOT-223 θJA is 90 °C/W
-nominal (55 °C/W with ~2500 mm² of copper pour, datasheet Table 1), so
-the layout owes the tab a pour — 125 °C junction is the ceiling
-(datasheets/AMS1117/notes/facts.md). The output capacitor is ceramic
-against the datasheet's tantalum stability spec — the mismatch and its
-bench-verify obligation are recorded in
-datasheets/AMS1117/notes/quirks.md.
+Power estimate pending a rail-current check. Count eight tiles (MCU,
+LEDs and PHY bias), the RP2040, eleven 74HC595s, two 74HC165s, the
+measurement chain and the fault switches. A 500 mA load on 3V3 plus
+5 mA typical or 11 mA maximum LDO quiescent current draws 505 or
+511 mA at VIN. Both exceed a 500 mA source budget. The fixed CC
+pull-downs provide no measurement of available source current.
+
+At 5.25 V in, 3.3 V out and 0.5 A, the LDO dissipates
+(5.25 - 3.3) * 0.5 = 0.975 W plus 5.25 * 0.011 = 0.05775 W at
+maximum quiescent current. At the port limits of 5.5 V in and 3.2 V
+out the same calculation gives 1.2105 W, above the 1.2 W guaranteed
+specification limit. Check the populated board's thermal path against
+the 125 °C junction ceiling (datasheets/AMS1117/notes/facts.md).
+Validate the ceramic output capacitor with load steps on a fully
+populated board (datasheets/AMS1117/notes/quirks.md).
 
 No ``--spice`` view: the spice emitter binds only Device:R/C/LED plus
 BAT54S, and this module's behavior is DC bookkeeping, not dynamics —
