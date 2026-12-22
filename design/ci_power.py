@@ -90,6 +90,14 @@ class _UsbCReceptacle16p(TypedPart):
     pairs, ``cc1``/``cc2`` the configuration channels, ``shield`` the
     shell anchors. SBU1/SBU2 (A8/B8) stay out of the pin map — unused
     on a USB 2.0 sink — and report as unconnected-pin warnings.
+
+    The project footprint derives from KiCad's Connector_USB
+    USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A. Each 0.65 mm locating
+    hole clears the stock GND land by 0.1847 mm and VBUS by 0.2497 mm,
+    below the board's 0.25 mm floor. Trim the hole-facing end of those
+    lands by 0.08 mm, keeping the outer toe fixed. Nominal clearances
+    become 0.2626 mm and 0.3212 mm. Confirm the shorter solder lands
+    with the assembler before release.
     """
 
     symbol = "Connector:USB_C_Receptacle_USB2.0_16P"
