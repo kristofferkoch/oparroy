@@ -168,6 +168,7 @@ def test_critical_routes_have_no_real_kicad_shorts(tmp_path: Path) -> None:
     critical = [
         violation
         for violation in violations
-        if violation["type"] in {"shorting_items", "solder_mask_bridge"}
+        if violation["type"]
+        in {"shorting_items", "solder_mask_bridge", "tracks_crossing"}
     ]
     assert critical == []

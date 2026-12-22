@@ -252,7 +252,7 @@ def _center_layout(layout: _Layout) -> None:
     layout.place("PWR/J1", point(5.0, 108.0, 90.0))
     layout.place("PWR/U1", point(22.0, 103.0))
     layout.place("PWR/Cin", point(14.0, 100.0))
-    layout.place("PWR/Cout", point(30.0, 100.0))
+    layout.place("PWR/Cout", point(24.0, 92.0))
     layout.place("PWR/Rcc1", point(14.0, 112.0))
     layout.place("PWR/Rcc2", point(10.0, 96.0))
 
@@ -465,7 +465,15 @@ def _validate(board: pcbnew.BOARD) -> None:
 
 
 def _via_dimensions(net: str) -> tuple[float, float]:
-    if net in {"3V3", "5V", "UNREG"}:
+    if net in {
+        "3V3",
+        "5V",
+        "UNREG",
+        "USB_DP",
+        "USB_DM",
+        "SUP/usb_dp_r",
+        "SUP/usb_dm_r",
+    }:
         return 0.6, 0.3
     if net == "GND":
         return 0.6, 0.3
@@ -1189,9 +1197,18 @@ def _add_usb_routes(routing: _Routing) -> None:
     )
     routing.polyline(
         "USB_DM",
+        [_Point(5.0, 107.3), _Point(26.5, 107.3), _Point(26.5, 106.5)],
+    )
+    routing.via(_Point(26.5, 106.5), "USB_DM")
+    routing.segment(
+        "USB_DM", _Point(26.5, 106.5), _Point(30.5, 106.5), 0.2, pcbnew.B_Cu
+    )
+    routing.via(_Point(30.5, 106.5), "USB_DM")
+    routing.polyline(
+        "USB_DM",
         [
-            _Point(5.0, 107.3),
-            _Point(28.35, 107.3),
+            _Point(30.5, 106.5),
+            _Point(30.5, 97.5),
             _Point(28.35, 97.5),
             _Point(28.35, 46.225),
             _Point(49.5, 46.225),
