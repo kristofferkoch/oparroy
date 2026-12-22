@@ -34,6 +34,7 @@ Critical paths only — every card also carries its own
 ```mermaid
 graph TD
     T45[T45 LLM-guided CI layout optimization] --> T10c[T10c CI layout release + fab]
+    T10c -->|validate node on CI tiles| T22b[T22b node board fab]
     T10c --> T12[T12 test-hw harness]
     T10c --> T15[T15 cable reach: bench + §2 adoption]
     T32[T32 supervisor firmware] --> T12
@@ -52,20 +53,6 @@ ______________________________________________________________________
   fabrication candidate with zero unconnected pads, no unwaived KiCad
   DRC or `layout_check` violations, final zone fills, and review
   renders. **Blocked by:** — · **Unblocks:** T10c
-- **T22b — Node board fab.** *Shape: chore — needs a human.* Split
-  from T22: everything past the settled design. BAT54S verified
-  2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
-  $0.0158 @1 — the parts DB now binds it (`design/parts_db.py`); the
-  never-queried TWGMC C727126 listing is dropped. Remaining: re-check
-  C22385222 header stock before ordering (buy-ahead deferred); the
-  node board's silkscreen nudges and JLCPCB's NPTH-to-copper
-  capability check at quote time (fab-prep leftovers inherited from
-  the node-board design — the board's DRC violations, over a hundred
-  including the status-LED holes inside the connector courtyards,
-  stay deliberately unfixed until then), then fab via JLCPCB (§6):
-  assemble 2, the minimum; blanks hand-solderable. Fabs **second**,
-  after the T10c CI board: the CI board's eight tiles are the first
-  bench articles. **Blocked by:** — · **Unblocks:** —
 - **T32 — Supervisor firmware (RP2040).** The RP2040 image that makes
   the CI board scriptable: USB CDC command channel to the host (the
   T12 harness is its client); the PIO SWIO flash engine — pipelined
@@ -188,7 +175,22 @@ ______________________________________________________________________
   the control plane is committed. Fabs **first**, ahead of the
   standalone node board: its eight tiles are the first bench articles
   for the §2/§4 claims. **Blocked by:** T45 · **Unblocks:** T12, T15,
-  T41
+  T41, T22b after bench validation
+- **T22b — Node board fab.** *Shape: chore — needs a human.* Split
+  from T22: everything past the settled design. BAT54S verified
+  2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
+  $0.0158 @1 — the parts DB now binds it (`design/parts_db.py`); the
+  never-queried TWGMC C727126 listing is dropped. Remaining: re-check
+  C22385222 header stock before ordering (buy-ahead deferred); the
+  node board's silkscreen nudges and JLCPCB's NPTH-to-copper
+  capability check at quote time (fab-prep leftovers inherited from
+  the node-board design — the board's DRC violations, over a hundred
+  including the status-LED holes inside the connector courtyards,
+  stay deliberately unfixed until then), then fab via JLCPCB (§6):
+  assemble 2, the minimum; blanks hand-solderable.
+  Hold fabrication until bench tests on the CI board's eight tiles
+  validate the node design. **Blocked by:** T10c and node validation
+  on the CI board · **Unblocks:** —
 - **T12 — `test-hw` harness.** Local, scriptable test runs against the
   bench board: flash all nodes, inject faults, assert ring behavior.
   CI-platform integration is a later card. **Blocked by:** T10c,
