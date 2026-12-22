@@ -1,20 +1,205 @@
 # Konnect — lessons for oparroy
 
-[Konnect](https://github.com/mixelpixx/Konnect) is an AI-assisted KiCad
-10 plugin: a single static Rust binary that serves ~230 MCP tools
-(schematic capture, layout, routing, checks, manufacturing export) and
-drives a live KiCad through the official IPC API. Mined at v0.13.0
-(commit `9488e5f`, beta). License is AGPL-3.0 + commercial — so this is
-idea-mining: mechanisms and idioms to reimplement, never code to lift.
+[Konnect](https://github.com/mixelpixx/Konnect) began as an AI-assisted
+KiCad 10 plugin: a single static Rust binary serving MCP tools for
+schematic capture, layout, routing, checks and manufacturing export over
+KiCad's official IPC API. The original evaluation reviewed the
+v0.13.0-era tree at
+[`9488e5f`](https://github.com/mixelpixx/Konnect/commit/9488e5f09717cb508cb25779dc16586d1f06f758);
+the v0.13.0 tag itself points at `6bbe3e4` and remains the original
+repository's last release. That tree is AGPL-3.0 + commercial, so its
+lessons remain mechanisms to reimplement, never code to lift.
 
-Sections follow the repo's crate layout; file paths are given so claims
-can be re-verified against the source.
+Development moved to
+[Konnect-EDA](https://github.com/Orchis-ai-LLC/Konnect-EDA). The original
+repository is archived at
+[`676efce`](https://github.com/mixelpixx/Konnect/commit/676efce43c9779f9f9e59a9181cb0746c6452650);
+everything after `9488e5f` there is README-only relocation text, so the
+original source lessons below still have an exact evidence pin. The
+latest successor release is
+[v0.26.0-rc.1](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.26.0-rc.1),
+published 2026-12-20 at public-repository commit
+[`5a80c4d`](https://github.com/Orchis-ai-LLC/Konnect-EDA/commit/5a80c4d7e483f5c7ee1d379817520734ba973822).
+That repository publishes documentation and binaries, not implementation
+source: its tag commit identifies the public release snapshot, not an
+auditable source tree.
+
+The successor is commercial and closed source. Its
+[license](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/5a80c4d7e483f5c7ee1d379817520734ba973822/LICENSE)
+permits free personal or business use before 1.0, forbids redistribution,
+restricts reverse engineering, and leaves the 1.0 license-key terms to that
+release; personal, hobby, student and individual-developer keys are
+promised free, business use paid. The original AGPL tree stays available.
+Successor claims below come from its release notes and public docs, not a
+source audit.
+
+Sections 1–6 follow the original repo's crate layout; their file paths
+refer to the `9488e5f` tree. The refresh findings first record what
+changed after that evaluation.
+
+## Refresh findings
+
+### Release and platform split
+
+Konnect-EDA's public release sequence is
+[v0.14.1](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.14.1)
+(2026-11-15),
+[v0.15.0](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.15.0)
+(2026-11-21),
+[v0.25.0](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.25.0)
+(2026-12-07) and v0.26.0-rc.1 (2026-12-20). The v0.25.0 release notes
+describe the version jump as the start of the move toward 1.0.
+
+- **v0.25.0 is the full KiCad 10 MCP release.** It documents 237
+  registered tools plus seven meta-tools, still discovered through
+  on-demand toolsets. Linux x86_64 binaries require glibc 2.35 or newer;
+  Flatpak KiCad discovery honors `XDG_CONFIG_HOME`, and IPC endpoint
+  discovery retries per call so KiCad can start after the MCP client.
+  Linux passes automated tests but still lacks per-platform QA
+  ([release notes](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.25.0),
+  [`README.md`](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/d889909a85a6adb77c93dc68055fef92cb6d0799/README.md),
+  [`docs/TROUBLESHOOTING.md`](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/d889909a85a6adb77c93dc68055fef92cb6d0799/docs/TROUBLESHOOTING.md)).
+- **v0.26.0-rc.1 is a different guided product surface.** It requires
+  KiCad 11, was tested against nightly `10.99.0-7387`, refuses older
+  KiCad, and was tested only on Windows 11. Linux and macOS binaries are
+  published but untested. With no KiCad window holding the project, it
+  starts `kicad-cli api-server` itself and saves after every call. This is
+  real headless KiCad, distinct from the original's guarded edits to a
+  closed board file ([v0.26.0-rc.1 release
+  notes](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.26.0-rc.1)).
+- **The guided branch narrows the model-facing API.** Six phases cover
+  part grounding, schematic capture and verification, board setup,
+  routing and manufacturing. Each has an exit gate recomputed from saved
+  files; an unavailable check needs a recorded override reason, and the
+  manufacturing audit lists every override. The broad toolsets become an
+  internal engine called through `call_op`. The release notes say 21
+  guided tools, while the same tag's generated
+  [`tool-directory.md`](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/5a80c4d7e483f5c7ee1d379817520734ba973822/tool-directory.md)
+  says 20 and lists 240 registered + seven meta-tools in the underlying
+  engine. Its README also still describes the full KiCad 10 product. Do
+  not assume an engine operation is callable through the RC's guided MCP
+  surface.
+- **KiCad 11 support is demonstrated but incomplete.** The RC reports
+  live and headless schematic/board acceptance, including a child sheet
+  on screen and refusal when an update would drop a component class.
+  Library tables still come from files because that nightly has no API
+  handler; stackup thickness and dielectric writes require a closed
+  board; project-file and stackup writes refuse while a KiCad window
+  holds the project. KiCad must be started once before headless use to
+  create global library tables. These are upstream's test claims, not
+  independent oparroy measurements.
+
+### Live-board operations and reliability
+
+The v0.14.1 → v0.26.0-rc.1 notes and generated tool directory add useful
+operations, but their strongest lesson is how many wrong-success paths
+had to be closed:
+
+- **Board identity and evidence stay explicit.** Exact editor/document
+  selection, `board_source` and `source_evidence` distinguish live IPC
+  from saved-file answers. Placement, pad and route mutations read back
+  the requested board. `run_drc` still defaults to the saved file;
+  `sync_live_board: true` first saves the matching open board. Unchecked
+  counts are `null`, never zero. This extends the original
+  evidence-derived-response rule
+  ([`tool-directory.md`](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/5a80c4d7e483f5c7ee1d379817520734ba973822/tool-directory.md),
+  [`docs/TROUBLESHOOTING.md`](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/5a80c4d7e483f5c7ee1d379817520734ba973822/docs/TROUBLESHOOTING.md)).
+- **Locks became mutation boundaries.** v0.14.1 admitted that live tools
+  could move, rotate or delete locked footprints and tracks. v0.25.0
+  says live and closed-board tools refuse locked footprints, tracks and
+  vias; the v0.26 engine also honors locked groups where KiCad 10.0.7+
+  exposes them. This is a required guard for any interactive cleanup
+  experiment, not a convenience feature.
+- **Small, read-back operations grew.** `set_component_placements`
+  applies a placement batch in one live undo step or one revision-aware
+  closed-board write. `delete_via` and `modify_via` target UUIDs and read
+  back results. `tidy_reference_designators` has a dry-run mode, uses
+  KiCad's measured bounding boxes and project silk clearance, leaves
+  locked or unplaceable text alone, and returns per-item outcomes. It is
+  listed in the v0.26 engine, which the guided branch does not expose
+  directly.
+- **Whole-design checks moved toward KiCad as oracle.** v0.25.0 runs
+  KiCad ERC in `run_design_review` and bases connectivity/netlist audits
+  on KiCad's own netlist. A design-requirements record adds hash-checked
+  updates, stale-evidence detection, rail budgets and component voltage
+  checks. The RC adds datasheet-grounded checks and deterministic phase
+  gates, but its own known-limit list includes resistor power, switching
+  regulator losses, firmware-set driver current and several protection
+  checks. These are candidate check contracts, not proof that AI capture
+  should displace oparroy's DSL.
+- **Failure handling continues to fail closed.** v0.15.0 preserves
+  footprint metadata or refuses unsupported live updates, makes trace
+  edits all-or-nothing, and blocks exports from overwriting their input.
+  v0.25.0 adds revision conflict refusals, rollback for failed project
+  renames and all-or-nothing JLCPCB packages. The troubleshooting
+  contract still requires inspection rather than retry after
+  `ipc_outcome_unknown`, with `retry_safe: false`.
+- **The v0.26 engine adds an arbitrary-shell escape hatch.** `pcb_shell`
+  is stdio-only and has a caller-set 1–600 s timeout, but detached jobs
+  can outlive the call. Any local evaluation needs tool allowlisting and
+  operating-system sandboxing around the MCP client, even on a copied
+  project.
+
+### Autorouting and headless behavior
+
+The original hash-bound DSN/SES design survives, with a wider profile
+and stronger return-leg checks:
+
+- v0.15.0 made SES-import DRC use the project's rules instead of KiCad
+  defaults, but could still commit a board with DRC errors. v0.25.0 adds
+  rollback when an error-severity violation names an imported track, arc
+  or via; unrelated findings remain reported rather than gated. Final
+  `run_drc` on the saved board is still required for schematic parity
+  ([v0.15.0](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.15.0),
+  [v0.25.0](https://github.com/Orchis-ai-LLC/Konnect-EDA/releases/tag/v0.25.0)
+  release notes).
+- DSN export supports two copper layers or four with typed power-plane
+  layers and their zones. It still refuses rule areas, signal-layer
+  zones, cutouts, unlocked routing and routed copper arcs. SES planning
+  checks netclass widths and copper-to-edge clearance before mutation.
+  The RC additionally names refusals for existing arcs, back-side
+  footprints, more than four copper layers and oval non-plated slots.
+  This remains a constrained routing profile, not a general KiCad
+  round-trip.
+- Freerouting 2.5.0 requires Java 25. Its native headless MCP server is
+  still an owned loopback-only child; routing completion is reported
+  separately from process completion. Konnect disables Freerouting
+  analytics, but the public tool directory says Freerouting's GitHub
+  latest-release request cannot be disabled. "Local routing" therefore
+  still has an outbound version check
+  ([`tool-directory.md`](https://github.com/Orchis-ai-LLC/Konnect-EDA/blob/5a80c4d7e483f5c7ee1d379817520734ba973822/tool-directory.md)).
+- The optional authenticated KiCad-native Specctra bridge remains KiCad
+  10-only because KiCad 11 removes SWIG. The Rust exporter is the KiCad
+  11 path. Separately, the RC's `kicad-cli api-server` makes KiCad itself
+  headless; neither statement changes the strict SES manifest and
+  readback requirements.
+
+### Fit for oparroy's copied-candidate workflow
+
+**v0.25.0 is the coherent evaluation candidate for interactive local
+inspection and explicit geometry cleanup on Linux with KiCad 10.** It has
+the broad MCP surface, lock guards, exact-source reporting and Linux
+artifacts. The v0.26 RC instead targets a guided KiCad 11-nightly design
+flow, has only Windows 11 test mileage, and does not expose its engine
+operations individually. It is a separate experiment, not a drop-in
+upgrade for the cleanup workflow.
+
+Run any experiment on a copied candidate with no write access to the
+canonical project. Prefer read-only inspection and dry-run plans, then
+bounded moves with readback and KiCad DRC. Review the resulting geometry
+diff and re-express each accepted transformation in oparroy's
+deterministic layout scripts; regenerate and run the normal checks
+instead of promoting the edited `.kicad_pcb` to source of truth. The
+RC's phase-gate pattern is also transferable: recompute exit conditions
+from artifacts, record why an unavailable check was waived, and carry
+that waiver into the final audit.
 
 ## 1. KiCad IPC API instead of SWIG/pcbnew
 
-Konnect's whole board backend is KiCad 10's IPC API — protobuf over NNG
-— with zero pcbnew/SWIG (`crates/konnect-ipc/`). The mechanisms worth
-stealing are the failure disciplines, not the transport:
+At the original source pin, Konnect's whole board backend is KiCad 10's
+IPC API — protobuf over NNG — with zero pcbnew/SWIG
+(`crates/konnect-ipc/`). The mechanisms worth stealing are the failure
+disciplines, not the transport:
 
 - **Vendored protos, probe-don't-sniff capabilities.** The ~15 `.proto`
   files are copied verbatim from KiCad's source. There is no version
@@ -70,8 +255,10 @@ comment claiming relative — an anchor-only move silently strands copper
 
 ## 2. Defensive round-trips against external tools
 
-The Specctra/Freerouting autorouting path (`crates/konnect-core/src/ specctra.rs`, `specctra_ses.rs`, `freerouting_mcp.rs`) is the most
-transferable engineering in the repo — a template for handing a design
+The Specctra/Freerouting autorouting path
+(`crates/konnect-core/src/specctra.rs`, `specctra_ses.rs`,
+`freerouting_mcp.rs`) is the most transferable engineering in the
+original repo — a template for handing a design
 to an external tool and taking the result back safely:
 
 - **Hash-bound manifest.** DSN export works only from an IPC snapshot,
@@ -250,15 +437,37 @@ derived-doc-count guard fits our single-source-of-truth culture.
 | Starter-kit/on-demand toolsets; kind-tagged errors; observability             | **Agent surface**: only if oparroy grows an MCP/skill server                                      |
 | Evidence-derived response fields; negative-control tests; debt ratchet        | **Engineering culture**: adopt as rules now (AGENTS.md/pre-commit)                                |
 | Opt-in pinned-KiCad e2e lane; pre-tag release rehearsal                       | **CI**: weekly/labeled real-KiCad job for netlist emitter + DRC                                   |
+| Lock/group refusal + bounded explicit moves + per-item readback               | **Interactive cleanup**: required guards for any LLM-driven geometry experiment                   |
+| Saved-artifact phase gates; explicit waivers carried into manufacturing audit | **Engineering checks**: recompute gate evidence and report every unchecked override               |
+| `kicad-cli api-server` headless KiCad 11                                      | **Tooling**: evaluate separately from file fallback when oparroy moves to KiCad 11                |
 
 **Not transferable:** schematic capture and AI-driven design (the DSL
 is the source of truth — Konnect's capture path targets hand/LLM-drawn
 KiCad schematics), PCM plugin packaging (oparroy isn't a KiCad plugin),
-the two-maintainer governance machinery, and anything code-shaped —
-AGPL-3.0 means reimplementation from these notes, not reuse.
+and anything code-shaped. The original AGPL-3.0 tree permits study but
+not reuse under oparroy's license; the successor is closed source.
 
-**Could not verify:** real-world mileage of the IPC API under KiCad
-11 (Konnect targets 10.0.x; the bridge is labeled "not the KiCad 11
-integration path"); the kicad-jlcpcb-tools feed's update cadence and
-long-term stability (third-party, unofficial); Linux QA of the plugin
-(Windows is their tested platform).
+## Evidence limits
+
+- **KiCad 11 has upstream acceptance evidence, not independent mileage.**
+  v0.26.0-rc.1 records the tested nightly and live/headless scenarios,
+  resolving the original question of whether a KiCad 11 path exists. Its
+  closed implementation, Windows-only RC testing and remaining API
+  workarounds leave Linux behavior and broader interoperability
+  unverified here. No Konnect binary or KiCad session was run for this
+  refresh.
+- **Linux support is version-specific.** v0.25.0 documents automated
+  tests, glibc 2.35 binaries and Flatpak discovery, but no per-platform
+  QA; v0.26.0-rc.1 explicitly calls its Linux and macOS builds untested.
+  The original "Windows is their tested platform" limitation therefore
+  remains an evaluation constraint, though Linux packaging and CI
+  support have improved.
+- **The guided RC's public docs disagree.** Its release notes say 21
+  guided tools; the tagged generated directory says 20 and still
+  describes KiCad 10 engine operations. The directory links
+  `docs/TOOL_SYSTEM.md`, but that file is absent from the public tag.
+  Exact guided schemas and the implementation build commit are not
+  publicly auditable.
+- **The parts-feed question is unchanged.** The successor still converts
+  the third-party kicad-jlcpcb-tools feed into its own SQLite format.
+  Its update cadence and long-term stability remain unverified.
