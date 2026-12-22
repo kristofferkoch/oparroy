@@ -33,8 +33,7 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T44[T44 autorouted CI baseline] --> T45[T45 LLM-guided CI layout optimization]
-    T45 --> T10c[T10c CI layout release + fab]
+    T45[T45 LLM-guided CI layout optimization] --> T10c[T10c CI layout release + fab]
     T10c --> T12[T12 test-hw harness]
     T10c --> T15[T15 cable reach: bench + §2 adoption]
     T32[T32 supervisor firmware] --> T12
@@ -44,14 +43,15 @@ ______________________________________________________________________
 
 ## Next
 
-- **T44 — CI autorouted baseline + scoreboard.** *Shape: implementation.*
-  Route the deterministic placement through the KiCad/Freerouting round
-  trip under the critical-route constraints, fill zones, and emit a
-  separate candidate board plus its score: KiCad DRC JSON, `layout_check`
-  issues, unconnected pads, via count, per-net copper length, USB pair
-  skew, and SVG review renders. The repeatable route-and-report command
-  records the router settings and remaining violations as the input to
-  LLM-guided iteration. **Blocked by:** — · **Unblocks:** T45
+- **T45 — CI LLM-guided layout optimization.** *Shape: implementation.*
+  Use the baseline reports and renders to iterate
+  `boards/ci/grid-layout.py`, critical geometry, and router settings.
+  Record each candidate's inputs and score; select the best by
+  unconnected pads, unwaived DRC and layout-contract violations, via
+  count, copper length, and critical-signal constraints. Ship the
+  fabrication candidate with zero unconnected pads, no unwaived KiCad
+  DRC or `layout_check` violations, final zone fills, and review
+  renders. **Blocked by:** — · **Unblocks:** T10c
 - **T22b — Node board fab.** *Shape: chore — needs a human.* Split
   from T22: everything past the settled design. BAT54S verified
   2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
@@ -175,15 +175,6 @@ ______________________________________________________________________
   arithmetic. Extends the T8 check machinery (the ports' limit ranges
   already carry an optional current interval). **Blocked by:** — ·
   **Unblocks:** —
-- **T45 — CI LLM-guided layout optimization.** *Shape: implementation.*
-  Use the baseline reports and renders to iterate
-  `boards/ci/grid-layout.py`, critical geometry, and router settings.
-  Record each candidate's inputs and score; select the best by
-  unconnected pads, unwaived DRC and layout-contract violations, via
-  count, copper length, and critical-signal constraints. Ship the
-  fabrication candidate with zero unconnected pads, no unwaived KiCad
-  DRC or `layout_check` violations, final zone fills, and review
-  renders. **Blocked by:** T44 · **Unblocks:** T10c
 - **T10c — CI board layout release + fab.** Split from T10. *Shape:
   chore — the fab step needs a human.* Review the optimized 4-layer
   candidate and finish silkscreen self-documentation (DESIGN.md §6:

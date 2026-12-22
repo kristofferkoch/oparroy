@@ -46,6 +46,15 @@ def _check_output(source: Path, output: Path) -> None:
         raise RouteError(msg)
 
 
+def router_options(passes: int) -> list[str]:
+    """Return the exact options used for a routing run."""
+    return [
+        f"--router.autorouter.max_passes={passes}",
+        "--router.max_threads=1",
+        "--router.optimizer.item_selection_strategy=sequential",
+    ]
+
+
 def _run_router(
     router: str,
     dsn: Path,
@@ -65,9 +74,7 @@ def _run_router(
         str(dsn),
         "-do",
         str(ses),
-        f"--router.autorouter.max_passes={passes}",
-        "--router.max_threads=1",
-        "--router.optimizer.item_selection_strategy=sequential",
+        *router_options(passes),
     ]
     try:
         result = subprocess.run(  # noqa: S603 — explicit, resolved router executable
@@ -105,13 +112,14 @@ def _unconnected_count(board: pcbnew.BOARD) -> int:
     return connectivity.GetUnconnectedCount(False)  # noqa: FBT003 — pcbnew API
 
 
-def route(
+def route(  # noqa: PLR0913 — independent router settings and paths
     source: Path,
     output: Path,
     *,
     router: str,
     passes: int,
     timeout: float,
+    lock_existing: bool = False,
 ) -> int:
     """Route source into output and return its reloaded unconnected-pair count."""
     _check_output(source, output)
@@ -125,6 +133,9 @@ def route(
         staged = workspace / "candidate.kicad_pcb"
 
         board = pcbnew.LoadBoard(str(source))
+        if lock_existing:
+            for track in board.GetTracks():
+                track.SetLocked(True)  # noqa: FBT003 — export as fixed DSN wiring
         if not pcbnew.ExportSpecctraDSN(board, str(dsn)):
             msg = f"KiCad failed to export Specctra DSN: {dsn}"
             raise RouteError(msg)
