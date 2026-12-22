@@ -21,7 +21,7 @@ from oparroy.dsl import PartRecord, Tier, ValueSource
 from oparroy.dsl.ir import natural_key
 from oparroy.dsl.parts_db import STOCK_MAX_AGE_DAYS
 
-_ASSEMBLIES = 3
+_ASSEMBLIES = 5
 BOARD = Path(__file__).resolve().parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 _LAYERS = (
     "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Mask,B.Mask,"
