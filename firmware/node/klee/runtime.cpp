@@ -32,13 +32,6 @@
 
 namespace {
 
-// The entry points, not these functions, must own the symbolic
-// variables: the nix cc-wrapper compiles at -O2, and a single-call
-// static function gets inlined — the LLVM inliner then plants lifetime
-// markers for its locals (not covered by the recipe's
-// -disable-lifetime-markers, which only governs CodeGen) and klee 3.2
-// has no lifetime handler. Values-in keeps every alloca in the entry
-// function, where the flag applies (the protocol harnesses' shape).
 template <typename U> void prove_mul(U a, U b) {
     KLEE_PROVE(oparroy::runtime::umul(a, b) == static_cast<U>(a * b));
 }
