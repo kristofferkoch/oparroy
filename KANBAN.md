@@ -34,6 +34,11 @@ Critical paths only — every card also carries its own
 ```mermaid
 graph TD
     T45[T45 LLM-guided CI layout optimization] --> T10c[T10c CI layout release + fab]
+    T36[T36 CI rail current and dropout] --> T10c
+    T55[T55 CI reset margins] --> T10c
+    T45 --> T56[T56 regulator thermal closure]
+    T36 --> T56
+    T56 --> T10c
     T10c -->|validate node on CI tiles| T22b[T22b node board fab]
     T10c --> T12[T12 test-hw harness]
     T10c --> T15[T15 cable reach: bench + §2 adoption]
@@ -52,7 +57,30 @@ ______________________________________________________________________
   count, copper length, and critical-signal constraints. Ship the
   fabrication candidate with zero unconnected pads, no unwaived KiCad
   DRC or `layout_check` violations, final zone fills, and review
-  renders. **Blocked by:** — · **Unblocks:** T10c
+  renders. **Blocked by:** — · **Unblocks:** T56, T10c
+- **T55 — Guarantee CI reset margins.** *Shape: implementation.*
+  R1 and R231 each pull up through 47 kΩ against the
+  [RP2040 reset pull-downs](datasheets/RP2040/notes/pinout.md)
+  on GPIO22 (scan `oe_n`) and GPIO1 (ADC `F8_cs`). Even ignoring
+  leakage, a [595 high at 0.7 VCC](datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
+  needs a pull-down of at least 110 kΩ. The
+  [ADC's 2.4 V high](datasheets/ADCS7476/notes/facts.md) needs
+  141 kΩ at 3.2 V. Check guaranteed pad pulls, resistor tolerances,
+  aggregate input leakage, rise time and driven-low current. Size the
+  pulls so the scan outputs stay disabled until the zero word latches
+  and the ADC stays deselected through reset. Test both margins against
+  the capture and update the reset proof assumptions.
+  **Blocked by:** — · **Unblocks:** T10c
+- **T36 — DSL rail-current budget check.** *Shape: implementation.*
+  Use the port current intervals to sum CI loads per rail, flag
+  undeclared draws and test overloads. Include all eight tiles,
+  startup, fault states and LDO quiescent current. The 500 mA output
+  example in `design/ci_power.py` exceeds a 500 mA input budget.
+  Establish the supported source and host limits before and after
+  enumeration, bound cable and PCB drop, and prove regulator headroom
+  over the supported load range. Resolve any shortfall in the capture
+  and document the required supply.
+  **Blocked by:** — · **Unblocks:** T56, T10c
 - **T32 — Supervisor firmware (RP2040).** The RP2040 image that makes
   the CI board scriptable: USB CDC command channel to the host (the
   T12 harness is its client); the PIO SWIO flash engine — pipelined
@@ -155,13 +183,19 @@ ______________________________________________________________________
   goldens; not `.kicad_sch` — editable output is SKiDL's trap and buys
   review nothing. T7bd's port direction tags are the block view's
   natural input. **Blocked by:** T7bd · **Unblocks:** —
-- **T36 — DSL rail-current budget check.** *Shape: implementation.*
-  Parts and captures declare per-rail current draws; a check pass sums
-  the draws per rail against the rail's source budget — the
-  machine-checked successor of `design/ci_power.py`'s docstring power
-  arithmetic. Extends the T8 check machinery (the ports' limit ranges
-  already carry an optional current interval). **Blocked by:** — ·
-  **Unblocks:** —
+- **T56 — Close CI regulator thermal and stability margins.**
+  *Shape: design review.* Use the approved rail budget and final filled
+  board. The eight-pass candidate (board SHA-256 prefix `e2bc3f8290e1`)
+  gives U21 only 427 mm² of total front thermal-zone fill. The
+  [AMS1117 thermal example](datasheets/AMS1117/notes/facts.md#electrical-quick-table)
+  uses 2500 mm² for 55 °C/W. Measure tab-connected copper, necks,
+  vias and plane spreading. Bound dissipation including quiescent
+  current, specify maximum ambient and demonstrate junction margin
+  below 125 °C. Resolve the
+  [ceramic output stability risk](datasheets/AMS1117/notes/quirks.md)
+  with a supported capacitor/regulator combination or a documented
+  rework path and load-step acceptance limits before ordering.
+  **Blocked by:** T36, T45 · **Unblocks:** T10c
 - **T10c — CI board layout release + fab.** Split from T10. *Shape:
   chore — the fab step needs a human.* Review the optimized 4-layer
   candidate and finish silkscreen self-documentation (DESIGN.md §6:
@@ -173,9 +207,11 @@ ______________________________________________________________________
   its own stub and must resync clean on reselect) plus the
   docs/instrumented-ci.md §10 and docs/scan-plane.md §8 lists, before
   the control plane is committed. Fabs **first**, ahead of the
-  standalone node board: its eight tiles are the first bench articles
-  for the §2/§4 claims. **Blocked by:** T45 · **Unblocks:** T12, T15,
-  T41, T22b after bench validation
+  standalone node board. On the fully populated CI board, verify
+  scan and ADC reset levels, input current, rail droop, regulator
+  temperature and load-step stability against the release limits.
+  **Blocked by:** T36, T45, T55, T56 · **Unblocks:** T12, T15, T41,
+  T22b after bench validation
 - **T22b — Node board fab.** *Shape: chore — needs a human.* Split
   from T22: everything past the settled design. BAT54S verified
   2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
