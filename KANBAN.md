@@ -33,8 +33,7 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T42[T42 KiCad/Freerouting round trip] --> T44[T44 autorouted CI baseline]
-    T43[T43 routing constraints + critical routes] --> T44
+    T43[T43 routing constraints + critical routes] --> T44[T44 autorouted CI baseline]
     T44 --> T45[T45 LLM-guided CI layout optimization]
     T45 --> T10c[T10c CI layout release + fab]
     T10c --> T12[T12 test-hw harness]
@@ -46,14 +45,6 @@ ______________________________________________________________________
 
 ## Next
 
-- **T42 — CI autorouter: KiCad/Freerouting round trip.** *Shape:
-  implementation.* Provision Freerouting in the nix shell and add a
-  repeatable route command around pcbnew's `ExportSpecctraDSN` /
-  `ImportSpecctraSES`: read `boards/ci/oparroy-ci.kicad_pcb`, write a
-  separate candidate, run the router headless, import its session, and
-  report router failure and unconnected pads without overwriting the
-  input. Cover the round trip and failure reporting with a small board
-  fixture. **Blocked by:** — · **Unblocks:** T44
 - **T43 — CI routing constraints + critical routes.** *Shape:
   implementation.* Turn the 4-layer board's routing decisions into
   KiCad data and deterministic geometry before general autorouting:
@@ -193,7 +184,7 @@ ______________________________________________________________________
   issues, unconnected pads, via count, per-net copper length, USB pair
   skew, and SVG review renders. The repeatable route-and-report command
   records the router settings and remaining violations as the input to
-  LLM-guided iteration. **Blocked by:** T42, T43 · **Unblocks:** T45
+  LLM-guided iteration. **Blocked by:** T43 · **Unblocks:** T45
 - **T45 — CI LLM-guided layout optimization.** *Shape: implementation.*
   Use the baseline reports and renders to iterate
   `boards/ci/grid-layout.py`, critical geometry, and router settings.

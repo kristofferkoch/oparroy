@@ -76,6 +76,8 @@
               pkgs.kicad
               pkgs.kicad.libraries.symbols
               pkgs.kicad.libraries.footprints
+              # Headless Specctra autorouting for the CI board.
+              pkgs.freerouting
               # Python side is uv's alone; nix only supplies uv itself.
               pkgs.uv
               # Pre-commit hooks — the framework plus every tool the
@@ -115,6 +117,7 @@
               klee --version | head -2
               afl-cc --version | head -1
               ngspice --version | grep -i ngspice | head -1
+              JAVA_TOOL_OPTIONS=-Djava.awt.headless=true DISPLAY= WAYLAND_DISPLAY= freerouting --gui.enabled=false --help 2>&1 | grep -E 'Freerouting v' | head -1
               uv --version
               pre-commit --version
               lychee --version
