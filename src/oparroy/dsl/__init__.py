@@ -128,6 +128,7 @@ from oparroy.dsl.layout_check import (
     TerminalProtectionRule,
     channelization_rules,
     check_layout,
+    decoupling_metrics,
     sheet_parts_rules,
     terminal_protection_rules,
 )
@@ -350,6 +351,7 @@ __all__ = [
     "check_equivalent",
     "check_layout",
     "check_pin_map",
+    "decoupling_metrics",
     "emit_netlist",
     "emit_pcb",
     "emit_pin_header",

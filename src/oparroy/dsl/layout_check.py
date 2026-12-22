@@ -120,6 +120,39 @@ class DecouplingRule:
     # A short target-pad to via escape may neck down at fine-pitch pins.
     escape_width_mm: float | None = None
     max_escape_mm: float = 0.0
+    target_pin: str | None = None
+    max_distance_mm: float | None = None
+    max_supply_squares: float | None = None
+    max_supply_vias: int | None = None
+
+
+@dataclass(frozen=True, order=True)
+class CopperPath:
+    """Shortest routed centerline, breaking ties by squares and via count.
+
+    Squares sum length / width along planar copper. At uniform thickness
+    this scales with DC resistance. Count via barrels separately.
+    """
+
+    length_mm: float = 0.0
+    squares: float = 0.0
+    vias: int = 0
+
+    def __add__(self, other: CopperPath) -> CopperPath:
+        return CopperPath(
+            self.length_mm + other.length_mm,
+            self.squares + other.squares,
+            self.vias + other.vias,
+        )
+
+
+@dataclass(frozen=True)
+class DecouplingMetrics:
+    """Pad-center distance and shortest explicit copper paths."""
+
+    distance_mm: float | None
+    supply: CopperPath | None
+    ground_to_via: CopperPath | None
 
 
 @dataclass(frozen=True)
@@ -522,7 +555,7 @@ def _check_connector_keepouts(board: Board, rules: LayoutRules) -> list[Issue]:
 
 
 type _Node = tuple[Point, str]
-type _Graph = dict[_Node, list[tuple[_Node, float]]]
+type _Graph = dict[_Node, list[tuple[_Node, CopperPath]]]
 
 
 def _node(point: Point, layer: str) -> _Node:
@@ -541,62 +574,61 @@ def _via_layers(board: Board, via: Via) -> tuple[str, ...]:
 def _route_graph(board: Board, net: str) -> _Graph:
     graph: _Graph = {}
 
-    def edge(a: _Node, b: _Node, length: float) -> None:
-        graph.setdefault(a, []).append((b, length))
-        graph.setdefault(b, []).append((a, length))
+    def edge(a: _Node, b: _Node, cost: CopperPath) -> None:
+        graph.setdefault(a, []).append((b, cost))
+        graph.setdefault(b, []).append((a, cost))
 
-    for segment in board.segments:
-        if segment.net == net:
+    for track in (*board.segments, *board.arcs):
+        if track.net == net and track.width > 0:
             edge(
-                _node(segment.start, segment.layer),
-                _node(segment.end, segment.layer),
-                segment.length,
+                _node(track.start, track.layer),
+                _node(track.end, track.layer),
+                CopperPath(track.length, track.length / track.width),
             )
-    for arc in board.arcs:
-        if arc.net == net:
-            for a, b in arc.chords(_ARC_SAGITTA_MM):
-                edge(_node(a, arc.layer), _node(b, arc.layer), a.distance(b))
     for via in board.vias:
         if via.net == net:
-            for first, second in itertools.pairwise(_via_layers(board, via)):
-                edge(_node(via.at, first), _node(via.at, second), 0.0)
+            # Any pair of layers on the plated span shares one barrel.
+            for first, second in itertools.combinations(_via_layers(board, via), 2):
+                edge(_node(via.at, first), _node(via.at, second), CopperPath(vias=1))
     return graph
 
 
-def _path_length(
+def _shortest_path(
     graph: _Graph,
     sources: Iterable[_Node],
     targets: frozenset[_Node],
-) -> float | None:
+) -> CopperPath | None:
     if not targets:
         return None
-    distances: dict[_Node, float] = {}
-    queue: list[tuple[float, int, _Node]] = []
+    distances: dict[_Node, CopperPath] = {}
+    queue: list[tuple[CopperPath, int, _Node]] = []
     counter = itertools.count()
     for source in sources:
         if source in graph:
-            distances[source] = 0.0
-            heapq.heappush(queue, (0.0, next(counter), source))
+            distances[source] = CopperPath()
+            heapq.heappush(queue, (distances[source], next(counter), source))
     while queue:
         distance, _, point = heapq.heappop(queue)
-        if distance > distances.get(point, math.inf) + _EPSILON_MM:
+        if distance != distances[point]:
             continue
         if point in targets:
             return distance
-        for other, length in graph.get(point, []):
-            candidate = distance + length
-            if candidate + _EPSILON_MM < distances.get(other, math.inf):
+        for other, cost in graph[point]:
+            candidate = distance + cost
+            if other not in distances or candidate < distances[other]:
                 distances[other] = candidate
                 heapq.heappush(queue, (candidate, next(counter), other))
     return None
 
 
-def _footprint_net_points(board: Board, pattern: str, net: str) -> list[_Node]:
+def _footprint_net_points(
+    board: Board, pattern: str, net: str, pin: str | None = None
+) -> list[_Node]:
     return [
         _node(footprint.board_position(pad.at), layer)
         for footprint in _ref_matches(board, pattern)
         for pad in footprint.pads
-        if pad.net == net
+        if pad.net == net and (pin is None or pad.number == pin)
         for layer in board.copper_layers or ("F.Cu", "B.Cu")
         if _pad_on_side(pad, layer)
     ]
@@ -605,7 +637,8 @@ def _footprint_net_points(board: Board, pattern: str, net: str) -> list[_Node]:
 def _short_route_length(board: Board, rule: ShortRouteRule) -> float | None:
     sources = _footprint_net_points(board, rule.source, rule.net)
     targets = _footprint_net_points(board, rule.target, rule.net)
-    return _path_length(_route_graph(board, rule.net), sources, frozenset(targets))
+    path = _shortest_path(_route_graph(board, rule.net), sources, frozenset(targets))
+    return path.length_mm if path else None
 
 
 def _check_short_routes(board: Board, rules: LayoutRules) -> list[Issue]:
@@ -630,45 +663,77 @@ def _check_short_routes(board: Board, rules: LayoutRules) -> list[Issue]:
     return issues
 
 
-def _check_decoupling(board: Board, rules: LayoutRules) -> list[Issue]:
-    issues: list[Issue] = []
+def decoupling_metrics(
+    board: Board, rules: LayoutRules
+) -> dict[DecouplingRule, DecouplingMetrics]:
+    """Measure pad separation and paths along explicit tracks and vias only."""
+    nets = {
+        net for rule in rules.decoupling for net in (rule.ground_net, rule.supply_net)
+    }
+    graphs = {net: _route_graph(board, net) for net in nets}
+    measurements = {}
     for rule in rules.decoupling:
-        supply = ShortRouteRule(
-            rule.name,
-            rule.supply_net,
-            rule.capacitor,
-            rule.target,
-            rule.max_supply_length_mm,
+        sources = _footprint_net_points(board, rule.capacitor, rule.supply_net)
+        targets = _footprint_net_points(
+            board, rule.target, rule.supply_net, rule.target_pin
         )
-        length = _short_route_length(board, supply)
-        if length is None:
-            issues.extend(
-                _error(
-                    f"{rule.name}: {rule.supply_net} has no copper path from "
-                    f"{rule.capacitor} to {rule.target}"
-                )
-            )
-        elif length > rule.max_supply_length_mm + _EPSILON_MM:
-            issues.extend(
-                _error(
-                    f"{rule.name}: {rule.supply_net} routes {length:.2f} mm "
-                    f"from {rule.capacitor} to {rule.target}, over the "
-                    f"{rule.max_supply_length_mm:g} mm budget"
-                )
-            )
+        direct = min(
+            (a[0].distance(b[0]) for a in sources for b in targets), default=None
+        )
+        supply = _shortest_path(graphs[rule.supply_net], sources, frozenset(targets))
         cap_ground = _footprint_net_points(board, rule.capacitor, rule.ground_net)
-        graph = _route_graph(board, rule.ground_net)
         plane_vias = frozenset(
             _node(via.at, layer)
             for via in board.vias
             if via.net == rule.ground_net and len(via.layers) > 1
             for layer in _via_layers(board, via)
         )
-        ground_length = _path_length(graph, cap_ground, plane_vias)
+        ground = _shortest_path(graphs[rule.ground_net], cap_ground, plane_vias)
+        measurements[rule] = DecouplingMetrics(direct, supply, ground)
+    return measurements
+
+
+def _check_decoupling(board: Board, rules: LayoutRules) -> list[Issue]:
+    issues: list[Issue] = []
+    for rule, metrics in decoupling_metrics(board, rules).items():
+        target = (
+            rule.target
+            if rule.target_pin is None
+            else f"{rule.target}.{rule.target_pin}"
+        )
+        route = f"from {rule.capacitor} to {target}"
+        path = metrics.supply
         if (
-            ground_length is None
-            or ground_length > rule.max_ground_length_mm + _EPSILON_MM
+            rule.max_distance_mm is not None
+            and metrics.distance_mm is not None
+            and metrics.distance_mm > rule.max_distance_mm + _EPSILON_MM
         ):
+            issues.extend(
+                _error(
+                    f"{rule.name}: pad distance {route} is "
+                    f"{metrics.distance_mm:.2f} mm, "
+                    f"over the {rule.max_distance_mm:g} mm budget"
+                )
+            )
+        if path is None:
+            issues.extend(
+                _error(f"{rule.name}: {rule.supply_net} has no copper path {route}")
+            )
+        else:
+            for value, budget, unit in (
+                (path.length_mm, rule.max_supply_length_mm, "mm"),
+                (path.squares, rule.max_supply_squares, "squares"),
+                (path.vias, rule.max_supply_vias, "vias"),
+            ):
+                if budget is not None and value > budget + _EPSILON_MM:
+                    issues.extend(
+                        _error(
+                            f"{rule.name}: {rule.supply_net} routes {value:.2f} {unit} "
+                            f"{route}, over the {budget:g} {unit} budget"
+                        )
+                    )
+        ground = metrics.ground_to_via
+        if ground is None or ground.length_mm > rule.max_ground_length_mm + _EPSILON_MM:
             issues.extend(
                 _error(
                     f"{rule.name}: {rule.capacitor} has no {rule.ground_net} "

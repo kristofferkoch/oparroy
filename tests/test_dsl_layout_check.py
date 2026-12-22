@@ -34,6 +34,7 @@ from oparroy.dsl import (
     annotation_from_pcb,
     channelization_rules,
     check_layout,
+    decoupling_metrics,
     parse_board,
     sheet_parts_rules,
     terminal_protection_rules,
@@ -1536,6 +1537,68 @@ def test_decoupling_checks_supply_path_and_ground_via() -> None:
     assert [
         i.message for i in check_layout(without_via, LayoutRules(decoupling=(rule,)))
     ] == ["U1 bypass: C1 has no GND copper path of at most 4 mm to a plane via"]
+
+
+def _pin_bypass_board() -> Board:
+    # A detour on the back adds 2 mm. U1.2 shares U1.1's rail but has no trace.
+    target = _chain_footprint("U1", 4, 0, "3V3", "3V3").replace(
+        '(pad "2" smd rect (at 0 0)', '(pad "2" smd rect (at 0 1)'
+    )
+    return parse_board(
+        '(kicad_pcb (layers (0 "F.Cu" signal) (1 "In1.Cu" signal)'
+        ' (2 "In2.Cu" signal) (31 "B.Cu" signal)) (net 1 "3V3") (net 2 "GND")'
+        + _chain_footprint("C1", 0, 0, "3V3", "GND")
+        + target
+        + ' (segment (start 0 0) (end 0 -1) (width 0.2) (layer "F.Cu") (net 1))'
+        + ' (via (at 0 -1) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 1))'
+        + ' (segment (start 0 -1) (end 4 -1) (width 0.5) (layer "B.Cu") (net 1))'
+        + ' (via (at 4 -1) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 1))'
+        + ' (segment (start 4 -1) (end 4 0) (width 0.2) (layer "F.Cu") (net 1))'
+        + ' (segment (start 0 0) (end 0 2) (width 0.3) (layer "F.Cu") (net 2))'
+        + ' (via (at 0 2) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 2)))'
+    )
+
+
+_PIN_BYPASS = DecouplingRule(
+    "U1 bypass",
+    "C1",
+    "U1",
+    "3V3",
+    target_pin="1",
+    max_distance_mm=5,
+    max_supply_length_mm=6,
+    max_supply_squares=18,
+    max_supply_vias=2,
+)
+
+
+def test_pin_bypass_metrics() -> None:
+    board = _pin_bypass_board()
+    rules = LayoutRules(decoupling=(_PIN_BYPASS,))
+    assert check_layout(board, rules) == []
+    metrics = decoupling_metrics(board, rules)[_PIN_BYPASS]
+    assert metrics.supply is not None
+    assert (metrics.distance_mm, metrics.supply.length_mm) == (4, 6)
+    assert (metrics.supply.squares, metrics.supply.vias) == (18, 2)
+
+
+@pytest.mark.parametrize(
+    ("rule", "reason"),
+    [
+        (
+            dataclasses.replace(_PIN_BYPASS, target_pin="2"),
+            "no copper path from C1 to U1.2",
+        ),
+        (dataclasses.replace(_PIN_BYPASS, max_distance_mm=3), "pad distance"),
+        (dataclasses.replace(_PIN_BYPASS, max_supply_length_mm=5), "6.00 mm"),
+        (dataclasses.replace(_PIN_BYPASS, max_supply_squares=17), "18.00 squares"),
+        (dataclasses.replace(_PIN_BYPASS, max_supply_vias=1), "2.00 vias"),
+    ],
+)
+def test_pin_bypass_negative_controls(rule: DecouplingRule, reason: str) -> None:
+    issues = check_layout(_pin_bypass_board(), LayoutRules(decoupling=(rule,)))
+    assert len(issues) == 1
+    assert reason in issues[0].message
 
 
 def test_copper_zone_and_connector_keepout_negative_controls() -> None:
