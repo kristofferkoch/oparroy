@@ -78,6 +78,14 @@ if not meson.is_cross_build()
     )
   endforeach
 
+  sim_runs += run_target('sim-measurement-tile-tb_cut_backfeed',
+    command: [
+      files('..' / 'scripts' / 'sim-run'),
+      meson.current_build_dir() / 'sim-out-measurement-tile-tb_cut_backfeed',
+      meson.current_source_dir() / 'measurement-tile' / 'tb_cut_backfeed.cir',
+    ],
+  )
+
   # ninja sim: run every subcircuit simulation unit test.
   alias_target('sim', sim_runs)
 endif

@@ -288,6 +288,7 @@ jobs:
           - phy-segment-tb_decode
           - phy-segment-tb_noise
           - phy-segment-tb_fault
+          - measurement-tile-tb_cut_backfeed
           - cable-reach-tb_reach
           - cable-reach-tb_redriver
           - cable-reach-tb_reach_noise
