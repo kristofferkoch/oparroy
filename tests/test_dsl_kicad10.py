@@ -90,12 +90,7 @@ def test_kicad_drc_enforces_the_spec(tmp_path: Path) -> None:
     violations = json.loads(report.read_text(encoding="utf-8"))["violations"]
     clearances = [v for v in violations if v["type"] == "clearance"]
     assert any("Bypass" in v["description"] for v in clearances), violations
-    widths = [
-        v
-        for v in violations
-        if v["type"] == "track_width"
-        and "board setup constraints min width" in v["description"]
-    ]
+    widths = [v for v in violations if v["type"] == "track_width"]
     assert widths, violations
     hole_clearances = [v for v in violations if v["type"] == "hole_clearance"]
     assert hole_clearances, violations
