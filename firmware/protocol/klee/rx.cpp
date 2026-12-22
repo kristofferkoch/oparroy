@@ -147,10 +147,7 @@ void prove_step(Rig& rig, Step step) {
 } // namespace
 
 extern "C" int klee_rx() {
-    // Uninitialized: klee_make_symbolic fills it (klee/tx.cpp's memset
-    // constraint).
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-    lib::Array<uint8_t, 1> stamp;
+    lib::Array<uint8_t, 1> stamp{};
     klee_make_symbolic(stamp.data(), sizeof stamp, "stamp");
     // A stamp's first wire bit is the occupancy marker (enum.hpp).
     klee_assume(stamp[0] & 0x80u);

@@ -18,10 +18,7 @@ extern "C" int klee_echo() {
     constexpr uint32_t frame_bits = 24;
     constexpr size_t node_count = 3;
 
-    // Uninitialized: klee_make_symbolic fills it (klee/tx.cpp's memset
-    // constraint).
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-    lib::Array<uint8_t, frame_bits / 8> frame;
+    lib::Array<uint8_t, frame_bits / 8> frame{};
     klee_make_symbolic(frame.data(), sizeof frame, "frame");
 
     // The echo invariant holds for frames with no empty slot: constrain
@@ -31,13 +28,7 @@ extern "C" int klee_echo() {
     klee_assume(frame[1] & 0x80u);
     klee_assume(frame[2] & 0x80u);
 
-    // Loop-init, not = {}: the memset intrinsic is unimplemented in klee
-    // 3.2's LLVM 19 build.
-    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-    lib::Array<uint8_t, node_count> telemetry;
-    for (uint8_t& byte : telemetry) {
-        byte = 0;
-    }
+    const lib::Array<uint8_t, node_count> telemetry{};
     const lib::Span<const uint8_t> telemetry_span = telemetry;
     // Both faces of the vsync double buffer are the same 8-bit
     // telemetry — never stamped here: every slot reads occupied.
