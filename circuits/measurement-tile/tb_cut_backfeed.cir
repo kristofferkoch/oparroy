@@ -1,0 +1,74 @@
+* Measurement tile supply cut: Branch currents at the F8 shunt.
+* Connectivity follows measurement_power_cut() in design/ci_instrumentation.py.
+* Generic switches, junctions and a 1k tile load isolate the current paths.
+* Thresholds below exercise this fixture, not silicon or startup limits.
+Vrail always 0 3.3
+Vsg always gate 3.3
+Schannel always drain always gate channel
+.model channel sw(ron=0.085 roff=1e12 vt=1.5 vh=0.1)
+* P-FET body diode: anode at drain, cathode at source.
+Dbody drain diode_return junction
+Vbody diode_return always 0
+.model junction D(Is=1e-12 N=1)
+
+Rsh drain sense 0.082
+Vsh sense tile 0
+Rload tile load_return 1k
+Vload load_return 0 0
+Vcap tile cap 0
+Ctile cap 0 10u
+
+Vring ring 0 DC 3.3 PULSE(0 3.3 1m 10n 10n 10m 20m)
+Rpin ring pad 470
+Dclamp pad clamp_out junction
+Vinj clamp_out tile 0
+
+.control
+* Powered: the positive shunt current accounts for the tile load.
+op
+print v(tile) i(vsh) i(vinj) i(vload) i(vbody)
+if (i(vsh) > 3m) & (abs(i(vsh)-i(vload)) < 1u)
+  echo "PASS powered load supplied through shunt"
+else
+  echo "FAIL powered shunt current"
+  quit 1
+end
+
+* Off, with a high line: the clamp and load meet on the tile side.
+alter Vsg = 0
+op
+print v(tile) i(vsh) i(vinj) i(vload) i(vbody)
+if (i(vinj) > 1m) & (abs(i(vinj)-i(vload)) < 1n) & (abs(i(vsh)) < 1n) & (abs(i(vbody)) < 1n)
+  echo "PASS cut clamp injection supplies local load"
+else
+  echo "FAIL cut current paths"
+  quit 1
+end
+
+* Polarity control: intentionally sag the upstream supply while the high
+* line stays at 3.3 V. A forward-biased body diode closes a reverse path.
+alter Vrail = 1
+op
+print v(tile) i(vsh) i(vinj) i(vload) i(vbody)
+if (i(vbody) > 100u) & (i(vsh) < -100u) & (abs(i(vbody)+i(vsh)) < 1n) & (abs(i(vinj)+i(vsh)-i(vload)) < 1n)
+  echo "PASS body diode returns excess injected current through shunt"
+else
+  echo "FAIL body diode polarity or shunt direction"
+  quit 1
+end
+* The same high edge on a discharged tile first charges its bypass cap.
+alter Vrail = 3.3
+tran 1u 1.02m uic
+meas tran injected find i(vinj) at=1.002m
+meas tran stored find i(vcap) at=1.002m
+meas tran load_i find i(vload) at=1.002m
+meas tran supply_i find i(vsh) at=1.002m
+if (stored > 4m) & (abs(injected+supply_i-stored-load_i) < 1n) & (abs(supply_i) < 1n)
+  echo "PASS injected current charges the cut tile capacitor"
+else
+  echo "FAIL transient injection balance"
+  quit 1
+end
+quit 0
+.endc
+.end
