@@ -350,16 +350,19 @@ real work — **move**, don't copy. Reference, don't duplicate.
   goes beyond them. Open leftover: their licensing pattern (permissive
   protocol + copyleft reference + trademarked name) vs our settled
   plain MIT — revisit only if the standard/tooling framing resonates.
-- **Konnect** ([github.com/mixelpixx/Konnect](https://github.com/mixelpixx/Konnect))
-  — AI-assisted KiCad 10 plugin: one static Rust binary driving KiCad
-  via the official IPC API. AGPL-3.0 — mine ideas, not code.
-  Researched: [docs/konnect-lessons.md](docs/konnect-lessons.md).
-  Key transfers: IPC API as the pcbnew/SWIG escape hatch (probe-don't-
-  sniff capabilities, typed failure classification, never blind-retry
-  uncertain outcomes); hash-bound defensive round-trips against
-  external tools; targeted text edits + compare-and-swap for KiCad
-  file edits; the kicad-jlcpcb-tools feed as a no-auth parts catalog
-  (the stock-refresh tooling built on it is planned work — see
-  KANBAN.md); conformance-oracle
-  testing against KiCad's shipped demo corpus. Non-transfer: AI-driven
-  schematic capture — the DSL stays the source of truth.
+- **Konnect / Konnect-EDA** ([research](docs/konnect-lessons.md)) —
+  the original archived KiCad 10 plugin is a static Rust binary driving
+  KiCad through the official IPC API, AGPL-3.0; the successor is
+  closed-source and commercial. v0.25.0 is the full KiCad 10 MCP
+  candidate; v0.26.0-rc.1 is a guided KiCad 11-nightly workflow tested
+  on Windows. Key transfers: IPC API as the pcbnew/SWIG escape hatch
+  (probe-don't-sniff capabilities, typed failure classification, never
+  blind-retry uncertain outcomes); hash-bound defensive round-trips;
+  targeted text edits + compare-and-swap; the kicad-jlcpcb-tools feed as
+  a no-auth parts catalog (stock-refresh tooling is planned work — see
+  KANBAN.md); KiCad demo-corpus conformance tests; lock guards and
+  readback for bounded live edits; saved-artifact gates with explicit
+  waivers. Practical fit: inspect and clean a copied candidate locally,
+  then transfer accepted geometry into deterministic oparroy scripts.
+  Non-transfer: AI-driven schematic capture — the DSL stays the source
+  of truth.
