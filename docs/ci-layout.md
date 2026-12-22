@@ -22,7 +22,10 @@ refdes-linked placement order, use [t0-layout.md](t0-layout.md).
   carries the supervisor, power, SWIO/debug trees, and AUX/OBS stages.
 - The generator keys placement to `placement-map.json` capture paths, rejects
   stale maps, checks board containment and footprint overlap, and preserves
-  reference designators and pad-net assignments.
+  reference designators and pad-net assignments. Only the USB shell and
+  courtyard may extend past the left edge. The generator packs visible
+  reference and comment fields around footprint boxes with 0.90 mm letters
+  and 0.14 mm strokes. Review label association in dense areas before release.
 
 The generated sketch uses **240 × 180 mm** tile-grid placement: four 55 × 55 mm
 cells per row around a 50 mm center band. The earlier 320 × 240 mm version was
@@ -77,12 +80,14 @@ without touching other routing objects:
 - In1.Cu carries a board-outline GND return zone and In2.Cu the 3V3 plane. A
   separate F.Cu 3V3 pour surrounds the regulator tab. Connector rule areas
   block vias. The boundary connectors also block pours. The USB connector
-  allows pours to preserve the In1.Cu return under both data pins. Zone filling remains an autorouted-candidate
-  step.
+  allows pours to preserve the In1.Cu return under both data pins. The
+  candidate scoring step fills the zones.
 - Every captured decoupling capacitor gets a bounded supply connection and a
   ground-plane via within 4 mm. Local PHY and power-entry routes use direct
   copper when clear and a deterministic 0.25 mm obstacle-avoiding grid path
-  otherwise.
+  otherwise. On the RP2040, a 3V3 trace may narrow to 0.20 mm only
+  between a pad center and a via on the same net within 2 mm. The main
+  rail stays at 0.50 mm. Via drills stay off SMT lands.
 - The boundary node's four RP2040 tap paths are at most 20 mm. The boundary
   TVS centroid budget is 10 mm: the 21.4 × 13.7 mm connector courtyards make
   the generic 6 mm budget overlap the connector itself; the generated parts
@@ -90,27 +95,23 @@ without touching other routing objects:
 - USB connector/QFN escapes are individually short and uncoupled; the long
   corridor segments are parallel and covered by the In1.Cu return zone. Pair
   skew is at most 7 mm from the receptacle to the terminators and 4 mm from
-  the terminators to the RP2040. Pair spacing changes axis at
-  horizontal/vertical turns rather than translating both nets into collinear
-  copper. J2 sits at x = 5.85 mm to leave room for VBUS and CC2 inside
-  the 0.30 mm board-edge clearance. Check mating access before fabrication.
+  the terminators to the RP2040. J2 faces the left edge at −90°. Its
+  3.5 mm center offset puts the F.Fab mouth 0.175 mm beyond the edge.
+  Confirm plug insertion, solder coverage on the shorter GND and VBUS
+  lands, and assembly of the four shell slots before fabrication.
+- The crystal, series resistor and load capacitors sit beside the RP2040
+  oscillator pins. The flash sits on the QSPI side. Check actual routed
+  paths and their return planes before release.
 
 `python -m design.ci_layout` audits the committed board against these rules
 using the capture-path placement map. `tests/test_ci_layout.py` adds mutation
 controls and real-pcbnew regeneration/DRC checks.
 
-The pre-routing board's baseline `layout_check` stackup/thickness audit had
-zero issues. Its real KiCad DRC baseline had 230 violations (110 silk overlap,
-89 silk-over-copper, 27 clearance, four hole clearance) and 499 unconnected
-items. These numbers describe the unrouted placement, not a fabrication
-candidate.
-
-With the critical copper generated, `python -m design.ci_layout` reports zero
-issues. The current real-KiCad baseline is 259 violations: 112 silk overlap,
-90 silk-over-copper, 47 dangling-via warnings while the planes remain unfilled,
-one silk-edge clearance, five copper clearance, and four hole clearance. The same
-499 unconnected items remain for general autorouting.
-This is the optimization baseline, not a fabrication release.
+With only the critical copper generated, the layout audit reports zero
+issues. KiCad reports 47 dangling vias before zone fill. Its unconnected
+list stops at 499 items on this board. Use the reloaded board's connectivity
+count after filling to judge routing progress. A clean clearance report
+still leaves general routing and physical review outstanding.
 
 ## Interactive routing candidates
 
