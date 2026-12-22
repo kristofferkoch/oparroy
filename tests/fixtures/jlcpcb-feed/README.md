@@ -17,7 +17,9 @@ with no network access.
   `PRAGMA quick_check` = ok.
 - Rows: every LCSC code bound in `design/parts_db.py` (21 rows), plus
   C1034 — a Preferred-tier part the DB does not carry, exercising the
-  "row without a record" direction.
+  "row without a record" direction. The per-value 0603 `ValueSource`
+  rows added after this snapshot are deliberately absent; the
+  real-table refresh test sees them as absent-feed flags.
 - Rows are **verbatim** feed rows (TSV, feed column order); only the
   header line was added. Do not edit values — a hand-touched fixture
   shares the assumption the code might get wrong.

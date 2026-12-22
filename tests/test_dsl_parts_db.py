@@ -19,8 +19,11 @@ from oparroy.dsl import (
     Resistor,
     Stock,
     Tier,
+    ValueBin,
+    ValueSource,
 )
 from oparroy.dsl.parts_db import STOCK_MAX_AGE_DAYS
+from oparroy.dsl.sexpr import parse
 
 if TYPE_CHECKING:
     from conftest import StubSymbols
@@ -33,9 +36,14 @@ STALE = FRESH - timedelta(days=STOCK_MAX_AGE_DAYS + 1)
 BASIC_STOCK = 10_000
 TI_STOCK = 51_000
 
-#: The seed records with no stock snapshot (never queried) — everything
-#: else is fresh at TODAY.
-SEED_UNVERIFIED = {"r-0603", "c-0603"}
+_GOLDEN_NETS = (
+    REPO_ROOT / "tests" / "golden" / "oparroy-node.net",
+    REPO_ROOT / "tests" / "golden" / "oparroy-ci.net",
+)
+_PASSIVE_FOOTPRINTS = {
+    "Resistor_SMD:R_0603_1608Metric",
+    "Capacitor_SMD:C_0603_1608Metric",
+}
 
 
 def _record(name: str, **overrides: object) -> PartRecord:
@@ -107,6 +115,37 @@ def test_duplicate_names_raise() -> None:
 def test_duplicate_lcsc_raises() -> None:
     with pytest.raises(PartsDbError, match="duplicate LCSC"):
         PartsDb([_record("a", lcsc="C1"), _record("b", lcsc="C1")])
+
+
+def test_duplicate_lcsc_across_value_source_raises() -> None:
+    bin_record = _record(
+        "r-bin",
+        tier=Tier.BASIC,
+        bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+        value_sources=(ValueSource("10k", "C1", Tier.BASIC),),
+    )
+    with pytest.raises(PartsDbError, match="duplicate LCSC"):
+        PartsDb([_record("a", lcsc="C1"), bin_record])
+
+
+def test_value_source_needs_a_bin() -> None:
+    with pytest.raises(PartsDbError, match="value bin"):
+        _record(
+            "r",
+            value_sources=(ValueSource("10k", "C1", Tier.BASIC),),
+        )
+
+
+def test_duplicate_value_source_value_raises() -> None:
+    with pytest.raises(PartsDbError, match="duplicate value source"):
+        _record(
+            "r",
+            bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+            value_sources=(
+                ValueSource("10k", "C1", Tier.BASIC),
+                ValueSource("10k", "C2", Tier.BASIC),
+            ),
+        )
 
 
 def test_malformed_lcsc_raises() -> None:
@@ -262,6 +301,33 @@ def test_never_queried_stock_is_flagged(db: PartsDb) -> None:
     assert any("d-sot23" in m and "never queried" in m for m in messages)
 
 
+def test_value_source_staleness_and_stock_out_are_flagged() -> None:
+    bin_record = _record(
+        "r-bin",
+        tier=Tier.BASIC,
+        bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+        value_sources=(
+            ValueSource("10k", "C1", Tier.BASIC, Stock(BASIC_STOCK, FRESH, "test")),
+            ValueSource("470", "C2", Tier.BASIC, Stock(0, FRESH, "test")),
+        ),
+    )
+    issues = PartsDb([bin_record]).check_stock(today=TODAY)
+    assert [issue.message for issue in issues] == [
+        f"r-bin[470]: out of stock (0 as of {FRESH})"
+    ]
+    stale_bin = _record(
+        "r-bin",
+        tier=Tier.BASIC,
+        bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+        value_sources=(
+            ValueSource("10k", "C1", Tier.BASIC, Stock(BASIC_STOCK, STALE, "test")),
+        ),
+    )
+    (issue,) = PartsDb([stale_bin]).check_stock(today=TODAY)
+    assert "r-bin[10k]" in issue.message
+    assert "stale" in issue.message
+
+
 def test_stock_out_is_flagged(db: PartsDb) -> None:
     messages = [issue.message for issue in db.check_stock(today=TODAY)]
     assert any("sw-umw" in m and "out of stock" in m for m in messages)
@@ -296,10 +362,8 @@ def test_seed_assembler_placed_records_have_lcsc_or_a_bin_note() -> None:
             assert record.note, record.name
 
 
-def test_seed_freshness_flags_only_the_unverified() -> None:
-    issues = parts_db.PARTS.check_stock(today=TODAY)
-    flagged = {issue.message.split(":")[0] for issue in issues}
-    assert flagged == SEED_UNVERIFIED
+def test_seed_freshness_checks_clean() -> None:
+    assert parts_db.PARTS.check_stock(today=TODAY) == []
 
 
 def test_watchdog_capture_binds_its_bins_from_the_db() -> None:
@@ -333,3 +397,90 @@ def test_3157_bindings_share_the_stocked_record() -> None:
         assert bound.symbol == record.symbol
         assert bound.default_value == record.value
         assert bound.default_footprint == record.footprint
+
+
+def test_outlier_resistor_bindings_match_their_records() -> None:
+    for key, bound in (
+        ("r-0603-0r", parts_db.R0R),
+        ("r-0603-27", parts_db.R27),
+        ("r-0603-r082", parts_db.R082),
+    ):
+        record = parts_db.PARTS.find(key)
+        assert (bound.symbol, bound.default_value, bound.default_footprint) == (
+            record.symbol,
+            record.value,
+            record.footprint,
+        )
+
+
+def test_seed_bin_value_lookup() -> None:
+    assert parts_db.PARTS.value_source("r-0603", "10k").lcsc == "C25804"
+    with pytest.raises(PartsDbError, match="no value source"):
+        parts_db.PARTS.value_source("r-0603", "999")
+
+
+def test_seed_value_sources_cover_board_passives() -> None:
+    expected: set[str] = set()
+    for net_path in _GOLDEN_NETS:
+        components = next(
+            node
+            for node in parse(net_path.read_text(encoding="utf-8"))
+            if isinstance(node, list) and node and node[0] == "components"
+        )
+        for comp in components[1:]:
+            if not (isinstance(comp, list) and comp and comp[0] == "comp"):
+                continue
+            fields = {
+                item[0]: item[1] for item in comp[1:] if isinstance(item, list) and item
+            }
+            value = fields["value"]
+            footprint = fields["footprint"]
+            assert isinstance(value, str)
+            assert isinstance(footprint, str)
+            if footprint not in _PASSIVE_FOOTPRINTS or value == "DNP":
+                continue
+            expected.add(value)
+            matches = []
+            for record in parts_db.PARTS.records:
+                if record.footprint != footprint:
+                    continue
+                if record.value == value and record.lcsc is not None:
+                    matches.append(
+                        (record.name, record.lcsc, record.tier, record.stock)
+                    )
+                matches.extend(
+                    (
+                        f"{record.name}[{source.value}]",
+                        source.lcsc,
+                        source.tier,
+                        source.stock,
+                    )
+                    for source in record.value_sources
+                    if source.value == value
+                )
+            assert len(matches) == 1, (net_path.name, value, matches)
+            name, lcsc, tier, stock = matches[0]
+            assert lcsc
+            assert tier is not None
+            assert stock is not None, name
+    assert expected == {
+        "0R",
+        "27",
+        "47",
+        "220",
+        "470",
+        "1k",
+        "4k7",
+        "5k1",
+        "10k",
+        "47k",
+        "R082",
+        "15p",
+        "1n",
+        "10n",
+        "22n",
+        "100n",
+        "1u",
+        "10u",
+        "22u",
+    }

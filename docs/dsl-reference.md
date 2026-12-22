@@ -119,17 +119,21 @@ Classes accrete as captures need them — no speculative zoo.
 
 `PartRecord` — one purchasable part: identity, symbol/footprint, stock
 (`Stock`, `Tier`), `SpiceModel`, residuals, `bin` (the stocked
-`ValueBin` grid the solve pass resolves against). `PartFilter` — conjunctive
+`ValueBin` grid the solve pass resolves against), and `value_sources`
+(`ValueSource` rows: per-literal LCSC/tier/stock for a generic bin
+record — the solver grid itself never pretends to be a purchasable
+line; values with their own tier or range semantics, like `0R`, `27`
+and `R082`, get dedicated records). `PartFilter` — conjunctive
 search knobs. `PartsDb` — `find(key)`, `select(filter)`,
-`resolve(filter)` (exactly-one), `bind(key, base, class_name=...)`
-→ a typed part class carrying the record's symbol/value/footprint,
-residuals, and value bin (as `value_bin`)
-(how `design/parts_db.py` produces `R0603`/`C0603`),
+`resolve(filter)` (exactly-one), `value_source(key, literal)`,
+`bind(key, base, class_name=...)` → a typed part class carrying the
+record's symbol/value/footprint, residuals, and value bin (as
+`value_bin`) (how `design/parts_db.py` produces `R0603`/`C0603`),
 `check_stock()`. `PartsDbError`. `check_stock(cache=...)` takes a
 `FeedCache` — the read view over the feed overlay cache (`FeedRow`,
 `tier_from_library_type`; `Preferred` maps to Extended) — and audits
-committed snapshots against the cache's feed snapshot date instead of
-the bare age budget.
+committed snapshots (including every `value_sources` row) against the
+cache's feed snapshot date instead of the bare age budget.
 
 ## Stock refresh (`oparroy/stock.py`)
 
@@ -141,7 +145,8 @@ cache `~/.cache/oparroy/stock-cache.sqlite` (`$XDG_CACHE_HOME/oparroy/`
 when set — user-level so git worktrees share the mirror;
 schema-validated re-import, atomic
 install); `python -m oparroy.stock diff` emits proposed edits to
-`design/parts_db.py` as a unified diff — the table stays
+`design/parts_db.py` as a unified diff, covering both fixed records
+and each bin record's `ValueSource` rows — the table stays
 hand-authored, the script never rewrites it, and a committed snapshot
 newer than the feed is flagged, never replaced.
 

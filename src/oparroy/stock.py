@@ -45,6 +45,7 @@ from oparroy.dsl import (
     FeedRow,
     PartRecord,
     PartsDb,
+    Stock,
     Tier,
     tier_from_library_type,
 )
@@ -390,6 +391,25 @@ def _part_record_calls(source: bytes) -> dict[str, ast.Call]:
     return calls
 
 
+def _value_source_calls(call: ast.Call) -> dict[str, ast.Call]:
+    """Map a PartRecord's ``ValueSource(value=...)`` calls by literal."""
+    sources_kw = _keyword(call, "value_sources")
+    if sources_kw is None:
+        return {}
+    calls: dict[str, ast.Call] = {}
+    for node in ast.walk(sources_kw.value):
+        if not (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "ValueSource"
+        ):
+            continue
+        for keyword in node.keywords:
+            if keyword.arg == "value" and isinstance(keyword.value, ast.Constant):
+                calls[str(keyword.value.value)] = node
+    return calls
+
+
 def _keyword(call: ast.Call, arg: str) -> ast.keyword | None:
     return next((kw for kw in call.keywords if kw.arg == arg), None)
 
@@ -431,29 +451,33 @@ class _Surgery:
         return patched.decode("utf-8")
 
 
-def _propose_stock(
-    surgery: _Surgery, record: PartRecord, row: FeedRow, call: ast.Call, snapshot: date
+def _propose_stock(  # noqa: PLR0913, PLR0917 — one sourcing row plus proposal context
+    surgery: _Surgery,
+    label: str,
+    stock: Stock | None,
+    row: FeedRow,
+    call: ast.Call,
+    snapshot: date,
 ) -> None:
-    """Propose the ``stock=`` edit for one record, or flag why not."""
-    stock = record.stock
+    """Propose the ``stock=`` edit for one sourcing row, or flag why not."""
     if row.stock is None:
-        surgery.flags.append(f"{record.name}: the feed carries no stock figure")
+        surgery.flags.append(f"{label}: the feed carries no stock figure")
         return
     if stock is None:
         surgery.flags.append(
-            f"{record.name}: stock never queried — the feed lists "
+            f"{label}: stock never queried — the feed lists "
             f"{row.stock}; add the snapshot by hand"
         )
         return
     if snapshot < stock.as_of:
         surgery.flags.append(
-            f"{record.name}: the committed snapshot ({stock.as_of}) is newer "
+            f"{label}: the committed snapshot ({stock.as_of}) is newer "
             f"than the feed ({snapshot}) — left alone"
         )
         return
     if snapshot == stock.as_of and row.stock != stock.count:
         surgery.flags.append(
-            f"{record.name}: count conflict at snapshot {snapshot} — "
+            f"{label}: count conflict at snapshot {snapshot} — "
             f"committed {stock.count}, feed {row.stock}; verify by hand"
         )
         return
@@ -461,66 +485,97 @@ def _propose_stock(
         return
     stock_kw = _keyword(call, "stock")
     if stock_kw is None:
-        surgery.flags.append(f"{record.name}: no stock= keyword found — skipped")
+        surgery.flags.append(f"{label}: no stock= keyword found — skipped")
         return
     surgery.replace(
         stock_kw.value,
         _stock_literal(row.stock, snapshot, stock_kw.col_offset),
-        record.name,
+        label,
         "stock",
     )
 
 
 def _propose_tier(
-    surgery: _Surgery, record: PartRecord, row: FeedRow, call: ast.Call
+    surgery: _Surgery,
+    label: str,
+    tier: Tier | None,
+    row: FeedRow,
+    call: ast.Call,
 ) -> None:
-    """Propose the ``tier=`` edit for one record, or flag why not."""
-    if record.tier is Tier.NONE:
+    """Propose the ``tier=`` edit for one sourcing row, or flag why not."""
+    if tier is Tier.NONE:
         return  # not assembler-placed — the feed tier is moot
     feed_tier = tier_from_library_type(row.library_type)
     if feed_tier is None:
         surgery.flags.append(
-            f"{record.name}: feed Library Type {row.library_type!r} not "
+            f"{label}: feed Library Type {row.library_type!r} not "
             "understood — tier not checked"
         )
         return
-    if record.tier is None:
+    if tier is None:
         surgery.flags.append(
-            f"{record.name}: tier unverified — the feed lists {row.library_type!r}"
+            f"{label}: tier unverified — the feed lists {row.library_type!r}"
         )
         return
-    if feed_tier is not record.tier:
+    if feed_tier is not tier:
         tier_kw = _keyword(call, "tier")
         if tier_kw is not None:
-            surgery.replace(
-                tier_kw.value, f"Tier.{feed_tier.name}", record.name, "tier"
-            )
+            surgery.replace(tier_kw.value, f"Tier.{feed_tier.name}", label, "tier")
 
 
-def _propose_record(
-    surgery: _Surgery, record: PartRecord, call: ast.Call, cache: FeedCache
+def _propose_sourcing(  # noqa: PLR0913 — one sourcing row plus proposal context
+    surgery: _Surgery,
+    *,
+    label: str,
+    lcsc: str,
+    tier: Tier | None,
+    stock: Stock | None,
+    call: ast.Call,
+    cache: FeedCache,
 ) -> None:
-    """Propose the edits for one LCSC-carrying record, or flag why not."""
-    assert record.lcsc is not None  # noqa: S101 — the caller filters
+    """Propose the edits for one LCSC-carrying row, or flag why not."""
     lcsc_kw = _keyword(call, "lcsc")
     if not (
         lcsc_kw is not None
         and isinstance(lcsc_kw.value, ast.Constant)
-        and lcsc_kw.value.value == record.lcsc
+        and lcsc_kw.value.value == lcsc
     ):
-        surgery.flags.append(
-            f"{record.name}: source lcsc= does not match {record.lcsc} — skipped"
-        )
+        surgery.flags.append(f"{label}: source lcsc= does not match {lcsc} — skipped")
         return
-    row = cache.row(record.lcsc)
+    row = cache.row(lcsc)
     if row is None:
         surgery.flags.append(
-            f"{record.name}: {record.lcsc} absent from the feed "
-            f"(snapshot {cache.snapshot_date})"
+            f"{label}: {lcsc} absent from the feed (snapshot {cache.snapshot_date})"
         )
         return
-    _propose_stock(surgery, record, row, call, cache.snapshot_date)
-    _propose_tier(surgery, record, row, call)
+    _propose_stock(surgery, label, stock, row, call, cache.snapshot_date)
+    _propose_tier(surgery, label, tier, row, call)
+
+
+def _propose_value_sources(
+    surgery: _Surgery,
+    record: PartRecord,
+    call: ast.Call,
+    cache: FeedCache,
+    path: str,
+) -> None:
+    """Propose edits for a bin record's per-value sourcing rows."""
+    calls = _value_source_calls(call)
+    for source in record.value_sources:
+        label = f"{record.name}[{source.value}]"
+        source_call = calls.get(source.value)
+        if source_call is None:
+            surgery.flags.append(f"{label}: no ValueSource call found in {path}")
+            continue
+        _propose_sourcing(
+            surgery,
+            label=label,
+            lcsc=source.lcsc,
+            tier=source.tier,
+            stock=source.stock,
+            call=source_call,
+            cache=cache,
+        )
 
 
 def propose_edits(
@@ -528,25 +583,36 @@ def propose_edits(
 ) -> ProposalReport:
     """Propose stock/tier edits to the parts-table source as a unified diff.
 
-    Only LCSC-carrying records with a cache row are considered. A
-    record's ``stock=Stock(...)`` literal is re-proposed when the feed
-    snapshot is newer than the committed one (the feed never replaces
-    newer hand-verified evidence — those records are flagged and left
-    alone, as are count conflicts at equal dates); ``tier=`` when the
-    mapped feed Library Type disagrees (Tier.NONE records are not
-    assembler-placed — stock yes, tier never). Everything else is a
-    flag in the report, not an edit.
+    Only LCSC-carrying records and per-value sources with a cache row
+    are considered. A row's ``stock=Stock(...)`` literal is
+    re-proposed when the feed snapshot is newer than the committed one
+    (the feed never replaces newer hand-verified evidence — those rows
+    are flagged and left alone, as are count conflicts at equal dates);
+    ``tier=`` when the mapped feed Library Type disagrees (Tier.NONE
+    rows are not assembler-placed — stock yes, tier never). Everything
+    else is a flag in the report, not an edit.
     """
     surgery = _Surgery(source)
     calls = _part_record_calls(source.encode("utf-8"))
     for record in db.records:
-        if record.lcsc is None:
+        if record.lcsc is None and not record.value_sources:
             continue
         call = calls.get(record.name)
         if call is None:
             surgery.flags.append(f"{record.name}: no PartRecord call found in {path}")
             continue
-        _propose_record(surgery, record, call, cache)
+        if record.lcsc is not None:
+            _propose_sourcing(
+                surgery,
+                label=record.name,
+                lcsc=record.lcsc,
+                tier=record.tier,
+                stock=record.stock,
+                call=call,
+                cache=cache,
+            )
+        if record.value_sources:
+            _propose_value_sources(surgery, record, call, cache, path)
     new_source = surgery.patched()
     diff = "".join(
         difflib.unified_diff(

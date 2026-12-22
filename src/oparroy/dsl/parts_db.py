@@ -151,6 +151,39 @@ class SpiceModel:
 
 
 @dataclass(frozen=True)
+class ValueSource:
+    """One orderable part for a literal value of a generic value bin.
+
+    ``value`` is the house-style literal (``"10k"``, ``"100n"``);
+    ``lcsc``, ``tier`` and ``stock`` are the concrete sourcing columns
+    the BOM stage needs. This is how a solver ``ValueBin`` record
+    (``r-0603``/``c-0603``) carries per-value orderability without
+    pretending the bin itself is a purchasable part. ``note`` carries
+    manufacturer/part-number provenance and rating constraints (for
+    example a capacitor's voltage).
+    """
+
+    value: str
+    lcsc: str
+    tier: Tier
+    stock: Stock | None = None
+    note: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.value:
+            msg = "value source needs a value literal"
+            raise PartsDbError(msg)
+        if not _LCSC_RE.fullmatch(self.lcsc):
+            msg = f"{self.value}: malformed LCSC number {self.lcsc!r}"
+            raise PartsDbError(msg)
+
+    @property
+    def in_stock(self) -> bool:
+        """True when a snapshot shows positive stock."""
+        return self.stock is not None and self.stock.count > 0
+
+
+@dataclass(frozen=True)
 class PartRecord:
     """One part: the sourcing columns plus the capture bindings.
 
@@ -169,7 +202,9 @@ class PartRecord:
     ``AlwaysPowered`` rule. ``bin`` declares the stocked value grid
     (``oparroy.dsl.values.ValueBin``) the solve pass resolves
     ``ValueRange`` specs against; None means the part carries literal
-    values only.
+    values only. ``value_sources`` is the per-literal sourcing table
+    for a bin record — one concrete LCSC/tier/stock row per board-used
+    value (a lone ``lcsc``/``stock`` pair stays for fixed-value parts).
     """
 
     name: str
@@ -186,6 +221,7 @@ class PartRecord:
     residuals: Residuals | None = None
     partial_power_down: bool | None = None
     bin: ValueBin | None = None
+    value_sources: tuple[ValueSource, ...] = ()
     note: str = ""
 
     def __post_init__(self) -> None:
@@ -195,10 +231,21 @@ class PartRecord:
         if self.lcsc is not None and not _LCSC_RE.fullmatch(self.lcsc):
             msg = f"{self.name}: malformed LCSC number {self.lcsc!r}"
             raise PartsDbError(msg)
+        if self.value_sources and self.bin is None:
+            msg = f"{self.name}: value_sources need a value bin"
+            raise PartsDbError(msg)
+        seen: set[str] = set()
+        for source in self.value_sources:
+            if source.value in seen:
+                msg = f"{self.name}: duplicate value source {source.value!r}"
+                raise PartsDbError(msg)
+            seen.add(source.value)
 
     @property
     def in_stock(self) -> bool:
-        """True when a snapshot shows positive stock."""
+        """True when every sourced value (or the fixed part) is in stock."""
+        if self.value_sources:
+            return all(source.in_stock for source in self.value_sources)
         return self.stock is not None and self.stock.count > 0
 
 
@@ -268,6 +315,8 @@ class PartsDb:
         lcscs = Counter(
             record.lcsc for record in self._records if record.lcsc is not None
         )
+        for record in self._records:
+            lcscs.update(source.lcsc for source in record.value_sources)
         if dupes := sorted(lcsc for lcsc, n in lcscs.items() if n > 1):
             msg = f"duplicate LCSC numbers in the DB: {dupes}"
             raise PartsDbError(msg)
@@ -304,6 +353,28 @@ class PartsDb:
             msg = f"filter admits {len(matches)} parts ({names}) — tighten it"
             raise PartsDbError(msg)
         return matches[0]
+
+    def value_source(self, key: str, literal: str) -> ValueSource:
+        """Return the per-value source for bin record ``key``'s ``literal``.
+
+        >>> from oparroy.dsl.values import ValueBin
+        >>> record = PartRecord(
+        ...     name="r",
+        ...     kind="resistor",
+        ...     symbol="S:R",
+        ...     footprint="F:R",
+        ...     bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+        ...     value_sources=(ValueSource("10k", "C1", Tier.BASIC),),
+        ... )
+        >>> PartsDb([record]).value_source("r", "10k").lcsc
+        'C1'
+        """
+        record = self.find(key)
+        for source in record.value_sources:
+            if source.value == literal:
+                return source
+        msg = f"{record.name}: no value source for {literal!r}"
+        raise PartsDbError(msg)
 
     def bind(
         self,
@@ -388,64 +459,105 @@ def _record_stock_issues(
     cache: FeedCache | None,
 ) -> list[Issue]:
     """All freshness findings for one record, cache-aware when given."""
+    if record.value_sources:
+        issues: list[Issue] = []
+        if record.tier is None:
+            issues.append(
+                Issue(Severity.WARNING, f"{record.name}: assembly tier unverified")
+            )
+        for source in record.value_sources:
+            issues.extend(
+                _sourcing_issues(
+                    f"{record.name}[{source.value}]",
+                    source.lcsc,
+                    source.tier,
+                    source.stock,
+                    today=today,
+                    max_age_days=max_age_days,
+                    cache=cache,
+                )
+            )
+        return issues
+    return _sourcing_issues(
+        record.name,
+        record.lcsc,
+        record.tier,
+        record.stock,
+        today=today,
+        max_age_days=max_age_days,
+        cache=cache,
+    )
+
+
+def _sourcing_issues(  # noqa: PLR0913 — one sourcing row plus audit context
+    label: str,
+    lcsc: str | None,
+    tier: Tier | None,
+    stock: Stock | None,
+    *,
+    today: date,
+    max_age_days: int,
+    cache: FeedCache | None,
+) -> list[Issue]:
+    """Audit one fixed part or one per-value source row."""
     issues: list[Issue] = []
-    if record.tier is None:
-        issues.append(
-            Issue(Severity.WARNING, f"{record.name}: assembly tier unverified")
-        )
+    if tier is None:
+        issues.append(Issue(Severity.WARNING, f"{label}: assembly tier unverified"))
     row: FeedRow | None = None
     snapshot: date | None = None
-    if cache is not None and record.lcsc is not None:
-        row = cache.row(record.lcsc)
+    if cache is not None and lcsc is not None:
+        row = cache.row(lcsc)
         snapshot = cache.snapshot_date
         if row is None:
             issues.append(
                 Issue(
                     Severity.WARNING,
-                    f"{record.name}: {record.lcsc} absent from the feed cache "
+                    f"{label}: {lcsc} absent from the feed cache "
                     f"(snapshot {snapshot}) — not listed at the assembler",
                 )
             )
-    if record.stock is None:
-        issues.append(Issue(Severity.WARNING, f"{record.name}: stock never queried"))
+    if stock is None:
+        issues.append(Issue(Severity.WARNING, f"{label}: stock never queried"))
         return issues
     if freshness := _freshness_issue(
-        record, today=today, max_age_days=max_age_days, snapshot=snapshot
+        label, stock, today=today, max_age_days=max_age_days, snapshot=snapshot
     ):
         issues.append(freshness)
-    if drift := _tier_drift_issue(record, row, snapshot):
+    if drift := _tier_drift_issue(label, tier, row, snapshot):
         issues.append(drift)
     return issues
 
 
 def _freshness_issue(
-    record: PartRecord, *, today: date, max_age_days: int, snapshot: date | None
+    label: str,
+    stock: Stock,
+    *,
+    today: date,
+    max_age_days: int,
+    snapshot: date | None,
 ) -> Issue | None:
-    """Return the freshness finding for one record's committed snapshot.
+    """Return the freshness finding for one committed stock snapshot.
 
     A feed ``snapshot`` newer than the committed one makes it stale
     regardless of the age budget; the feed never condemns a newer
     hand-verified snapshot.
     """
-    stock = record.stock
-    if stock is None:
-        return None
     if snapshot is not None and snapshot > stock.as_of:
         return Issue(
             Severity.WARNING,
-            f"{record.name}: stock snapshot predates the feed cache — "
+            f"{label}: stock snapshot predates the feed cache — "
             f"as of {stock.as_of}, cache snapshot {snapshot}; run the stock "
             "refresh (python -m oparroy.stock diff)",
         )
     if stock.count == 0:
         return Issue(
             Severity.WARNING,
-            f"{record.name}: out of stock (0 as of {stock.as_of})",
+            f"{label}: out of stock (0 as of {stock.as_of})",
         )
     if (age := stock.age_days(today)) > max_age_days:
         return Issue(
             Severity.WARNING,
-            f"{record.name}: stock snapshot stale — {age} days old "
+            f"{label}: stock snapshot stale — {age} days old "
             f"(as of {stock.as_of}, budget {max_age_days} days); "
             "re-query the assembler",
         )
@@ -453,22 +565,22 @@ def _freshness_issue(
 
 
 def _tier_drift_issue(
-    record: PartRecord, row: FeedRow | None, snapshot: date | None
+    label: str, tier: Tier | None, row: FeedRow | None, snapshot: date | None
 ) -> Issue | None:
     """Return the tier-drift finding when the feed's Library Type is comparable."""
-    if row is None or record.tier is None:
+    if row is None or tier is None:
         return None
     feed_tier = tier_from_library_type(row.library_type)
     if feed_tier is None:
         return Issue(
             Severity.WARNING,
-            f"{record.name}: feed Library Type {row.library_type!r} not "
+            f"{label}: feed Library Type {row.library_type!r} not "
             "understood — tier not checked",
         )
-    if feed_tier is not record.tier:
+    if feed_tier is not tier:
         return Issue(
             Severity.WARNING,
-            f"{record.name}: tier drift — the DB records {record.tier}, the "
+            f"{label}: tier drift — the DB records {tier}, the "
             f"feed lists {row.library_type!r} (cache snapshot {snapshot})",
         )
     return None

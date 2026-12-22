@@ -77,7 +77,7 @@ from typing import TYPE_CHECKING, ClassVar
 from design.bins import C0603, R0603
 from design.ci_parts import Adcs7476, Ao3401a, Ina241a5, N2n7002
 from design.ci_tiles import InputNode, MeasurementNode, OutputNode
-from design.parts_db import PARTS
+from design.parts_db import PARTS, R082
 from oparroy.dsl import (
     AddShunt,
     AddTap,
@@ -296,7 +296,7 @@ def measurement_power_cut() -> tuple[Transform, ...]:
 
     The same power cut the other tiles carry — same label, same
     control, same switched-domain split — but the FET's drain feeds
-    3V3N through the 82 mΩ shunt (``R082`` from the §7 bin), and the
+    3V3N through the 82 mΩ shunt (``R082`` from its dedicated record), and the
     INA241A5 + ADCS7476 chain rides the shunt: the amp senses across it
     (IN+ on the FET side ``@sns``, IN- on 3V3N), REF1/REF2 strapped to
     3V3/GND for the mid-rail bidirectional read (the cut-state clamp
@@ -322,7 +322,7 @@ def measurement_power_cut() -> tuple[Transform, ...]:
             switched_domain=True,
             extra=(
                 TransformPart("FI1/RPW", R0603("47k", a="@control", b="GND")),
-                TransformPart("FI1/RSH", R0603("R082", a="@sns", b="@a")),
+                TransformPart("FI1/RSH", R082("R082", a="@sns", b="@a")),
                 TransformPart(
                     "FI1/UIM",
                     SenseAmp(

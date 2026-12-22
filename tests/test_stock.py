@@ -25,6 +25,8 @@ from oparroy.dsl import (
     PartsDb,
     Stock,
     Tier,
+    ValueBin,
+    ValueSource,
     tier_from_library_type,
 )
 from oparroy.stock import (
@@ -441,6 +443,91 @@ def test_propose_edits_flags_tier_drift_as_an_edit() -> None:
     report = propose_edits(MINI_SOURCE, _mini_db(), _mini_cache(), "mini.py")
     edit = next(e for e in report.edits if e.record == "flips")
     assert (edit.field, edit.old, edit.new) == ("tier", "Tier.BASIC", "Tier.EXTENDED")
+
+
+VALUE_SOURCE = """from oparroy.dsl import (
+    PartRecord,
+    PartsDb,
+    Stock,
+    Tier,
+    ValueBin,
+    ValueSource,
+)
+
+PARTS = PartsDb(
+    [
+        PartRecord(
+            name="r-bin",
+            kind="resistor",
+            symbol="Stub:R",
+            footprint="StubFP:R",
+            tier=Tier.BASIC,
+            bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+            value_sources=(
+                ValueSource(
+                    value="10k",
+                    lcsc="C500",
+                    tier=Tier.BASIC,
+                    stock=Stock(100, date(2026, 10, 4), "old"),
+                ),
+                ValueSource(
+                    value="470",
+                    lcsc="C501",
+                    tier=Tier.BASIC,
+                    stock=Stock(50, date(2026, 10, 15), "feed"),
+                ),
+            ),
+        ),
+    ]
+)
+"""
+
+
+def _value_source_db() -> PartsDb:
+    return PartsDb(
+        [
+            _record(
+                "r-bin",
+                tier=Tier.BASIC,
+                bin=ValueBin("resistor", 24, 0.01, 1.0, 1e6),
+                value_sources=(
+                    ValueSource(
+                        "10k",
+                        "C500",
+                        Tier.BASIC,
+                        Stock(100, date(2026, 10, 4), "old"),
+                    ),
+                    ValueSource(
+                        "470",
+                        "C501",
+                        Tier.BASIC,
+                        Stock(50, date(2026, 10, 15), "feed"),
+                    ),
+                ),
+            )
+        ]
+    )
+
+
+def test_propose_edits_updates_value_source_stock_and_tier() -> None:
+    cache = StubCache(
+        {
+            "C500": FeedRow(library_type="Basic", stock=200),
+            "C501": FeedRow(library_type="Extended", stock=50),
+        }
+    )
+    report = propose_edits(VALUE_SOURCE, _value_source_db(), cache, "mini.py")
+    ast.parse(report.new_source)
+    stock_edit = next(e for e in report.edits if e.record == "r-bin[10k]")
+    assert stock_edit.field == "stock"
+    assert "200," in stock_edit.new
+    tier_edit = next(e for e in report.edits if e.record == "r-bin[470]")
+    assert (tier_edit.field, tier_edit.old, tier_edit.new) == (
+        "tier",
+        "Tier.BASIC",
+        "Tier.EXTENDED",
+    )
+    assert not report.flags
 
 
 def test_propose_edits_never_touches_tier_none_tiers() -> None:
