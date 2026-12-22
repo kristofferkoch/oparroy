@@ -11,6 +11,8 @@ import pytest
 
 pytest.importorskip("pcbnew")
 
+import pcbnew
+
 from design.ci_quote import BOARD, _assembly, _plots, quote, source_for
 
 _PLACEMENTS = 523
@@ -86,6 +88,36 @@ def test_export_rejects_unknown_reference(tmp_path: Path) -> None:
     out = tmp_path / "package"
     with pytest.raises(ValueError, match="reference set"):
         quote(board, out)
+    assert not out.exists()
+
+
+@pytest.mark.parametrize(("reference", "number"), [("J2", "A5"), ("U28", "57")])
+def test_export_rejects_missing_paste(
+    tmp_path: Path, reference: str, number: str
+) -> None:
+    source = tmp_path / "candidate.kicad_pcb"
+    board = pcbnew.LoadBoard(str(BOARD))
+    footprint = next(
+        fp for fp in board.GetFootprints() if fp.GetReference() == reference
+    )
+    removed = 0
+    for pad in footprint.Pads():
+        if not pad.IsOnLayer(pcbnew.F_Paste):
+            continue
+        if pad.GetNumber() != number and pad.IsOnLayer(pcbnew.F_Cu):
+            continue
+        layers = pad.GetLayerSet()
+        layers.removeLayer(pcbnew.F_Paste)
+        pad.SetLayerSet(layers)
+        removed += 1
+    assert removed == (4 if reference == "U28" else 1)
+    pcbnew.SaveBoard(str(source), board)
+    shutil.copyfile(BOARD.with_suffix(".kicad_pro"), source.with_suffix(".kicad_pro"))
+    out = tmp_path / "package"
+    with pytest.raises(
+        ValueError, match=f"Missing solder paste for {reference} pad {number}"
+    ):
+        quote(source, out)
     assert not out.exists()
 
 
