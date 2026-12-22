@@ -299,13 +299,13 @@ def measurement_power_cut() -> tuple[Transform, ...]:
     3V3N through the 82 mΩ shunt (``R082`` from its dedicated record), and the
     INA241A5 + ADCS7476 chain rides the shunt: the amp senses across it
     (IN+ on the FET side ``@sns``, IN- on 3V3N), REF1/REF2 strapped to
-    3V3/GND for the mid-rail bidirectional read (the cut-state clamp
-    back-feed shows as a negative current — §12's settled placement),
+    3V3/GND for bidirectional supply current. The cut-state clamp
+    injection reaches 3V3N on the load side of the shunt. The chain has
     the charge-bucket RC (47 Ω + 1 nF: τ = 47 ns recovers the 26 pF
     sampling kick to 12 bits in ≈390 ns of the 1 µs frame, C at the
     amp's 1 nF max-load ceiling behind the isolating R) between the amp
-    and the ADC, a 47 kΩ CS pull-up holding the ADC deselected through
-    the POR Hi-Z window (scan-plane.md §4's discipline), and the
+    and the ADC, a 47 kΩ CS pull-up intended to deselect the ADC during
+    reset (pin-level reset analysis pending), and the
     datasheet bypass set (amp 100 nF; ADC 100 nF + 1 µF). The SPI pins
     sit on transform-local nets the P1-P3 taps escape to the
     supervisor. The amp and ADC power from the always-on 3V3 — the

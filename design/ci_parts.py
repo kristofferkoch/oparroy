@@ -375,7 +375,7 @@ class Ina241a5(TypedPart):
     (instrumented-ci.md §12). ``in_p`` is the bus side of the shunt,
     ``in_m`` the load side (`3V3N`); ``ref1``/``ref2`` strap the output
     reference — the tile biases them mid-rail (REF1 to `3V3`, REF2 to
-    GND) so the cut-state clamp back-feed reads as a negative current.
+    GND) so reverse current through the supply shunt reads below mid-rail.
     Pin 4 (``nc``) is the reserved pin — the datasheet's pin table ties
     it to GND (datasheets/INA241/notes/facts.md, DS §5 Table 5-1).
     """

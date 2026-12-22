@@ -7,9 +7,8 @@ zero-drift current-sense amplifier with enhanced PWM rejection
 table; LCSC C7425524). Role: high-side shunt amp in the CI board
 tile power-measurement chain — 82 mΩ shunt on the 3.3 V tile rail
 downstream of the power-cut FET, bidirectional with REF biased
-mid-rail (REF1 → VS, REF2 → GND) so the cut-state clamp back-feed
-reads as a negative current, output feeds an external SPI ADC
-(docs/instrumented-ci.md §12).
+mid-rail (REF1 → VS, REF2 → GND). The output feeds the SPI ADC in the
+[tile power measurement chain](../../../docs/instrumented-ci.md#12-tile-power-measurement-chain).
 
 Source (canonical PDF in `datasheets/INA241/`):
 
