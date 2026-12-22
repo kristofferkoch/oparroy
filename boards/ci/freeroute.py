@@ -46,7 +46,58 @@ def _check_output(source: Path, output: Path) -> None:
         raise RouteError(msg)
 
 
-def router_options(passes: int, max_items: int | None = None) -> list[str]:
+_LARGE = '"Via[0-3]_600:300_um"'
+_SMALL = '"Via[0-3]_450:200_um"'
+
+
+class ConservativeRouting:
+    """Restrict only new CI routing; record each verified DSN rule change."""
+
+    def __init__(self) -> None:
+        self.edits: list[dict[str, str]] = []
+
+    def apply(self, dsn: Path) -> None:
+        """Require the KiCad CI class map before changing the temporary DSN."""
+        original = dsn.read_text()
+        rules, marker, wiring = original.partition("  (wiring\n")
+        if not marker or "(type fix)" not in wiring or "(type route)" in wiring:
+            raise RouteError("expected fixed CI wiring")
+        if rules.count(f"(padstack {_SMALL}") != 1:
+            raise RouteError("missing CI small via padstack")
+        expected = {
+            "structure": f"(via {_LARGE} {_SMALL})",
+            "LocalPower": f"(use_via {_SMALL})",
+            "Tap": f"(use_via {_SMALL})",
+            "Power": f"(use_via {_LARGE})",
+            "kicad_default": f"(use_via {_LARGE})",
+            "USB": f"(use_via {_LARGE})",
+        }
+        scope = "structure"
+        lines = rules.splitlines(keepends=True)
+        edits = []
+        for index, line in enumerate(lines):
+            value = line.strip()
+            if value.startswith("(class "):
+                scope = value.split()[1]
+            if not value.startswith(("(via ", "(use_via ")):
+                continue
+            if value != expected.pop(scope, None):
+                raise RouteError(f"unexpected CI via rule for {scope}: {value}")
+            if _SMALL in value:
+                new = (
+                    f"(via {_LARGE})" if scope == "structure" else f"(use_via {_LARGE})"
+                )
+                lines[index] = line.replace(value, new)
+                edits.append({"scope": scope, "before": value, "after": new})
+        if expected:
+            raise RouteError(f"missing CI via rules for {sorted(expected)}")
+        dsn.write_text("".join(lines) + marker + wiring)
+        self.edits = edits
+
+
+def router_options(
+    passes: int, max_items: int | None = None, *, conservative: bool = False
+) -> list[str]:
     """Return the exact options used for a routing run."""
     options = [
         f"--router.autorouter.max_passes={passes}",
@@ -56,6 +107,14 @@ def router_options(passes: int, max_items: int | None = None) -> list[str]:
     ]
     if max_items is not None:
         options.append(f"--router.autorouter.max_items={max_items}")
+    if conservative:
+        options.extend(
+            (
+                "--router.automatic_neckdown=false",
+                "--router.strict_drc=true",
+                "--router.autorouter.start_necked=false",
+            )
+        )
     return options
 
 
@@ -130,6 +189,7 @@ def route(  # noqa: PLR0913 — independent router settings and paths
     lock_existing: bool = False,
     log: Path | None = None,
     max_items: int | None = None,
+    conservative: ConservativeRouting | None = None,
 ) -> int:
     """Route source into output and return its reloaded unconnected-pair count."""
     _check_output(source, output)
@@ -154,8 +214,16 @@ def route(  # noqa: PLR0913 — independent router settings and paths
             raise RouteError(msg)
         _check_source(source, source_bytes)
 
+        if conservative is not None:
+            conservative.apply(dsn)
         transcript = _run_router(
-            router, dsn, ses, options=router_options(passes, max_items), timeout=timeout
+            router,
+            dsn,
+            ses,
+            options=router_options(
+                passes, max_items, conservative=conservative is not None
+            ),
+            timeout=timeout,
         )
         if log is not None:
             with log.open("x") as stream:

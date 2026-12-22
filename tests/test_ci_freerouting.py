@@ -187,7 +187,7 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
 
 
 def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
-    from boards.ci.freeroute import route  # noqa: PLC0415 — dev-shell only
+    from boards.ci.freeroute import ConservativeRouting, route  # noqa: PLC0415
     from oparroy.dsl import parse_board  # noqa: PLC0415
 
     # Remove the fixture's placement so the session adds no tracks or parts.
@@ -203,13 +203,19 @@ def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
         "#!/usr/bin/env python3\n"
         "import os, pathlib, shutil, sys\n"
         "assert '--router.autorouter.max_items=64' in sys.argv\n"
+        "assert '--router.automatic_neckdown=false' in sys.argv\n"
+        "assert '--router.strict_drc=true' in sys.argv\n"
+        "assert '--router.autorouter.start_necked=false' in sys.argv\n"
         "print('router finished')\n"
         "dsn = pathlib.Path(sys.argv[sys.argv.index('-de') + 1]).read_text()\n"
         "assert '(type fix)' in dsn and '(type route)' not in dsn\n"
+        "assert all('450:200' not in s for s in dsn.splitlines() if '(use_via ' in s)\n"
+        "assert any('450:200' in s and '(type fix)' in s for s in dsn.splitlines())\n"
         f"shutil.copyfile({str(session)!r}, sys.argv[sys.argv.index('-do') + 1])\n",
     )
     source = _SCRIPT.with_name("oparroy-ci.kicad_pcb")
     candidate = tmp_path / source.name
+    policy = ConservativeRouting()
     assert (
         route(
             source,
@@ -219,10 +225,16 @@ def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
             timeout=30,
             lock_existing=True,
             max_items=64,
+            conservative=policy,
             log=tmp_path / "router.log",
         )
         > 0
     )
+    assert [edit["scope"] for edit in policy.edits] == [
+        "structure",
+        "LocalPower",
+        "Tap",
+    ]
     assert "router finished" in (tmp_path / "router.log").read_text()
     before = parse_board(source.read_text())
     after = parse_board(candidate.read_text())
@@ -231,3 +243,35 @@ def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
     assert after.segments == before.segments
     assert after.vias == before.vias
     assert '(group "critical-routes"' in candidate.read_text()
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "reason"),
+    [
+        ("(type fix)", "(type route)", "fixed CI wiring"),
+        ('(padstack "Via[0-3]_450:200_um"', "(padstack unknown", "padstack"),
+        ("(class Tap ", "(class Unknown ", "unexpected CI via rule"),
+        ('(use_via "Via[0-3]_450:200_um")', "", "missing CI via rules"),
+    ],
+)
+def test_conservative_mode_rejects_changed_dsn(
+    tmp_path: Path, before: str, after: str, reason: str
+) -> None:
+    import pcbnew  # noqa: PLC0415
+
+    from boards.ci.freeroute import ConservativeRouting, RouteError  # noqa: PLC0415
+
+    board = pcbnew.LoadBoard(str(_SCRIPT.with_name("oparroy-ci.kicad_pcb")))
+    for track in board.GetTracks():
+        track.SetLocked(True)  # noqa: FBT003 — KiCad binding
+    dsn = tmp_path / "ci.dsn"
+    assert pcbnew.ExportSpecctraDSN(board, str(dsn))
+    original = dsn.read_text()
+    assert before in original
+    changed = original.replace(before, after, 1)
+    dsn.write_text(changed)
+    policy = ConservativeRouting()
+    with pytest.raises(RouteError, match=reason):
+        policy.apply(dsn)
+    assert dsn.read_text() == changed
+    assert policy.edits == []

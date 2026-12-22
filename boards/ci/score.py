@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import pcbnew
 
-from boards.ci.freeroute import RouteError, route, router_options
+from boards.ci.freeroute import ConservativeRouting, RouteError, route, router_options
 from design.ci_layout import ci_rules
 from oparroy.dsl import check_layout, parse_board, parse_project
 
@@ -142,7 +142,13 @@ def main() -> int:
     """Save diagnostics even when a candidate has open connections or violations."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--conservative",
+        action="store_true",
+        help="restrict new vias and disable automatic trace narrowing",
+    )
+    mode.add_argument(
         "--candidate", type=Path, help="score an existing CI board instead of routing"
     )
     parser.add_argument(
@@ -172,6 +178,7 @@ def main() -> int:
         shutil.copyfile(mapping, directory / mapping.name)
         _copy_library(reference, directory)
         source = args.candidate or reference
+        policy = ConservativeRouting() if args.conservative else None
         metadata = {
             "input_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "source_sha256": hashlib.sha256(reference.read_bytes()).hexdigest(),
@@ -182,7 +189,9 @@ def main() -> int:
             if args.candidate
             else {
                 "executable": "freerouting",
-                "options": router_options(args.passes, args.max_items),
+                "options": router_options(
+                    args.passes, args.max_items, conservative=args.conservative
+                ),
                 "timeout_seconds": args.timeout,
                 "lock_existing": True,
             },
@@ -198,10 +207,13 @@ def main() -> int:
                 max_items=args.max_items,
                 timeout=args.timeout,
                 lock_existing=True,
+                conservative=policy,
                 log=directory / "router.log",
             )
         _render_and_check(output)
         score = _score(output, reference)
+        if policy is not None:
+            score["dsn_edits"] = policy.edits
         report = directory / "score.json"
         report.write_text(
             json.dumps({**metadata, **score}, sort_keys=True, indent=2) + "\n"
