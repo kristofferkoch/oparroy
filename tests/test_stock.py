@@ -497,14 +497,18 @@ def test_proposed_source_is_valid_and_formatter_stable() -> None:
 
 
 def test_propose_edits_against_the_real_table_and_fixture(
-    cache: SqliteFeedCache,
+    tmp_path: Path,
 ) -> None:
+    # Stamp the fixture feed after the committed snapshots so the
+    # fixture's older stock figures propose edits against the real table.
+    upstream = tmp_path / "upstream.db"
+    _write_upstream(upstream, _fixture_rows())
+    install_cache(upstream, tmp_path / "cache.sqlite", snapshot_date=date(2026, 12, 22))
+    cache = SqliteFeedCache(tmp_path / "cache.sqlite")
     source = (REPO_ROOT / "design" / "parts_db.py").read_text("utf-8")
     report = propose_edits(source, PARTS, cache, "design/parts_db.py")
     ast.parse(report.new_source)
     edited = {e.record for e in report.edits if e.field == "stock"}
-    # The fixture snapshot (2026-10-15) postdates these committed
-    # snapshots; the live-fetched 2026-10-16 records stay untouched.
     assert {
         "bat54s",
         "tvs-sod323",
@@ -516,7 +520,6 @@ def test_propose_edits_against_the_real_table_and_fixture(
         "led-rev1206-yellow",
         "led-rev1206-yellowgreen",
     } <= edited
-    assert "rp2040" not in edited
     bat54s = next(e for e in report.edits if e.record == "bat54s")
     assert "681," in bat54s.new
     # No tier drift in the fixture: the DB's tiers match the feed's.

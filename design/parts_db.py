@@ -31,10 +31,6 @@ from oparroy.dsl import (
 )
 from oparroy.stock import DEFAULT_CACHE_PATH, SqliteFeedCache
 
-#: The pcba-research inventory snapshot date
-#: (docs/pcba-research.md).
-_SNAPSHOT = date(2026, 9, 26)
-
 PARTS = PartsDb(
     [
         PartRecord(
@@ -74,9 +70,9 @@ PARTS = PartsDb(
             value="BAT54S",
             tier=Tier.EXTENDED,
             stock=Stock(
-                1_181,
-                date(2026, 10, 4),
-                "jlcpcb.com product page, human-verified",
+                2_691,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=3.77,
             datasheet="datasheets/BAT54S",
@@ -101,9 +97,9 @@ PARTS = PartsDb(
             footprint="Diode_SMD:D_SOD-323",
             tier=Tier.EXTENDED,
             stock=Stock(
-                183_717,
-                date(2026, 9, 30),
-                "jlcsearch mirror 183,717 / LCSC product page 931,760",
+                397_044,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             value="UDD32C03L01",
             area_mm2=2.52,
@@ -130,10 +126,9 @@ PARTS = PartsDb(
             lcsc="C10426",
             tier=Tier.EXTENDED,
             stock=Stock(
-                51_000,
-                _SNAPSHOT,
-                "jlcsearch mirror (datasheets/SN74LVC1G3157/notes/facts.md); "
-                "unverified at jlcpcb.com",
+                1,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             symbol="74xGxx:74LVC1G3157",
             footprint="Package_TO_SOT_SMD:SOT-23-6",
@@ -164,10 +159,9 @@ PARTS = PartsDb(
             lcsc="C3040658",
             tier=Tier.EXTENDED,
             stock=Stock(
-                124_000,
-                _SNAPSHOT,
-                "jlcsearch mirror (datasheets/SN74LVC1G3157/notes/facts.md); "
-                "unverified at jlcpcb.com",
+                87_852,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             symbol="74xGxx:74LVC1G3157",
             footprint="Package_TO_SOT_SMD:SOT-23-6",
@@ -193,9 +187,9 @@ PARTS = PartsDb(
             lcsc="C5187096",
             tier=Tier.EXTENDED,
             stock=Stock(
-                9_000,
-                _SNAPSHOT,
-                "docs/pcba-research.md; unverified at jlcpcb.com",
+                923,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             symbol="MCU_WCH_RiscV:CH32V003FxPx",
             footprint="Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
@@ -211,9 +205,9 @@ PARTS = PartsDb(
             lcsc="C2040",
             tier=Tier.EXTENDED,
             stock=Stock(
-                48_357,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16",
+                64_510,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             symbol="MCU_RaspberryPi:RP2040",
             footprint="Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm",
@@ -234,10 +228,9 @@ PARTS = PartsDb(
             lcsc="C131025",
             tier=Tier.EXTENDED,
             stock=Stock(
-                3_576,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Extended "
-                "tier confirmed on the jlcpcb.com part page",
+                36_152,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             symbol="Memory_Flash:W25Q16JVSS",
             footprint="Package_SO:SOIC-8_5.3x5.3mm_P1.27mm",
@@ -262,10 +255,9 @@ PARTS = PartsDb(
             lcsc="C20625731",
             tier=Tier.EXTENDED,
             stock=Stock(
-                5_909,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Extended "
-                "tier confirmed on the jlcpcb.com part page",
+                13_121,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             symbol="Device:Crystal_GND24",
             footprint="Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",
@@ -287,10 +279,9 @@ PARTS = PartsDb(
             footprint="Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical_SMD",
             tier=Tier.NONE,
             stock=Stock(
-                285,
-                date(2026, 9, 29),
-                "LCSC product-page JSON, fetched live 2026-09-29; "
-                "modest stock — buy ahead",
+                722,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             value="Conn_02x05_Odd_Even",
             area_mm2=113.0,
@@ -311,7 +302,11 @@ PARTS = PartsDb(
             symbol="Device:LED",
             footprint="Oparroy:LED_1206_3216Metric_ReverseMount_Hole1.5x2.4mm",
             tier=Tier.EXTENDED,
-            stock=Stock(601_050, date(2026, 9, 29), "LCSC product-page JSON"),
+            stock=Stock(
+                503_555,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
             value="XL-3216SURC-FB",
             area_mm2=5.12,
             note=(
@@ -327,7 +322,11 @@ PARTS = PartsDb(
             symbol="Device:LED",
             footprint="Oparroy:LED_1206_3216Metric_ReverseMount_Hole1.5x2.4mm",
             tier=Tier.EXTENDED,
-            stock=Stock(6_950, date(2026, 9, 29), "LCSC product-page JSON"),
+            stock=Stock(
+                13_228,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
             value="XL-3216SYGC-FB",
             area_mm2=5.12,
             note=(
@@ -345,7 +344,11 @@ PARTS = PartsDb(
             symbol="Device:LED",
             footprint="Oparroy:LED_1206_3216Metric_ReverseMount_Hole1.5x2.4mm",
             tier=Tier.EXTENDED,
-            stock=Stock(19_450, date(2026, 9, 29), "LCSC product-page JSON"),
+            stock=Stock(
+                12_917,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
             value="XL-3216UYC-FB",
             area_mm2=5.12,
             note=(
@@ -363,9 +366,9 @@ PARTS = PartsDb(
             footprint="LED_SMD:LED_1206_3216Metric",
             tier=Tier.EXTENDED,
             stock=Stock(
-                376_161,
-                date(2026, 10, 18),
-                "kicad-jlcpcb-tools feed snapshot 2026-10-18",
+                587_771,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             value="XL-3216SURC",
             area_mm2=5.12,
@@ -387,9 +390,9 @@ PARTS = PartsDb(
             footprint="LED_SMD:LED_1206_3216Metric",
             tier=Tier.EXTENDED,
             stock=Stock(
-                50_981,
-                date(2026, 10, 18),
-                "kicad-jlcpcb-tools feed snapshot 2026-10-18",
+                15_200,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             value="XL-3216SYGC",
             area_mm2=5.12,
@@ -410,9 +413,9 @@ PARTS = PartsDb(
             footprint="LED_SMD:LED_1206_3216Metric",
             tier=Tier.EXTENDED,
             stock=Stock(
-                69_207,
-                date(2026, 10, 18),
-                "kicad-jlcpcb-tools feed snapshot 2026-10-18",
+                24_338,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             value="XL-3216UYC",
             area_mm2=5.12,
@@ -433,9 +436,9 @@ PARTS = PartsDb(
             value="HC-TYPE-C-16P-01A",
             tier=Tier.EXTENDED,
             stock=Stock(
-                38_895,
-                date(2026, 10, 15),
-                "LCSC product-page JSON, fetched live 2026-10-15",
+                24_140,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=65.7,
             datasheet="datasheets/HC-TYPE-C-16P-01A",
@@ -465,11 +468,9 @@ PARTS = PartsDb(
             value="AMS1117-3.3",
             tier=Tier.BASIC,
             stock=Stock(
-                668_750,
-                date(2026, 10, 15),
-                "LCSC product-page JSON, fetched live 2026-10-15; LCSC "
-                "does not expose the JLCPCB tier — human-verify Basic "
-                "at jlcpcb.com",
+                675_502,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=22.75,
             datasheet="datasheets/AMS1117",
@@ -493,10 +494,9 @@ PARTS = PartsDb(
             value="74HC595",
             tier=Tier.BASIC,
             stock=Stock(
-                218_335,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Basic tier "
-                "confirmed on the jlcpcb.com part page",
+                454_090,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=38.61,
             datasheet="datasheets/SN74HC595",
@@ -520,10 +520,9 @@ PARTS = PartsDb(
             value="74HC165",
             tier=Tier.EXTENDED,
             stock=Stock(
-                207_160,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Extended "
-                "tier confirmed on the jlcpcb.com part page",
+                180_915,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=38.61,
             datasheet="datasheets/SN74HC165",
@@ -547,10 +546,9 @@ PARTS = PartsDb(
             value="AO3401A",
             tier=Tier.BASIC,
             stock=Stock(
-                231_435,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Basic tier "
-                "confirmed on the jlcpcb.com part page",
+                1_670_097,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=3.77,
             datasheet="datasheets/AO3401A",
@@ -573,10 +571,9 @@ PARTS = PartsDb(
             value="2N7002",
             tier=Tier.BASIC,
             stock=Stock(
-                2_030_150,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Basic tier "
-                "confirmed on the jlcpcb.com part page",
+                4_652_762,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=3.77,
             datasheet="datasheets/2N7002",
@@ -603,12 +600,9 @@ PARTS = PartsDb(
             value="10k",
             tier=Tier.NONE,
             stock=Stock(
-                2_143,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; JLCPCB "
-                "lists it manual-weld only — hand-soldered post-PCBA "
-                "with the back-side connectors (conn-idc-02x05 "
-                "precedent)",
+                314,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=112.4,
             datasheet="datasheets/RK09K",
@@ -635,10 +629,9 @@ PARTS = PartsDb(
             value="TS-1187A-B-A-B",
             tier=Tier.BASIC,
             stock=Stock(
-                40_860,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Basic tier "
-                "confirmed on the jlcpcb.com part page",
+                663_836,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=26.0,
             datasheet="datasheets/TS-1187A",
@@ -664,10 +657,9 @@ PARTS = PartsDb(
             value="PKLCS1212E4001-R1",
             tier=Tier.EXTENDED,
             stock=Stock(
-                7_671,
-                date(2026, 10, 16),
-                "LCSC product page, fetched live 2026-10-16; Extended "
-                "tier confirmed on the jlcpcb.com part page",
+                6_478,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=144.0,
             datasheet="datasheets/PKLCS1212E",
@@ -696,10 +688,9 @@ PARTS = PartsDb(
             value="INA241A5",
             tier=Tier.EXTENDED,
             stock=Stock(
-                3_809,
-                date(2026, 10, 17),
-                "kicad-jlcpcb-tools feed snapshot 2026-10-17; $3.0244 @1 "
-                "from the LCSC product page",
+                2_492,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=8.12,
             datasheet="datasheets/INA241",
@@ -727,10 +718,9 @@ PARTS = PartsDb(
             value="ADCS7476",
             tier=Tier.EXTENDED,
             stock=Stock(
-                1_680,
-                date(2026, 10, 17),
-                "kicad-jlcpcb-tools feed snapshot 2026-10-17; ~$0.90 @1 "
-                "from the LCSC product page",
+                8_837,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=4.64,
             datasheet="datasheets/ADCS7476",
