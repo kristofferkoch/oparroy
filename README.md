@@ -126,7 +126,11 @@ infrastructure, by contrast, may cost freely.
   `flake.lock` — `nix develop` enters the shell (`.envrc` provided for
   direnv users); **uv** owns Python alone (3.14, ruff strict, ty,
   pytest): `uv sync`, then `uv run pytest` / `uv run ruff check` /
-  `uv run ty check`.
+  `uv run ty check`. The shell rejects an existing `.venv` linked to a
+  different Nix Python; after a `flake.lock` update changes that
+  interpreter, recreate the environment with `rm -rf .venv && nix develop -c uv sync --frozen`. This protects long-lived worktrees from mixing
+  Python's loaded glibc with pcbnew's required version. CI and sparse rehearsals
+  create fresh environments, so they cannot detect this local drift.
 - **Pre-commit hooks** (`pre-commit install`): clang-format,
   clang-tidy (replaying the host build's `compile_commands.json`), and
   the markdown pipeline

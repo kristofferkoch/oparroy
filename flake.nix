@@ -89,6 +89,13 @@
               pkgs.lychee
             ];
             shellHook = ''
+              # Pin discovery as well as the check: nixpkgs' python3 alias
+              # may move independently of the Python built for pcbnew.
+              export UV_PYTHON=${pkgs.python314}/bin/python3.14
+              # uv preserves an existing venv while requires-python accepts
+              # its interpreter. An older Nix Python may already have loaded
+              # another glibc, so reject it before exposing the new pcbnew.
+              bash ${./nix/check-venv-interpreter.sh} "$UV_PYTHON" || exit 1
               # clang-tidy (unwrapped) needs libc++'s freestanding headers
               # pointed out; see scripts/pre-commit/clang-tidy-changed.
               export OPARROY_LIBCXX_INCLUDE=${llvmPkgs.libcxx.dev}/include/c++/v1
@@ -100,8 +107,8 @@
               export OPARROY_PROJECT_FOOTPRINT_DIR="$PWD/boards/lib"
               # pcbnew's SWIG module (src/oparroy/dsl/pcb_merge.py): nixpkgs
               # builds it for Python 3.14, the same 3.14 the project pins —
-              # uv finds nix's interpreter on PATH, so exporting pcbnew's
-              # site-packages makes `import pcbnew` work in the project venv
+              # uv receives nix's interpreter through UV_PYTHON, so exporting
+              # pcbnew's site-packages makes `import pcbnew` work in the venv
               # (verified against KiCad 10.0.9). The
               # python314 pin must track kicad's build.
               export PYTHONPATH=${pkgs.kicad.base}/lib/python${pkgs.python314.pythonVersion}/site-packages''${PYTHONPATH:+:$PYTHONPATH}
