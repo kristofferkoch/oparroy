@@ -184,7 +184,9 @@ class PhyFrontEnd(Subcircuit):
         # it — depopulate Rsel, populate BUF1 if the bench disagrees.
         circuit.part("Rsel", R0603("0R", a=sel, b=sel_sw))
         circuit.part(
-            "BUF1", Sn74lvc1g17(a=sel, y=sel_sw, vcc=v3v3, gnd=gnd, value="DNP")
+            "BUF1",
+            Sn74lvc1g17(a=sel, y=sel_sw, vcc=v3v3, gnd=gnd, value="DNP"),
+            dnp=True,
         )
 
         # Ring B: protected RX/TX, no switch (§3 second layer).
@@ -209,7 +211,7 @@ class PhyFrontEnd(Subcircuit):
         circuit.part("Rth2", R0603(rxth.bottom(), a=mcu_vdd2, b=gnd))
 
         # Hysteresis fallback (§2): OPO -> OPP feedback, unpopulated.
-        circuit.part("Rfb", R0603("DNP", a=mcu_opo, b=mcu_rx_a))
+        circuit.part("Rfb", R0603("DNP", a=mcu_opo, b=mcu_rx_a), dnp=True)
 
 
 def capture(symbols: SymbolTable) -> Circuit:

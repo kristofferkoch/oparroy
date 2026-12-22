@@ -335,3 +335,14 @@ def test_node_board_sheetname_partition() -> None:
     board = parse_board(_NODE_BOARD.read_text())
     counts = Counter(fp.sheetname for fp in board.footprints)
     assert counts == Counter({"/": 9, "/PHY1/": 14, "/SL1/": 7, "/WD1/": 5, "": 2})
+
+
+def test_footprint_dnp_attribute() -> None:
+    board = parse_board(
+        "(kicad_pcb (layers)"
+        ' (footprint "Lib:R" (layer "F.Cu") (at 0 0) (attr smd dnp)'
+        '  (property "Reference" "R1" (at 0 0) (layer "F.SilkS")))'
+        ' (footprint "Lib:R" (layer "F.Cu") (at 10 0) (attr smd)'
+        '  (property "Reference" "R2" (at 0 0) (layer "F.SilkS"))))'
+    )
+    assert [fp.dnp for fp in board.footprints] == [True, False]

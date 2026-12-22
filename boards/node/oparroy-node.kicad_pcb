@@ -561,7 +561,7 @@
 		)
 		(path "/9b932e05-b192-5f7e-acff-e27de1471945/32adcec0-4e4d-5514-901c-4baf6121627c")
 		(sheetname "/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.91 -1.56)
@@ -2431,7 +2431,7 @@
 		)
 		(path "/9b932e05-b192-5f7e-acff-e27de1471945/8a8452dc-00f8-5604-b858-72d1496fc871")
 		(sheetname "/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)

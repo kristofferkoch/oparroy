@@ -111,6 +111,11 @@ def _emit_part(circuit: Circuit, part: Part, identities: dict[str, str]) -> list
         note = resolve_note_refs(part.note, identities)
         lines.append("      (fields")
         lines.append(f'        (field (name "Comment") "{_quote(note)}"))')
+    if part.dnp:
+        # KiCad 10's netlist dialect: an empty-valued "dnp" property
+        # is what pcbnew's importer turns into the footprint's DNP
+        # attribute (verified against a schematic-exported netlist).
+        lines.append('      (property (name "dnp"))')
     stamp = part_tstamp(circuit.name, part.identity)
     lines.append(_emit_sheetpath(circuit, part))
     lines.append(f'      (tstamps "{stamp}"))')

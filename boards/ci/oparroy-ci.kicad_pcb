@@ -7278,7 +7278,7 @@
 		)
 		(path "/e1f695fe-90b9-5366-9166-b1bfd5fefd9d/788f65bc-6435-5c13-927f-01a148c0a03b/46eae76d-ef54-5807-b23a-269007c3dc54")
 		(sheetname "/T4/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 0.91 1.56)
@@ -10435,7 +10435,7 @@
 		)
 		(path "/e1f695fe-90b9-5366-9166-b1bfd5fefd9d/788f65bc-6435-5c13-927f-01a148c0a03b/4d997015-7e6f-573a-9837-aa114b5be9a8")
 		(sheetname "/T4/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)
@@ -11718,7 +11718,7 @@
 		)
 		(path "/bfc62761-68b8-5eb8-922d-9bd4f2128a2c/d8766331-840c-5daa-9d7c-b2d49371d267/ccd5a327-9e5a-5c5b-9ead-fe2f6c31a40a")
 		(sheetname "/T1/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -23705,7 +23705,7 @@
 		)
 		(path "/2e868761-5da1-5e7f-bbab-0e039d837526/573cebba-e887-59ba-addc-5350c6e1a2c9/bd342d70-81fb-5f22-96bd-30fcc6695852")
 		(sheetname "/T0/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -28278,7 +28278,7 @@
 		)
 		(path "/2e868761-5da1-5e7f-bbab-0e039d837526/573cebba-e887-59ba-addc-5350c6e1a2c9/28353e54-3556-50b0-a900-a12e4bba7599")
 		(sheetname "/T0/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.91 -1.56)
@@ -28815,7 +28815,7 @@
 		)
 		(path "/640400f7-9571-5d6a-933e-23fa83745508/3de3f167-7881-5089-922c-6340b5058cd5/b33271c0-0330-5326-8c41-732ddd0d5662")
 		(sheetname "/T2/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -29490,7 +29490,7 @@
 		)
 		(path "/b602ba9e-edb2-5142-aa26-bab5530dc90d/02656da6-eb2b-5f04-8a45-d848aacfe193/0dd88ee2-e886-5400-a5ca-474cd4339a82")
 		(sheetname "/T3/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 -0.5225)
@@ -32812,7 +32812,7 @@
 		)
 		(path "/a0caf1c5-4dfd-5083-8453-7f364be47798/fbe1badc-b621-542e-99d5-d556fccf1e5c/29d71ad0-7592-5808-9890-147df4500e6f")
 		(sheetname "/T6/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 0.91 1.56)
@@ -34979,7 +34979,7 @@
 		)
 		(path "/bfc62761-68b8-5eb8-922d-9bd4f2128a2c/d8766331-840c-5daa-9d7c-b2d49371d267/4e28a377-9050-59bd-8900-c29f5c6367d2")
 		(sheetname "/T1/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.91 -1.56)
@@ -41489,7 +41489,7 @@
 		)
 		(path "/15cee092-9e0e-531b-a457-ede2f996e9df/0bde4c62-347e-5211-8c16-a7c20fc715e4/626644af-3485-5ddf-81af-ded454a8efb5")
 		(sheetname "/T7/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)
@@ -58450,7 +58450,7 @@
 		)
 		(path "/15cee092-9e0e-531b-a457-ede2f996e9df/0bde4c62-347e-5211-8c16-a7c20fc715e4/e4477535-2451-5790-b952-de4b140f64be")
 		(sheetname "/T7/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 0.91 1.56)
@@ -58837,7 +58837,7 @@
 		)
 		(path "/640400f7-9571-5d6a-933e-23fa83745508/3de3f167-7881-5089-922c-6340b5058cd5/f47565bd-9407-57b6-b362-99ef8ded59bc")
 		(sheetname "/T2/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.91 -1.56)
@@ -82537,7 +82537,7 @@
 		)
 		(path "/a0caf1c5-4dfd-5083-8453-7f364be47798/fbe1badc-b621-542e-99d5-d556fccf1e5c/576ed863-cdd2-5692-a0a1-a39e4fef5bfb")
 		(sheetname "/T6/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)
@@ -93620,7 +93620,7 @@
 		)
 		(path "/2e6ad8b6-3b31-5bf6-bf98-61d0cdfbfacd/ef06195a-98a6-5ea4-9c80-a9f7546b1c07/160f66ac-85ab-5453-891d-aef82b71a76b")
 		(sheetname "/T5/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start 0.91 1.56)
@@ -102245,7 +102245,7 @@
 		)
 		(path "/b602ba9e-edb2-5142-aa26-bab5530dc90d/02656da6-eb2b-5f04-8a45-d848aacfe193/f75c0ad3-aa3c-5854-8c26-bd6642be0323")
 		(sheetname "/T3/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.91 -1.56)
@@ -107738,7 +107738,7 @@
 		)
 		(path "/2e6ad8b6-3b31-5bf6-bf98-61d0cdfbfacd/ef06195a-98a6-5ea4-9c80-a9f7546b1c07/4ba1bd04-7aec-5136-a2d1-117e2f628e41")
 		(sheetname "/T5/PHY1/")
-		(attr smd)
+		(attr smd dnp)
 		(duplicate_pad_numbers_are_jumpers no)
 		(fp_line
 			(start -0.237258 0.5225)

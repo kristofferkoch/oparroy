@@ -108,6 +108,7 @@ class Footprint:
     rotation_deg: float = 0.0
     texts: tuple[Text, ...] = ()
     sheetname: str = ""
+    dnp: bool = False
 
     def board_position(self, local: Point) -> Point:
         """Resolve a footprint-local point to board-absolute coordinates.
@@ -528,7 +529,13 @@ def _parse_footprint(node: list[Sexp]) -> Footprint:
         rotation_deg=rotation,
         texts=tuple(_parse_footprint_texts(node)),
         sheetname=_atom(_child(node, "sheetname") or [], 1) or "",
+        dnp=_parse_footprint_dnp(node),
     )
+
+
+def _parse_footprint_dnp(node: list[Sexp]) -> bool:
+    """Read KiCad's ``(attr ... dnp)`` footprint attribute."""
+    return any("dnp" in attr[1:] for attr in _children(node, "attr"))
 
 
 def _parse_footprint_texts(node: list[Sexp]) -> Iterator[Text]:
