@@ -86,6 +86,8 @@ class NetClassSpec:
     via_drill_mm: float
     nets: tuple[str, ...]
     description: str = ""
+    diff_pair_width_mm: float = _DIFF_PAIR_WIDTH_MM
+    diff_pair_gap_mm: float = _DIFF_PAIR_GAP_MM
 
 
 @dataclass(frozen=True)
@@ -189,9 +191,9 @@ def _class_payload(net_class: NetClassSpec) -> dict[str, object]:
     return {
         "bus_width": _BUS_WIDTH_MILS,
         "clearance": net_class.clearance_mm,
-        "diff_pair_gap": _DIFF_PAIR_GAP_MM,
+        "diff_pair_gap": net_class.diff_pair_gap_mm,
         "diff_pair_via_gap": _DIFF_PAIR_VIA_GAP_MM,
-        "diff_pair_width": _DIFF_PAIR_WIDTH_MM,
+        "diff_pair_width": net_class.diff_pair_width_mm,
         "line_style": 0,
         "microvia_diameter": _MICROVIA_DIAMETER_MM,
         "microvia_drill": _MICROVIA_DRILL_MM,

@@ -59,6 +59,59 @@ incomplete route keeps its candidate for inspection and exits nonzero.
 unrouted session, a failing router process, and rejection of an output path that
 aliases the input.
 
+## Routing constraints and critical copper
+
+`design/ci_pcb.py` owns the four-layer constraint pair. In addition to the
+Default and Power classes, LocalPower carries the switched tile rails and the
+RP2040 core rail, Tap carries the four dense instrumentation stubs, and USB
+carries both sides of the 27 Ω termination pair. Power vias are 0.60/0.30 mm;
+LocalPower and Tap use 0.45/0.20 mm escapes. USB uses 0.20 mm tracks with a
+0.15 mm edge-to-edge gap (0.35 mm center spacing) over In1.Cu. This is the
+nominal 90 Ω geometry target, not a field-solver impedance certification.
+Power clearance is 0.15 mm so 0.50 mm VBUS copper can escape the USB-C
+receptacle's fine-pitch pads.
+
+`boards/ci/grid-layout.py` owns the `critical-routes` group and regenerates it
+without touching other routing objects:
+
+- In1.Cu carries a board-outline GND return zone and In2.Cu the 3V3 plane. A
+  separate F.Cu 3V3 pour surrounds the regulator tab. Connector rule areas
+  block vias and foreign pours while permitting the connector footprints,
+  pads, and incoming tracks. Zone filling remains an autorouted-candidate
+  step.
+- Every captured decoupling capacitor gets a bounded supply connection and a
+  ground-plane via within 4 mm. Local PHY and power-entry routes use direct
+  copper when clear and a deterministic 0.25 mm obstacle-avoiding grid path
+  otherwise.
+- The boundary node's four RP2040 tap paths are at most 20 mm. The boundary
+  TVS centroid budget is 10 mm: the 21.4 × 13.7 mm connector courtyards make
+  the generic 6 mm budget overlap the connector itself; the generated parts
+  sit immediately outside those courtyards.
+- USB connector/QFN escapes are individually short and uncoupled; the long
+  corridor segments are parallel and covered by the In1.Cu return zone. Pair
+  skew is at most 7 mm from the receptacle to the terminators and 4 mm from
+  the terminators to the RP2040. Pair spacing changes axis at
+  horizontal/vertical turns rather than translating both nets into collinear
+  copper.
+
+`python -m design.ci_layout` audits the committed board against these rules
+using the capture-path placement map. `tests/test_ci_layout.py` adds mutation
+controls and real-pcbnew regeneration/DRC checks.
+
+The pre-routing board's baseline `layout_check` stackup/thickness audit had
+zero issues. Its real KiCad DRC baseline had 230 violations (110 silk overlap,
+89 silk-over-copper, 27 clearance, four hole clearance) and 499 unconnected
+items. These numbers describe the unrouted placement, not a fabrication
+candidate.
+
+With the critical copper generated, `python -m design.ci_layout` reports zero
+issues. The current real-KiCad baseline is 276 violations: 112 silk overlap,
+90 silk-over-copper, 47 dangling-via warnings while the planes remain unfilled,
+11 copper-edge clearance, ten other clearance, four hole clearance, one USB
+entry-corner track crossing, and one copper sliver. The same 499 unconnected
+items remain for general autorouting. This is the optimization baseline, not a
+fabrication release.
+
 ## Scan-chain mapping freedom
 
 The scan chain's logical signals do not require a particular physical stage

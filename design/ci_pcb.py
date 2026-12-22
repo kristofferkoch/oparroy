@@ -17,9 +17,11 @@ carries the board rails: 5V (the USB-C sink rail, ending at the
 regulator), 3V3 (the board rail everything logic hangs off), and UNREG
 (the boundary cable's dead conductor — J0.1 ↔ T0/J1.1, design/ci_board.py;
 classed with the rails because it crosses the cable alongside them).
-The per-tile switched rails (``T<n>/3V3N``) stay Default: they are
-short local pours behind the F8 P-FET, not board-wide copper. GND
-stays Default too: the inner-layer plane is poured, not routed.
+``LocalPower`` carries the per-tile switched rails and the RP2040 core rail:
+short local copper behind their regulators. ``USB`` carries both sides of the
+27 Ω pair at a 0.20 mm width and 0.15 mm gap over In1.Cu, the nominal 90 Ω
+geometry target for this stackup. GND stays Default: the inner-layer plane is
+poured, not routed.
 
 **Board minimums.** Conservative JLCPCB 4-layer numbers, pending the
 fab quote: 0.1 mm trace/space, 0.45/0.2 mm vias, 0.3 mm
@@ -119,12 +121,44 @@ def spec() -> PcbSpec:
             ),
             NetClassSpec(
                 name="Power",
-                clearance_mm=0.3,
+                clearance_mm=0.15,
                 trace_width_mm=0.5,
-                via_dia_mm=0.8,
-                via_drill_mm=0.4,
+                via_dia_mm=0.6,
+                via_drill_mm=0.3,
                 nets=("3V3", "5V", "UNREG"),
                 description="board rails — USB 5V, regulated 3V3, UNREG dead conductor",
+            ),
+            NetClassSpec(
+                name="LocalPower",
+                clearance_mm=0.15,
+                trace_width_mm=0.3,
+                via_dia_mm=0.45,
+                via_drill_mm=0.2,
+                nets=(
+                    *(f"T{tile}/3V3N" for tile in range(8)),
+                    "SUP/dvdd",
+                ),
+                description="short tile and RP2040 core decoupling copper",
+            ),
+            NetClassSpec(
+                name="Tap",
+                clearance_mm=0.15,
+                trace_width_mm=0.2,
+                via_dia_mm=0.45,
+                via_drill_mm=0.2,
+                nets=("T0/opa_p", "T0/opo", "T0/led_work", "SEG1_A"),
+                description="short instrumentation taps — dense 0.45/0.20 mm escapes",
+            ),
+            NetClassSpec(
+                name="USB",
+                clearance_mm=0.15,
+                trace_width_mm=0.2,
+                via_dia_mm=0.6,
+                via_drill_mm=0.3,
+                nets=("USB_DP", "USB_DM", "SUP/usb_dp_r", "SUP/usb_dm_r"),
+                description="90 Ω differential target over the In1.Cu ground plane",
+                diff_pair_width_mm=0.2,
+                diff_pair_gap_mm=0.15,
             ),
         ),
         minimums=BoardMinimums(

@@ -22,6 +22,7 @@ geographic annotation while capture paths stay stable.
 
 from __future__ import annotations
 
+import heapq
 import itertools
 import math
 import re
@@ -30,7 +31,16 @@ from typing import TYPE_CHECKING
 
 from oparroy.dsl.check import Issue, Severity
 from oparroy.dsl.ir import natural_key
-from oparroy.dsl.kicad_pcb import Board, Edge, EdgeKind, Footprint, Pad, Point, Rect
+from oparroy.dsl.kicad_pcb import (
+    Board,
+    Edge,
+    EdgeKind,
+    Footprint,
+    Pad,
+    Point,
+    Rect,
+    Zone,
+)
 from oparroy.dsl.subcircuit import Subcircuit
 
 if TYPE_CHECKING:
@@ -64,6 +74,65 @@ class AdjacencyRule:
     source: str
     target: str
     max_distance_mm: float
+
+
+@dataclass(frozen=True)
+class CopperZoneRule:
+    """A copper zone on one layer, with a minimum outline area."""
+
+    name: str
+    net: str
+    layer: str
+    min_area_mm2: float
+
+
+@dataclass(frozen=True)
+class ConnectorKeepoutRule:
+    """A connector anchor covered by a keepout on every named layer."""
+
+    name: str
+    refdes: str
+    layers: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ShortRouteRule:
+    """A bounded copper path between pads on two footprint patterns."""
+
+    name: str
+    net: str
+    source: str
+    target: str
+    max_length_mm: float
+
+
+@dataclass(frozen=True)
+class DecouplingRule:
+    """A capacitor's short supply route and nearby ground-plane via."""
+
+    name: str
+    capacitor: str
+    target: str
+    supply_net: str
+    ground_net: str = "GND"
+    max_supply_length_mm: float = 10.0
+    max_ground_length_mm: float = 4.0
+
+
+@dataclass(frozen=True)
+class DifferentialPairRule:
+    """Coupled, length-matched segments over an uninterrupted return zone."""
+
+    name: str
+    positive: str
+    negative: str
+    reference_net: str
+    reference_layer: str
+    gap_mm: float
+    max_skew_mm: float = 0.5
+    gap_tolerance_mm: float = 0.05
+    max_uncoupled_mm: float = 1.0
+    width_mm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -227,6 +296,11 @@ class LayoutRules:
     channelization: tuple[ChannelizationRule, ...] = ()
     part_over_hole: tuple[PartOverHoleRule, ...] = ()
     hole_pad_clearance: tuple[HolePadClearanceRule, ...] = ()
+    copper_zones: tuple[CopperZoneRule, ...] = ()
+    connector_keepouts: tuple[ConnectorKeepoutRule, ...] = ()
+    short_routes: tuple[ShortRouteRule, ...] = ()
+    decoupling: tuple[DecouplingRule, ...] = ()
+    differential_pairs: tuple[DifferentialPairRule, ...] = ()
 
 
 def check_layout(
@@ -243,6 +317,11 @@ def check_layout(
     issues.extend(_check_stackup(board, rules))
     issues.extend(_check_net_class_compliance(board, project))
     issues.extend(_check_trace_budgets(board, rules))
+    issues.extend(_check_copper_zones(board, rules))
+    issues.extend(_check_connector_keepouts(board, rules))
+    issues.extend(_check_short_routes(board, rules))
+    issues.extend(_check_decoupling(board, rules))
+    issues.extend(_check_differential_pairs(board, rules))
     issues.extend(_check_corner_radius(board, rules))
     issues.extend(_check_silkscreen(board, rules))
     issues.extend(_check_serial_box(board, rules))
@@ -358,6 +437,296 @@ def _check_trace_budgets(board: Board, rules: LayoutRules) -> list[Issue]:
                 _error(
                     f"net {net!r} routes {total:.2f} mm of copper, "
                     f"over the {budget} mm budget"
+                )
+            )
+    return issues
+
+
+def _zone_area(zone: Zone) -> float:
+    points = zone.polygon
+    return (
+        abs(
+            sum(
+                a.x * b.y - b.x * a.y
+                for a, b in itertools.pairwise(points + points[:1])
+            )
+        )
+        / 2
+    )
+
+
+def _check_copper_zones(board: Board, rules: LayoutRules) -> list[Issue]:
+    issues: list[Issue] = []
+    for rule in rules.copper_zones:
+        if not any(
+            not zone.keepout
+            and zone.net == rule.net
+            and rule.layer in zone.layers
+            and _zone_area(zone) + _EPSILON_MM >= rule.min_area_mm2
+            for zone in board.zones
+        ):
+            issues.extend(
+                _error(
+                    f"{rule.name}: no {rule.net} zone on {rule.layer} covers "
+                    f"at least {rule.min_area_mm2:g} mm²"
+                )
+            )
+    return issues
+
+
+def _check_connector_keepouts(board: Board, rules: LayoutRules) -> list[Issue]:
+    issues: list[Issue] = []
+    for rule in rules.connector_keepouts:
+        for footprint in _ref_matches(board, rule.refdes):
+            if not any(
+                zone.keepout
+                and set(rule.layers) <= set(zone.layers)
+                and _point_in_polygon(footprint.at, zone.polygon)
+                for zone in board.zones
+            ):
+                layers = ", ".join(rule.layers)
+                issues.extend(
+                    _error(
+                        f"{rule.name}: {footprint.ref} has no keepout covering "
+                        f"its anchor on {layers}"
+                    )
+                )
+    return issues
+
+
+def _route_graph(board: Board, net: str) -> dict[Point, list[tuple[Point, float]]]:
+    graph: dict[Point, list[tuple[Point, float]]] = {}
+
+    def edge(a: Point, b: Point, length: float) -> None:
+        a = Point(round(a.x, 5), round(a.y, 5))
+        b = Point(round(b.x, 5), round(b.y, 5))
+        graph.setdefault(a, []).append((b, length))
+        graph.setdefault(b, []).append((a, length))
+
+    for segment in board.segments:
+        if segment.net == net:
+            edge(segment.start, segment.end, segment.length)
+    for arc in board.arcs:
+        if arc.net == net:
+            for a, b in arc.chords(_ARC_SAGITTA_MM):
+                edge(a, b, a.distance(b))
+    return graph
+
+
+def _path_length(
+    graph: dict[Point, list[tuple[Point, float]]],
+    sources: Iterable[Point],
+    targets: frozenset[Point],
+) -> float | None:
+    targets = frozenset(
+        Point(round(point.x, 5), round(point.y, 5))
+        for point in targets
+        if Point(round(point.x, 5), round(point.y, 5)) in graph
+    )
+    if not targets:
+        return None
+    distances: dict[Point, float] = {}
+    queue: list[tuple[float, int, Point]] = []
+    counter = itertools.count()
+    for original in sources:
+        source = Point(round(original.x, 5), round(original.y, 5))
+        if source in graph:
+            distances[source] = 0.0
+            heapq.heappush(queue, (0.0, next(counter), source))
+    while queue:
+        distance, _, point = heapq.heappop(queue)
+        if distance > distances.get(point, math.inf) + _EPSILON_MM:
+            continue
+        if point in targets:
+            return distance
+        for other, length in graph.get(point, []):
+            candidate = distance + length
+            if candidate + _EPSILON_MM < distances.get(other, math.inf):
+                distances[other] = candidate
+                heapq.heappush(queue, (candidate, next(counter), other))
+    return None
+
+
+def _footprint_net_points(
+    board: Board, pattern: str, net: str
+) -> tuple[list[Point], list[str]]:
+    refs = []
+    points = []
+    for footprint in _ref_matches(board, pattern):
+        refs.append(footprint.ref)
+        points.extend(
+            footprint.board_position(pad.at) for pad in footprint.pads if pad.net == net
+        )
+    return points, refs
+
+
+def _short_route_length(board: Board, rule: ShortRouteRule) -> float | None:
+    sources, _ = _footprint_net_points(board, rule.source, rule.net)
+    targets, _ = _footprint_net_points(board, rule.target, rule.net)
+    return _path_length(_route_graph(board, rule.net), sources, frozenset(targets))
+
+
+def _check_short_routes(board: Board, rules: LayoutRules) -> list[Issue]:
+    issues: list[Issue] = []
+    for rule in rules.short_routes:
+        length = _short_route_length(board, rule)
+        if length is None:
+            issues.extend(
+                _error(
+                    f"{rule.name}: {rule.net} has no copper path from "
+                    f"{rule.source} to {rule.target}"
+                )
+            )
+        elif length > rule.max_length_mm + _EPSILON_MM:
+            issues.extend(
+                _error(
+                    f"{rule.name}: {rule.net} routes {length:.2f} mm from "
+                    f"{rule.source} to {rule.target}, over the "
+                    f"{rule.max_length_mm:g} mm budget"
+                )
+            )
+    return issues
+
+
+def _check_decoupling(board: Board, rules: LayoutRules) -> list[Issue]:
+    issues: list[Issue] = []
+    for rule in rules.decoupling:
+        supply = ShortRouteRule(
+            rule.name,
+            rule.supply_net,
+            rule.capacitor,
+            rule.target,
+            rule.max_supply_length_mm,
+        )
+        length = _short_route_length(board, supply)
+        if length is None:
+            issues.extend(
+                _error(
+                    f"{rule.name}: {rule.supply_net} has no copper path from "
+                    f"{rule.capacitor} to {rule.target}"
+                )
+            )
+        elif length > rule.max_supply_length_mm + _EPSILON_MM:
+            issues.extend(
+                _error(
+                    f"{rule.name}: {rule.supply_net} routes {length:.2f} mm "
+                    f"from {rule.capacitor} to {rule.target}, over the "
+                    f"{rule.max_supply_length_mm:g} mm budget"
+                )
+            )
+        cap_ground, _ = _footprint_net_points(board, rule.capacitor, rule.ground_net)
+        graph = _route_graph(board, rule.ground_net)
+        plane_vias = frozenset(
+            via.at
+            for via in board.vias
+            if via.net == rule.ground_net and len(via.layers) > 1
+        )
+        ground_length = _path_length(graph, cap_ground, plane_vias)
+        if (
+            ground_length is None
+            or ground_length > rule.max_ground_length_mm + _EPSILON_MM
+        ):
+            issues.extend(
+                _error(
+                    f"{rule.name}: {rule.capacitor} has no {rule.ground_net} "
+                    f"copper path of at most {rule.max_ground_length_mm:g} mm "
+                    "to a plane via"
+                )
+            )
+    return issues
+
+
+def _parallel_segment(
+    segment: Segment, candidates: list[Segment], rule: DifferentialPairRule
+) -> bool:
+    for candidate in candidates:
+        if candidate.layer != segment.layer:
+            continue
+        if abs(candidate.length - segment.length) > max(
+            rule.gap_tolerance_mm, rule.max_skew_mm
+        ):
+            continue
+        first = segment.length
+        second = candidate.length
+        if min(first, second) <= _EPSILON_MM:
+            continue
+        dot = (
+            (segment.end.x - segment.start.x) * (candidate.end.x - candidate.start.x)
+            + (segment.end.y - segment.start.y) * (candidate.end.y - candidate.start.y)
+        ) / (first * second)
+        if abs(dot) < -_COLLINEAR_COSINE:
+            continue
+        gap, _ = _capsule_gap(
+            segment.start, segment.end, candidate.start, candidate.end
+        )
+        gap -= (segment.width + candidate.width) / 2
+        if abs(gap - rule.gap_mm) <= rule.gap_tolerance_mm + _EPSILON_MM:
+            return True
+    return False
+
+
+def _check_differential_pairs(board: Board, rules: LayoutRules) -> list[Issue]:
+    issues: list[Issue] = []
+    for rule in rules.differential_pairs:
+        positive = [s for s in board.segments if s.net == rule.positive]
+        negative = [s for s in board.segments if s.net == rule.negative]
+        for segment in positive:
+            if (
+                rule.width_mm is not None
+                and abs(segment.width - rule.width_mm) > _EPSILON_MM
+            ):
+                issues.extend(
+                    _error(
+                        f"{rule.name}: {rule.positive} segment is "
+                        f"{segment.width:g} mm wide, expected {rule.width_mm:g} mm"
+                    )
+                )
+            if (
+                segment.length > rule.max_uncoupled_mm + _EPSILON_MM
+                and not _parallel_segment(segment, negative, rule)
+            ):
+                issues.extend(
+                    _error(
+                        f"{rule.name}: {rule.positive} has no parallel "
+                        f"{rule.negative} segment at {rule.gap_mm:g} ± "
+                        f"{rule.gap_tolerance_mm:g} mm on {segment.layer}"
+                    )
+                )
+        for segment in negative:
+            if (
+                rule.width_mm is not None
+                and abs(segment.width - rule.width_mm) > _EPSILON_MM
+            ):
+                issues.extend(
+                    _error(
+                        f"{rule.name}: {rule.negative} segment is "
+                        f"{segment.width:g} mm wide, expected {rule.width_mm:g} mm"
+                    )
+                )
+        skew = abs(sum(s.length for s in positive) - sum(s.length for s in negative))
+        if skew > rule.max_skew_mm + _EPSILON_MM:
+            issues.extend(
+                _error(
+                    f"{rule.name}: differential length skew is {skew:.2f} mm, "
+                    f"over the {rule.max_skew_mm:g} mm budget"
+                )
+            )
+        points = [
+            point
+            for segment in (*positive, *negative)
+            for point in (segment.start, segment.end)
+        ]
+        if not points or not any(
+            not zone.keepout
+            and zone.net == rule.reference_net
+            and rule.reference_layer in zone.layers
+            and all(_point_in_polygon(point, zone.polygon) for point in points)
+            for zone in board.zones
+        ):
+            issues.extend(
+                _error(
+                    f"{rule.name}: no {rule.reference_net} return zone on "
+                    f"{rule.reference_layer} covers both pairs' copper"
                 )
             )
     return issues

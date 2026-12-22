@@ -321,6 +321,8 @@ class NetClass:
     via_dia_mm: float | None
     via_drill_mm: float | None
     nets: frozenset[str]
+    diff_pair_width_mm: float | None = None
+    diff_pair_gap_mm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -711,11 +713,18 @@ def _parse_zone(node: list[Sexp]) -> Zone:
     polygon = _child(node, "polygon")
     pts = _child(polygon, "pts") if polygon is not None else None
     layers = _child(node, "layers")
+    layer = _child(node, "layer")
+    net_name = _child(node, "net_name")
+    net = _child(node, "net")
+    if layers is not None:
+        zone_layers = tuple(name for name in layers[1:] if isinstance(name, str))
+    elif layer is not None and (name := _atom(layer, 1)) is not None:
+        zone_layers = (name,)
+    else:
+        zone_layers = ()
     return Zone(
-        net=_atom(_child(node, "net_name") or [], 1),
-        layers=tuple(name for name in layers[1:] if isinstance(name, str))
-        if layers is not None
-        else (),
+        net=_atom(net_name or net or [], 1),
+        layers=zone_layers,
         keepout=_child(node, "keepout") is not None,
         polygon=tuple(_point(xy) for xy in _children(pts, "xy"))
         if pts is not None
