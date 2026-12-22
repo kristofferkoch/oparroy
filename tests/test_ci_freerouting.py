@@ -161,6 +161,7 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     assert score["router"] is None
     assert "${KIPRJMOD}/Oparroy.pretty" in (folder / "fp-lib-table").read_text()
     assert list((folder / "Oparroy.pretty").glob("*.kicad_mod"))
+    assert (folder / "models/HC-TYPE-C-16P-01A.stpZ").is_file()
     board = pcbnew.LoadBoard(str(folder / source.name))
     connectivity = board.GetConnectivity()
     connectivity.RecalculateRatsnest()

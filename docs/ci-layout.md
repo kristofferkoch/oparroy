@@ -5,6 +5,21 @@ freedom, and mechanical/cost envelope. Electrical topology and bit meanings
 stay in [scan-plane.md](scan-plane.md); assembly pricing stays in
 [pcba-research.md](pcba-research.md).
 
+## 3D assembly
+
+Open the board in the pinned KiCad environment. The stock models use
+KiCad's compressed STEP files. Keep [models](../boards/ci/models) beside
+the board when copying it. The bare test pads have no component body.
+
+Run `scripts/ci-models` to rebuild the four local models with uv. The script
+uses the drawings indexed in the [USB-C](../datasheets/HC-TYPE-C-16P-01A/notes/facts.md),
+[potentiometer](../datasheets/RK09K/notes/facts.md),
+[button](../datasheets/TS-1187A/notes/facts.md) and
+[buzzer](../datasheets/PKLCS1212E/notes/facts.md) notes.
+Use these models for placement review. Colors, stamped features, contact
+bends and internal details are approximate. Check mating clearances against
+the drawings before cutting an enclosure.
+
 ## Placement sketch
 
 `boards/ci/grid-layout.py` generates a deterministic first placement through

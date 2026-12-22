@@ -48,6 +48,10 @@ def _copy_library(reference: Path, directory: Path) -> None:
         source = table.parent.parent / "lib" / location
         content = content.replace("${KIPRJMOD}/../lib/", "${KIPRJMOD}/")
     shutil.copytree(source, directory / location)
+    models = reference.with_name("models")
+    if not models.is_dir():
+        models = _SOURCE.with_name("models")
+    shutil.copytree(models, directory / "models")
     (directory / table.name).write_text(content)
 
 

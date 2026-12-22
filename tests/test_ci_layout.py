@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -275,3 +276,43 @@ def test_critical_vias_clear_smt_lands() -> None:
         for pad in pads
         if pad.HitTest(via.GetPosition(), via.GetDrillValue() // 2)
     ]
+
+
+@pytest.mark.skipif(KICAD_CLI is None, reason="kicad-cli not provisioned")
+def test_ci_step_includes_every_component(tmp_path: Path) -> None:
+    """KiCad can return success even when individual model files are missing."""
+    assert KICAD_CLI is not None
+    output = tmp_path / "assembly.step"
+    subprocess.run(  # noqa: S603 — nix-provisioned KiCad CLI
+        [
+            KICAD_CLI,
+            "pcb",
+            "export",
+            "step",
+            "--no-board-body",
+            "-o",
+            str(output),
+            str(PCB),
+        ],
+        check=True,
+    )
+    step = output.read_bytes()
+    for part in (
+        b"HC-TYPE-C-16P-01A",
+        b"TS-1187A-B-A-B",
+        b"PKLCS1212E4001-R1",
+        b"RK09K1130A6S",
+    ):
+        assert b"PRODUCT('" + part + b"'" in step
+
+    # Each top-level STEP occurrence places one footprint. Nested occurrences
+    # describe parts of a model (shell, tongue, contacts, etc.).
+    links = re.findall(
+        rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\([^;]*?,\s*(#\d+),\s*(#\d+),", step
+    )
+    parents = [parent for parent, _ in links]
+    (root,) = set(parents) - {child for _, child in links}
+    board, _ = _board_and_rules()
+    assert parents.count(root) == sum(
+        fp.lib != "TestPoint:TestPoint_Pad_1.5x1.5mm" for fp in board.footprints
+    )

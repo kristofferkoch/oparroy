@@ -1,0 +1,289 @@
+#!/usr/bin/env -S uv run --python 3.12 --script
+# /// script
+# requires-python = "==3.12.*"
+# dependencies = ["cadquery==2.8.0"]
+# ///
+"""Rebuild the CI board's local STEP models in footprint coordinates (mm)."""
+
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+import cadquery as cq  # ty: ignore[unresolved-import]
+
+
+def usb_c() -> cq.Assembly:  # noqa: C901, PLR0915 — one shell and its stamped parts
+    """Model dimensions follow datasheets/HC-TYPE-C-16P-01A/notes/facts.md.
+
+    Approximate the stamping details, bends, contact profiles and molding.
+    The assembly represents the component before soldering.
+    """
+    result = cq.Assembly(name="HC-TYPE-C-16P-01A")
+    nickel = cq.Color(0.75, 0.77, 0.80)
+    dark = cq.Color(0.085, 0.09, 0.105)
+    gold = cq.Color(0.96, 0.72, 0.23)
+    mid = 1.68
+    mouth = -3.675
+    wall = mouth + 4.85
+    tip = wall - 4.45
+
+    def box(w: float, d: float, h: float, x: float, y: float, z: float) -> cq.Workplane:  # noqa: PLR0913, PLR0917 — three dimensions and three coordinates
+        return cq.Workplane("XY").box(w, d, h).translate((x, y, z))
+
+    def group(name: str, pieces: list[cq.Workplane], color: cq.Color) -> None:
+        result.add(
+            cq.Compound.makeCompound([p.val() for p in pieces]), name=name, color=color
+        )
+
+    # Roll the shell around the socket and round the leading edges.
+    shell = box(8.94, 7.35, 3.16, 0, 0, mid).edges("|Y").fillet(1.28)
+    bore = box(8.34, 7.50, 2.56, 0, 0, mid).edges("|Y").fillet(0.98)
+    shell = shell.cut(bore).faces("<Y").edges().fillet(0.065)
+    tabs = []
+    pegs = []
+    springs = []
+    for side in (-1, 1):
+        # Opposed punched spring apertures on the top and bottom faces.
+        x = side * 1.8
+        shell = shell.cut(box(1.20, 0.52, 4, x, 1.42, mid))
+        for face in (-1, 1):
+            spring = cq.Workplane("YZ", origin=(x - 0.49, 0, 0))
+            profile = [(1.68, 1.54), (1.68, 1.38), (1.27, 1.16), (1.20, 1.30)]
+            springs.append(
+                spring.polyline([(y, mid + face * dz) for y, dz in profile])
+                .close()
+                .extrude(0.98)
+            )
+        # Rear reliefs in the folded lid.
+        shell = shell.cut(
+            box(1.70, 1.18, 0.65, side * 1.90, 3.56, 3.12).edges("|Z").fillet(0.17)
+        )
+        # Stamped side skirts descend from the vertical wall to the PCB.
+        for y, length in ((-1.075, 0.80), (3.105, 1.10)):
+            tab = box(0.30, length, 2.62, side * 4.32, y, 0.31)
+            tab = tab.edges("|X and <Z").fillet(0.26)
+            tabs.append(tab.cut(shell))
+        peg = (
+            cq.Workplane("XY")
+            .center(side * 2.89, 2.605)
+            .circle(0.25)
+            .extrude(0.75)
+            .translate((0, 0, -0.75))
+            .edges("<Z")
+            .chamfer(0.09)
+        )
+        pegs.append(peg)
+    group("Anchor tabs", tabs, nickel)
+    group("Stamped tongues", springs, nickel)
+    group("Locating posts", pegs, dark)
+
+    # The rear insert sits inside the shield, extending down to the posts.
+    insert = box(8.32, 2.50, 2.54, 0, wall + 1.25, mid).edges("|Y").fillet(0.98)
+    pedestal = box(6.26, 1.08, 0.42, 0, 2.625, 0.21)
+    shell = shell.cut(pedestal)
+    # Keep the shell and insulator as distinct solids at the post bases.
+    result.add(shell, name="Shield", color=nickel)
+    insert = insert.union(pedestal)
+    for spring in springs:
+        insert = insert.cut(spring)
+    root = box(6.69, 1.55, 1.20, 0, wall - 0.775, mid)
+    root = root.faces("<Y").edges().chamfer(0.16)
+    blade = box(6.69, 2.90, 0.70, 0, tip + 1.45, mid)
+    blade = (
+        blade.edges("|Z and <Y").chamfer(0.22).faces("<Y").edges("|X").chamfer(0.075)
+    )
+    # Shallow latch recesses on each side of the tongue.
+    for side in (-1, 1):
+        blade = blade.cut(
+            box(0.50, 1.38, 1.0, side * 3.33, -1.18, mid).edges("|Z").fillet(0.16)
+        )
+    result.add(insert.union(root).union(blade), name="LCP carrier", color=dark)
+
+    contacts = []
+    tails = []
+    for side in (-1, 1):
+        # Eight active positions per face, with unused SuperSpeed pairs absent.
+        outer = 2.75
+        for x in (0.25, 0.75, 1.25, outer):
+            length = 2.48 if x == outer else 2.22
+            contacts.extend(
+                box(
+                    0.18,
+                    length,
+                    0.036,
+                    side * x,
+                    -0.375 - length / 2,
+                    mid + face * 0.368,
+                )
+                .edges("|Z")
+                .fillet(0.07)
+                for face in (-1, 1)
+            )
+        # Twin ground and power tails share each of the four wide lands.
+        for x in (0.25, 0.75, 1.25, 1.75, 2.275, 2.525, 3.075, 3.325):
+            tail = (
+                cq.Workplane("YZ", origin=(side * x - 0.10, 0, 0))
+                .polyline(
+                    [
+                        (3.675, 0.60),
+                        (3.805, 0.60),
+                        (3.805, 0.13),
+                        (4.125, 0.13),
+                        (4.125, 0),
+                        (3.675, 0),
+                    ]
+                )
+                .close()
+                .extrude(0.20)
+                .edges("|X")
+                .fillet(0.04)
+            )
+            tails.append(tail)
+    group("Mating contacts", contacts, gold)
+    group("Solder tails", tails, gold)
+    return result
+
+
+_NICKEL = (0.76, 0.78, 0.81)
+_TIN = (0.84, 0.82, 0.75)
+_RESIN = (0.16, 0.17, 0.19)
+_BLACK = (0.08, 0.09, 0.11)
+_BRASS = (0.81, 0.60, 0.26)
+
+
+def _block(  # noqa: PLR0913, PLR0917 — XYZ position and dimensions
+    x: float, y: float, z: float, width: float, depth: float, height: float
+) -> cq.Workplane:
+    return cq.Workplane("XY", origin=(x, y, z)).box(
+        width, depth, height, centered=(True, True, False)
+    )
+
+
+def _round(x: float, y: float, z: float, radius: float, height: float) -> cq.Workplane:
+    return cq.Workplane("XY", origin=(x, y, z)).circle(radius).extrude(height)
+
+
+def _put(
+    model: cq.Assembly, part: cq.Workplane, name: str, color: tuple[float, float, float]
+) -> None:
+    model.add(part, name=name, color=cq.Color(*color))
+
+
+def pot() -> cq.Assembly:
+    """ALPS RK09K1130A6S, pin 1 origin and shaft in the middle of its travel."""
+    model = cq.Assembly(name="RK09K1130A6S")
+    x, y = 7.5, -2.5
+    body = _block(7, y, 0.18, 12, 9.2, 5.45).edges("|Z").fillet(0.6)
+    body = body.cut(_block(1.5, y, 3.7, 2.4, 4.1, 2.1))
+    _put(model, body, "Phenolic-base", _RESIN)
+    for i, py in enumerate((0, -2.5, -5)):
+        pin = _block(0, py, -3.2, 0.32, 0.63, 3.4)
+        pin = pin.union(_block(0, py, 0.2, 0.32, 1.15, 2.7))
+        pin = pin.union(_block(0.42, py, 2.9, 1.16, 1.15, 0.32))
+        pin = pin.edges("|X and <Z").chamfer(0.12)
+        _put(model, pin, f"Terminal-{i + 1}", _TIN)
+    for i, side in enumerate((-1, 1)):
+        py = y + side * 4.75
+        cheek = _block(7, py, 0, 8.3, 0.3, 5.63)
+        cheek = cheek.cut(_block(7, py, 0, 5, 0.6, 0.55))
+        # A bent spring leg through each mounting slot.
+        profile = [
+            (y + side * offset, z)
+            for offset, z in (
+                (4.6, 0.55),
+                (4.9, 0.55),
+                (4.9, -1.65),
+                (5.23, -2.2),
+                (4.62, -3.8),
+                (4.34, -3.69),
+                (4.9, -2.22),
+                (4.6, -1.72),
+            )
+        ]
+        tab = (
+            cq.Workplane("YZ", origin=(6.2, 0, 0))
+            .polyline(profile)
+            .close()
+            .extrude(1.6)
+        )
+        _put(model, cheek.union(tab), f"Snap-clip-{i}", _NICKEL)
+    lid = _block(7.6, y, 5.63, 10.2, 9.8, 0.37).edges("|Z").fillet(1.0)
+    lid = lid.union(_round(x, y, 6, 3.53, 0.8).edges(">Z").chamfer(0.22))
+    lid = lid.cut(_round(x, y, 5.5, 3.05, 1.5))
+    _put(model, lid, "Bearing-plate", _NICKEL)
+    for i, px in enumerate((3.55, 11.65)):
+        for j, py in enumerate((y - 3.35, y + 3.35)):
+            rivet = _round(px, py, 6, 0.64, 0.47).edges(">Z").fillet(0.32)
+            _put(model, rivet, f"Stake-{i}-{j}", _RESIN)
+    shaft = _round(x, y, 5.63, 3, 9.37)
+    shaft = shaft.cut(_block(x - 2.5, y, 9, 2, 7, 7)).edges(">Z").chamfer(0.35)
+    _put(model, shaft, "D-shaft", _BLACK)
+    return model
+
+
+def button() -> cq.Assembly:
+    """XKB TS-1187A-B-A-B with the A-height brass actuator."""
+    model = cq.Assembly(name="TS-1187A-B-A-B")
+    base = _block(0, 0, 0.08, 4.97, 4.97, 0.67).edges("|Z").chamfer(0.9)
+    for side in (-1, 1):
+        for row in (-1, 1):
+            py = row * 1.85
+            foot = _block(side * 2.375, py, 0, 1.75, 0.5, 0.30)
+            base = base.cut(foot)
+            _put(model, foot, f"Lead-{side}-{row}", _TIN)
+    _put(model, base, "LCP-base", _BLACK)
+    frame = _block(0, 0, 0.75, 5.1, 5.1, 0.15).edges("|Z").chamfer(1.16)
+    crown = _block(0, 0, 0.90, 3.8, 3.8, 0.3).edges("|Z").chamfer(0.88)
+    crown = crown.edges(">Z").chamfer(0.12)
+    frame = frame.union(crown).cut(_round(0, 0, 0.72, 1.10, 0.55))
+    _put(model, frame, "Pressed-cover", _NICKEL)
+    _put(model, _round(0, 0, 0.75, 1, 0.75).edges(">Z").fillet(0.07), "Key", _BRASS)
+    return model
+
+
+def buzzer() -> cq.Assembly:
+    """Murata PKLCS1212E4001-R1 with a side port and no fictitious lot code."""
+    model = cq.Assembly(name="PKLCS1212E4001-R1")
+    box = _block(0, 0, 0.12, 12, 12, 2.84).edges("|Z").fillet(0.17)
+    box = box.edges(">Z").fillet(0.12)
+    box = box.cut(_block(0, 0, 0.76, 10.8, 10.8, 1.77))
+    box = box.cut(_block(0, 5.7, 0.38, 1.9, 1.4, 0.9))
+    box = box.cut(_block(0, -5.05, 0, 6.4, 2.3, 0.7))
+    for side in (-1, 1):
+        contact = _block(side * 5.5, 0, 0, 1, 4, 0.20)
+        contact = contact.union(_block(side * 5.94, 0, 0.2, 0.12, 4, 1))
+        box = box.cut(contact)
+        _put(model, contact, f"End-cap-{side}", _TIN)
+    _put(model, box, "Moulded-case", _BLACK)
+    _put(model, _round(0, 0, 2.43, 5.1, 0.1), "Diaphragm", _BRASS)
+    mark = (
+        cq.Workplane("XY", origin=(0, 0, 2.96))
+        .polyline([(4.2, -0.52), (5.55, 0), (4.2, 0.52)])
+        .close()
+        .extrude(0.025)
+    )
+    _put(model, mark, "Index", (0.84, 0.84, 0.79))
+    return model
+
+
+def main() -> None:
+    """Export colored solids and discard writer timestamps."""
+    destination = Path(__file__).resolve().parents[1] / "boards/ci/models"
+    destination.mkdir(exist_ok=True)
+    with TemporaryDirectory() as tmp:
+        for build in (usb_c, pot, button, buzzer):
+            assembly = build()
+            path = Path(tmp) / f"{assembly.name}.step"
+            assembly.export(str(path), exportType="STEP")
+            step = re.sub(
+                rb"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d",
+                b"1980-01-01T00:00:00",
+                path.read_bytes(),
+            )
+            with ZipFile(destination / path.with_suffix(".stpZ").name, "w") as archive:
+                archive.writestr(ZipInfo(path.name), step, compress_type=ZIP_DEFLATED)
+
+
+if __name__ == "__main__":
+    main()

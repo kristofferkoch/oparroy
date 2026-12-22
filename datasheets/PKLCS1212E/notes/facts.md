@@ -29,7 +29,7 @@ Extended — the tier fee is unavoidable for this BOM line.
 - Maximum input voltage ±12.5 Vo-p (§4-1) — the 3.3 V drive is far
   inside.
 - Operating temperature −20 … +70 °C (§4-2).
-- Dimensions 12.0 × 12.0 × 3.0 mm max, sound-emitting hole on top,
+- Dimensions 12.0 × 12.0 × 3.0 mm max, sound-emitting hole on the side,
   two SMD terminals (§9 dimensions drawing); the recommended land
   pattern is the one the KiCad footprint
   `Buzzer_Beeper:Buzzer_Murata_PKLCS1212E` carries.
@@ -37,3 +37,10 @@ Extended — the tier fee is unavoidable for this BOM line.
   (§9) — not an electrical polarity mark. A piezo sounder is
   electrically non-polar; the `Device:Buzzer` symbol's +/− pins are
   phase convention only.
+
+## Mechanical envelope
+
+The sound port measures approximately 1.9 × 0.9 mm in the side
+elevation. The top carries a triangular mark pointing toward the
+right-hand terminal. The two terminals are 4 mm wide with 10 mm
+between their inner edges (Murata JGB40-1584B, p. 6, Dimensions).
