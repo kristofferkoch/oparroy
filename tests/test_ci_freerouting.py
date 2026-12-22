@@ -141,6 +141,9 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
 
     import pcbnew  # noqa: PLC0415 — dev-shell only
 
+    from boards.ci.score import plane_checks  # noqa: PLC0415
+    from design.ci_layout import ci_rules  # noqa: PLC0415
+
     source = _SCRIPT.with_name("oparroy-ci.kicad_pcb")
     before = source.read_bytes()
     folder = tmp_path / "score"
@@ -170,6 +173,11 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     assert score["missing_source_tracks_or_vias"] == 0
     assert score["layout_issues"] == []
     assert score["filled_zones"] > 0
+    areas, issues = plane_checks(
+        board, ci_rules(json.loads((folder / "placement-map.json").read_text()))
+    )
+    assert score["filled_area_mm2"] == areas
+    assert score["plane_issues"] == issues
     assert score["vias"] > 0
     assert score["usb_skew_mm"]["USB connector pair"] == pytest.approx(
         abs(score["copper_mm"]["USB_DP"] - score["copper_mm"]["USB_DM"]), abs=1e-6
@@ -296,3 +304,48 @@ def test_score_rejects_via_in_smd_land() -> None:
     before = via_land_conflicts(board)
     via.SetPosition(pad.GetPosition())
     assert len(via_land_conflicts(board)) > len(before)
+
+
+def test_plane_checks_use_filled_copper_between_usb_endpoints() -> None:
+    """Keep zone outlines fixed while removing copper only from the fills."""
+    import json  # noqa: PLC0415
+
+    import pcbnew  # noqa: PLC0415 — dev-shell only
+
+    from boards.ci.score import plane_checks  # noqa: PLC0415
+    from design.ci_layout import ci_rules  # noqa: PLC0415
+
+    board = pcbnew.LoadBoard(str(_SCRIPT.with_name("oparroy-ci.kicad_pcb")))
+    rules = ci_rules(json.loads(_SCRIPT.with_name("placement-map.json").read_text()))
+    ground = next(
+        z for z in board.Zones() if z.GetNetname() == "GND" and not z.GetIsRuleArea()
+    )
+    for zone in board.Zones():
+        if not zone.GetIsRuleArea():
+            zone.SetFilledPolysList(zone.GetLayer(), zone.Outline())
+    areas, issues = plane_checks(board, rules)
+    assert issues == []
+    assert areas["uninterrupted ground return"] >= rules.copper_zones[0].min_area_mm2
+
+    # A narrow slot through the middle of one run leaves its ends covered.
+    run = max(
+        (t for t in board.GetTracks() if t.GetNetname() == "USB_DP"),
+        key=lambda t: t.GetLength(),
+    )
+    a, b = run.GetStart(), run.GetEnd()
+    x, y = (a.x + b.x) // 2, (a.y + b.y) // 2
+    slot = pcbnew.SHAPE_POLY_SET()
+    slot.NewOutline()
+    for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+        slot.Append(x + dx * pcbnew.FromMM(0.1), y + dy * pcbnew.FromMM(0.1))
+    fill = pcbnew.SHAPE_POLY_SET()
+    fill.BooleanSubtract(ground.Outline(), slot)
+    assert fill.Contains(a)
+    assert fill.Contains(b)
+    ground.SetFilledPolysList(pcbnew.In1_Cu, fill)
+    _, issues = plane_checks(board, rules)
+    assert any(issue.startswith("USB_DP from") for issue in issues)
+
+    ground.SetFilledPolysList(pcbnew.In1_Cu, slot)
+    _, issues = plane_checks(board, rules)
+    assert any(issue.startswith("uninterrupted ground return:") for issue in issues)

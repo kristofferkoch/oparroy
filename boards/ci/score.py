@@ -19,7 +19,7 @@ from design.ci_layout import ci_rules
 from oparroy.dsl import check_layout, parse_board, parse_project
 
 if TYPE_CHECKING:
-    from oparroy.dsl import Board
+    from oparroy.dsl import Board, LayoutRules
 
 _SOURCE = Path(__file__).with_name("oparroy-ci.kicad_pcb")
 
@@ -128,6 +128,57 @@ def via_land_conflicts(board: pcbnew.BOARD) -> list[str]:
     return sorted(conflicts)
 
 
+def plane_checks(
+    board: pcbnew.BOARD, rules: LayoutRules
+) -> tuple[dict[str, float], list[str]]:
+    """Measure actual pours and check the return under each USB centerline."""
+    fills = {}
+    areas = {}
+    issues = []
+    for rule in rules.copper_zones:
+        layer = board.GetLayerID(rule.layer)
+        fill = pcbnew.SHAPE_POLY_SET()
+        for zone in board.Zones():
+            if (
+                not zone.GetIsRuleArea()
+                and zone.GetNetname() == rule.net
+                and zone.IsOnLayer(layer)
+            ):
+                fill.BooleanAdd(zone.GetFilledPolysList(layer))
+        fills[rule.net, rule.layer] = fill
+        area = fill.Area() / pcbnew.FromMM(1) ** 2
+        areas[rule.name] = round(area, 6)
+        if area < rule.min_area_mm2:
+            issues.append(
+                f"{rule.name}: {area:.3f} mm² filled on {rule.layer}, "
+                f"requires {rule.min_area_mm2:g} mm²"
+            )
+
+    for pair in rules.differential_pairs:
+        gaps = pcbnew.SHAPE_POLY_SET()
+        if not board.GetBoardPolygonOutlines(gaps, False):  # noqa: FBT003
+            raise RouteError("invalid board outline for plane checks")
+        gaps.BooleanSubtract(fills[pair.reference_net, pair.reference_layer])
+        for track in board.GetTracks():
+            net = track.GetNetname()
+            if net not in (pair.positive, pair.negative) or isinstance(
+                track, pcbnew.PCB_VIA
+            ):
+                continue
+            # A one-internal-unit radius preserves arcs and detects voids
+            # between endpoints without sampling at a fixed pitch.
+            center = track.Duplicate()
+            center.SetWidth(2)
+            if gaps.Collide(center.GetEffectiveShape()):
+                start = track.GetStart()
+                issues.append(
+                    f"{net} from ({pcbnew.ToMM(start.x):g}, "
+                    f"{pcbnew.ToMM(start.y):g}) mm crosses a gap in "
+                    f"{pair.reference_net} on {pair.reference_layer}"
+                )
+    return areas, sorted(issues)
+
+
 def _score(output: Path, source: Path) -> dict[str, object]:
     drc = json.loads(output.with_name("drc.json").read_text())
     board = parse_board(output.read_text())
@@ -153,6 +204,7 @@ def _score(output: Path, source: Path) -> dict[str, object]:
     zones = [zone for zone in loaded.Zones() if not zone.GetIsRuleArea()]
     if not zones or not all(zone.IsFilled() for zone in zones):
         raise RouteError("missing or unfilled copper zones")
+    areas, plane_issues = plane_checks(loaded, rules)
     # DRC truncates large lists. Always recount from the saved board.
     connectivity = loaded.GetConnectivity()
     connectivity.RecalculateRatsnest()
@@ -165,6 +217,8 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         "layout_issues": [issue.message for issue in issues],
         "missing_source_tracks_or_vias": missing.total(),
         "filled_zones": len(zones),
+        "filled_area_mm2": areas,
+        "plane_issues": plane_issues,
         "vias": len(board.vias),
         "via_land_conflicts": via_land_conflicts(loaded),
         "copper_mm": {k: round(v, 6) for k, v in lengths.items()},
@@ -268,6 +322,7 @@ def main() -> int:
                 "drc_unconnected_items",
                 "violations",
                 "layout_issues",
+                "plane_issues",
                 "missing_source_tracks_or_vias",
                 "via_land_conflicts",
             )
