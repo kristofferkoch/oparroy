@@ -110,6 +110,9 @@ real work — **move**, don't copy. Reference, don't duplicate.
 
 ## Tooling
 
+- Archive external documentation with hash-pinned Nix fetches and retain
+  the store paths in a binary cache or GC root. Check redistribution
+  terms before sharing cached copies. Keep CI independent of live sites.
 - **Bitwuzla backend for klee** (would unlock the full-width soft-runtime
   proof): the node runtime's KLEE proof (firmware/node/klee/runtime.cpp)
   exhausts the width-generic algorithm at 8 bits because the final
