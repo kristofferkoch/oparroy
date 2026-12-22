@@ -1,0 +1,80 @@
+* Functional scan models for the CI board at fixed 3.3 V, ground = 0.
+* Assume /SRCLR high and CLK_INH low, as wired in design/scan_plane.py.
+* Thresholds, delays, drive resistance and edge rates are bench choices.
+* They separate shift, capture and output events. No setup/hold checks,
+* supply ramp, input loading, leakage budget or timing-corner guarantee.
+.model scan_adc adc_bridge(in_low=1 in_high=2)
+.model scan_dac dac_bridge(out_low=0 out_high=3.3 t_rise=5n t_fall=5n)
+.model scan_ff d_dff(clk_delay=10n set_delay=5n reset_delay=5n ic=0)
+.model scan_store d_dff(clk_delay=10n ic=1)
+.model scan_and d_and(rise_delay=2n fall_delay=2n)
+.model scan_sw sw(ron=30 roff=1e12 vt=1.65 vh=0.1)
+
+* Start with all storage outputs high to expose early enable at reset.
+* /OE disconnects only the parallel drivers. QH' always shifts.
+.subckt hc595 ser clk commit oe_n qa qb qc qd qe qf qg qh serial_out
+ain [ser clk commit] [din shift latch] scan_adc
+ashift_a din shift null null sa null scan_ff
+ashift_b sa shift null null sb null scan_ff
+ashift_c sb shift null null sc null scan_ff
+ashift_d sc shift null null sd null scan_ff
+ashift_e sd shift null null se null scan_ff
+ashift_f se shift null null sf null scan_ff
+ashift_g sf shift null null sg null scan_ff
+ashift_h sg shift null null sh null scan_ff
+
+astore_a sa latch null null ba null scan_store
+astore_b sb latch null null bb null scan_store
+astore_c sc latch null null bc null scan_store
+astore_d sd latch null null bd null scan_store
+astore_e se latch null null be null scan_store
+astore_f sf latch null null bf null scan_store
+astore_g sg latch null null bg null scan_store
+astore_h sh latch null null bh null scan_store
+aout [ba bb bc bd be bf bg bh sh] [va vb vc vd ve vf vg vh serial_out] scan_dac
+Vref ref 0 3.3
+Sa qa va ref oe_n scan_sw
+Sb qb vb ref oe_n scan_sw
+Sc qc vc ref oe_n scan_sw
+Sd qd vd ref oe_n scan_sw
+Se qe ve ref oe_n scan_sw
+Sf qf vf ref oe_n scan_sw
+Sg qg vg ref oe_n scan_sw
+Sh qh vh ref oe_n scan_sw
+.ends hc595
+
+* COMMIT low continuously loads A-H through asynchronous set/reset.
+* On release, H is already visible before the first shift clock.
+.subckt hc165 ser clk commit a b c d e f g h serial_out
+ain [ser clk commit a b c d e f g h] [din shift hold da db dc dd de df dg dh] scan_adc
+aset_a [~hold da] set_a scan_and
+aclr_a [~hold ~da] clr_a scan_and
+ashift_a din shift set_a clr_a sa null scan_ff
+aset_b [~hold db] set_b scan_and
+aclr_b [~hold ~db] clr_b scan_and
+ashift_b sa shift set_b clr_b sb null scan_ff
+aset_c [~hold dc] set_c scan_and
+aclr_c [~hold ~dc] clr_c scan_and
+ashift_c sb shift set_c clr_c sc null scan_ff
+aset_d [~hold dd] set_d scan_and
+aclr_d [~hold ~dd] clr_d scan_and
+ashift_d sc shift set_d clr_d sd null scan_ff
+aset_e [~hold de] set_e scan_and
+aclr_e [~hold ~de] clr_e scan_and
+ashift_e sd shift set_e clr_e se null scan_ff
+aset_f [~hold df] set_f scan_and
+aclr_f [~hold ~df] clr_f scan_and
+ashift_f se shift set_f clr_f sf null scan_ff
+aset_g [~hold dg] set_g scan_and
+aclr_g [~hold ~dg] clr_g scan_and
+ashift_g sf shift set_g clr_g sg null scan_ff
+aset_h [~hold dh] set_h scan_and
+aclr_h [~hold ~dh] clr_h scan_and
+ashift_h sg shift set_h clr_h sh null scan_ff
+aout [sh] [serial_out] scan_dac
+.ends hc165
+
+* Bias the captured pull-up and bypass capacitors at nominal supply.
+.subckt scan_supply vdd
+Vrail vdd 0 3.3
+.ends scan_supply
