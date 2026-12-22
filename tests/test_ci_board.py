@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import json
 import re
+import runpy
 from pathlib import Path
-from typing import TYPE_CHECKING
+
+import pytest
 
 from design import ci_tiles
 from design.ci_board import (
@@ -51,9 +53,6 @@ from oparroy.dsl.equivalence import (
 )
 from oparroy.dsl.ir import hierarchical_crossings
 from oparroy.dsl.transform import AddTap
-
-if TYPE_CHECKING:
-    import pytest
 
 GOLDEN = Path(__file__).parent / "golden" / "oparroy-ci.net"
 PLACEMENT_MAP = Path(__file__).parent.parent / "boards" / "ci" / "placement-map.json"
@@ -458,3 +457,40 @@ def test_t0_layout_guide_refdeses_match_placement_map() -> None:
     assert set(diagrams) == expected_diagrams
     assert diagram_refs
     assert diagram_refs <= mapping.keys()
+
+
+@pytest.mark.parametrize("missing_courtyard", [False, True])
+def test_rotated_flash_courtyard(*, missing_courtyard: bool) -> None:
+    pcbnew = pytest.importorskip("pcbnew")
+    layout = runpy.run_path(str(PLACEMENT_MAP.with_name("grid-layout.py")))
+    validate = layout["_validate"]
+    source = pcbnew.LoadBoard(str(PLACEMENT_MAP.with_name("oparroy-ci.kicad_pcb")))
+    refs = {path: ref for ref, path in json.loads(PLACEMENT_MAP.read_text()).items()}
+    board = pcbnew.BOARD()
+    flash = pcbnew.FOOTPRINT(source.FindFootprintByReference(refs["SUP/U2"]))
+    strap = pcbnew.FOOTPRINT(source.FindFootprintByReference(refs["SUP/R1"]))
+    board.Add(flash)
+    board.Add(strap)
+    flash.SetOrientationDegrees(-45)
+    flash.SetPosition(pcbnew.VECTOR2I_MM(50, 50))
+    strap.SetOrientationDegrees(0)
+    strap.SetPosition(pcbnew.VECTOR2I_MM(53.5, 46.5))
+    if missing_courtyard:
+        for item in list(strap.GraphicalItems()):
+            if item.GetLayer() == pcbnew.F_CrtYd:
+                strap.Remove(item)
+        assert not strap.GetCourtyard(pcbnew.F_CrtYd).OutlineCount()
+
+    # The strap sits in an empty corner of the rotated flash bounding box.
+    flash_box = flash.GetBoundingBox(False, False)  # noqa: FBT003 — pcbnew API
+    strap_box = strap.GetBoundingBox(False, False)  # noqa: FBT003 — pcbnew API
+    assert flash_box.Intersects(strap_box)
+    usb = source.FindFootprintByReference(refs["PWR/J1"])
+    if missing_courtyard:
+        with pytest.raises(RuntimeError, match="1 footprint overlaps"):
+            validate(board, usb)
+        return
+    validate(board, usb)
+    strap.SetPosition(pcbnew.VECTOR2I_MM(52, 48))
+    with pytest.raises(RuntimeError, match="1 footprint overlaps"):
+        validate(board, usb)
