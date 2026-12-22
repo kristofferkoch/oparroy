@@ -249,6 +249,20 @@ bypass or keep the signal on F.Cu over continuous GND. Review long detours
 around slots and the bypass's own plane connections. These geometric
 checks do not measure return current, loop inductance or radiated emissions.
 
+## Finishing a routed CI candidate
+
+Run `python -m boards.ci.stitch input.kicad_pcb output.kicad_pcb` on a
+routed copy. Feed the output to the candidate scoring step
+with `--candidate` to refill, run DRC and check return paths before review.
+
+Both outer GND pours remove isolated islands, leave 0.45 mm to other nets
+and yield to the regulator tab. Through vias (0.60/0.30 mm) tie the pours
+to In1.Cu. A 12 mm grid includes edge rows 2 mm in from the board edges.
+Skip sites within 0.8 mm of pad, track, via, rule area or regulator pour
+bounding boxes to avoid drilling lands or cutting into return paths.
+The grid is a placement heuristic. Inspect the actual fills and return
+report before accepting a candidate.
+
 ## Interactive routing candidates
 
 `boards/ci/candidates/` preserves the two independent KiCad editing sessions as
