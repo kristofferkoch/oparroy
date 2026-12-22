@@ -291,6 +291,7 @@ jobs:
           - cable-reach-tb_reach
           - cable-reach-tb_redriver
           - cable-reach-tb_reach_noise
+          - scan-plane-tb_scan
     steps:
       # Sparse checkout: only this gate's declared inputs are present
       # (see the pytest job for the rationale). scripts/ whole:

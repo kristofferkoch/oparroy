@@ -25,7 +25,22 @@ if not meson.is_cross_build()
     capture: true,
   )
 
+  dut_scan_plane = custom_target('dut-scan-plane',
+    output: 'scan-plane.cir',
+    command: [files('..' / 'scripts' / 'spice-emit'), 'design.scan_sim'],
+    capture: true,
+  )
+
   sim_runs = []
+  sim_runs += run_target('sim-scan-plane-tb_scan',
+    command: [
+      files('..' / 'scripts' / 'sim-run'),
+      meson.current_build_dir() / 'sim-out-scan-plane-tb_scan',
+      meson.current_source_dir() / 'scan-plane' / 'tb_scan.cir',
+      dut_scan_plane,
+    ],
+  )
+
   foreach cand : ['watchdog-chargepump', 'watchdog-supervisor']
     foreach tb : ['tb_engage', 'tb_missed_pulse', 'tb_glitch']
       cmd = [
