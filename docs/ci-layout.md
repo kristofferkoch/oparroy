@@ -283,12 +283,13 @@ uv run --frozen python -m boards.ci.score build/ci-pcba/review \
   --candidate build/ci-pcba/review.kicad_pcb
 ```
 
-The [score](#autorouted-baseline-and-score) exits 1 with 44 distant
+The [score](#autorouted-baseline-and-score) exits 1 with 23 distant
 transfers on the baseline. Inspect the findings before using this board.
 Keep fabrication on hold. The filled KiCad 10.0.9 PCB has SHA-256 prefix
-`018706088915`.
+`eddc3eb731b4`.
 
-The [snapshot](../boards/ci/candidates/scan-route.txt) stores the extra
+The [scan](../boards/ci/candidates/scan-route.txt) and
+[other](../boards/ci/candidates/other-route.txt) snapshots store the extra
 escape, autorouted and hand-finished copper. Each `@ net` header starts a
 group. Track rows give `F|B width x1 y1 x2 y2 uuid` and through vias give
 `V diameter drill x y uuid`. Dimensions use integer nanometres. A trailing

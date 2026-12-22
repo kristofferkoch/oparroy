@@ -15,7 +15,7 @@ from boards.ci.replay import replay  # noqa: E402
 
 _ROOT = Path(__file__).parents[1]
 _CI = _ROOT / "boards/ci"
-_INPUT = "a431eb00a4d28babb7b50a8c8fd11ebbb56e30b680f349b95436da173a94c5ad"
+_INPUT = "69fb3c1bf6889265379d86ad5f3afd16344c99b5dfee41307dc8319ee74cc466"
 
 
 def test_stale_source_and_dropped_route(tmp_path: Path) -> None:
@@ -65,5 +65,5 @@ def test_filled_review_candidate(tmp_path: Path) -> None:
     # Keep the actual failure visible until routing closes the transfer budget.
     distant = sum(t["too_far"] for t in returns["transfers"])
     assert distant == returns["violations"]
-    assert distant <= 44  # noqa: PLR2004 — measured review baseline
+    assert distant <= 23  # noqa: PLR2004 — measured review baseline
     assert result.returncode == int(bool(distant))
