@@ -13,7 +13,7 @@ pytest.importorskip("pcbnew")
 
 from design.ci_quote import BOARD, _assembly, _plots, quote, source_for
 
-_PLACEMENTS = 516
+_PLACEMENTS = 523
 _LINES = 39
 _FAB_FILES = 13
 

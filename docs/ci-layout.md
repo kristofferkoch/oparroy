@@ -246,6 +246,12 @@ length.
   cannot bridge these different nets. A missing or more distant bypass
   fails the screening budget.
 
+The CI board adds seven 100 nF 0603 stitching capacitors (C70–C76) near
+clusters of scan transitions. Each pad has its own via to the corresponding
+plane and a 0.5 mm wide connection. The placement map identifies these parts
+by their ViaC capture names. They count for reference changes only. The
+per-pin decoupling checks still require the designated local capacitor.
+
 Treat 5 mm as an initial placement target. Move the transition toward a
 bypass or keep the signal on F.Cu over continuous GND. Review long detours
 around slots and the bypass's own plane connections. These geometric

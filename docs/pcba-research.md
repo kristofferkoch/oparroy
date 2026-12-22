@@ -79,7 +79,7 @@ before substituting components.
 
 Fees checked against [JLCPCB's assembly price
 page](https://jlcpcb.com/help/article/pcb-assembly-price) on 2026-10-24. The
-current placement sketch has 570 footprints, approximately **522 populated
+placement sketch used for this estimate has 570 footprints, approximately **522 populated
 placements** after DNP parts and test points, **1,865 populated solder
 joints**, and **48 unique value/footprint combinations**.
 

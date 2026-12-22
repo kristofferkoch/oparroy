@@ -336,6 +336,7 @@ class LayoutRules:
     connector_keepouts: tuple[ConnectorKeepoutRule, ...] = ()
     short_routes: tuple[ShortRouteRule, ...] = ()
     decoupling: tuple[DecouplingRule, ...] = ()
+    stitching_capacitors: tuple[str, ...] = ()
     differential_pairs: tuple[DifferentialPairRule, ...] = ()
 
 

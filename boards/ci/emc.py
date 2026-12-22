@@ -79,6 +79,7 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
         for rule in rules.decoupling
         if rule.supply_net == "3V3" and rule.ground_net == "GND"
     }
+    capacitors.update(rules.stitching_capacitors)
     stitched: list[dict[str, object]] = []
     crossings = plane_crossings(board, nets, stitched=stitched)
     transfers = transfer_distances(board, nets, capacitors)
