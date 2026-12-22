@@ -8,6 +8,10 @@ exclude = [
   '^https?://(www\.)?silabs\.com/',
   # Times out from CI and locally (site outage, 2026-09-30).
   '^https?://(www\.)?beagleboard\.org/',
+  # 403 from GitHub Actions and local non-browser clients (bot filter).
+  '^https?://(www\.)?crowdsupply\.com/',
+  '^https?://(www\.)?raspberrypi\.com/',
+  '^https?://scancad\.net/',
 ]
 include_fragments = 'anchor-only'
 max_concurrency = 12
