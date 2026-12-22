@@ -106,7 +106,7 @@ def tile_bits(tile: int) -> tuple[str, ...]:
     return ("pwr",) if tile == MEASUREMENT_TILE else TILE_BITS
 
 
-def _gate_pulldown_covers(bit: str) -> bool:
+def gate_pulldown_covers(bit: str) -> bool:
     """Return True when the transform FET-gate pull-down doubles as the line's."""
     return bit.endswith("_pwr") or bit.startswith("btn_")
 
@@ -224,7 +224,7 @@ class ScanPlane(Subcircuit):
                 # §4: every control line's 47 kΩ pull-down defines the
                 # Hi-Z window — except the FET-gate lines, whose
                 # transform-side pull-downs double as theirs.
-                if net.is_port and not _gate_pulldown_covers(net.name):
+                if net.is_port and not gate_pulldown_covers(net.name):
                     circuit.part(
                         f"R_{net.name.upper()}",
                         R0603("47k", a=net, b=gnd),
