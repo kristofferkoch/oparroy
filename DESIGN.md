@@ -31,8 +31,8 @@ Settled:
 - Bypass topology: **counter-rotating dual ring, symmetric
   rebroadcast** — RX source select via the OPA's second positive
   input, no per-node parts — §3
-- PCBA: prototypes assembled by **JLCPCB** (Economic PCBA); fallback
-  for unstocked parts is PCBWay partial-turnkey (§6)
+- PCBA: **JLCPCB** assembles the [CI prototypes](#6-test-board). Fallback
+  for unstocked parts is PCBWay partial-turnkey
 - Firmware build system: **Meson + ninja** — §8
 - Ring power rail: **3.3 V, one rail** for signaling and node power;
   regulation is per-payload, never per-node — §2.1
@@ -618,22 +618,23 @@ layout-driven mapping freedom, and uses a **240 × 180 mm** outline below the
 PCBA large-board threshold. The mechanical target is a nominal
 300 × 250 × 100 mm ABS enclosure, pending selection of the actual case.
 
-Prototype assembly: **JLCPCB Economic PCBA** for the first prototype
-boards. Fab order: the **CI/test board fabs first** — its eight node
-tiles are the first bench articles for the §2/§4 claims — and the
-standalone node board follows, assembled at the 2-board minimum as the
-production-form proof (single-sided assembly, back-side hand-soldered
-headers, pogo programming flow). Research + inventory snapshot:
-[docs/pcba-research.md](docs/pcba-research.md).
-Facts that shape board design:
+For the first CI revision, fabricate **five boards** and have JLCPCB
+**assemble three** on the top side. Keep two bare boards for probing
+and planning modifications. Three assemblies cover development,
+automated tests and an untouched reference without committing to rework
+on five units. The [Standard PCBA quote](docs/pcba-research.md#ci-prototype-quote)
+sets the budget. Compare Economic with the same population before ordering.
 
-- **Min 2 assembled boards**, ~$10 fixed (setup + stencil) +
-  **$3.07 per unique Extended BOM line** — all of CH32V003, RP2040, and
-  the 74LVC/TS5A-class switches are Extended, so the design rule is
-  **minimize unique BOM lines** and reuse parts across nodes.
-- **Single-side SMT** to stay on the Economic tier; actual WS2812-class
-  LEDs are "Standard PCBA only" (moisture bake) and would force the
-  pricier tier — use plain LEDs on the board.
+Fabricate the CI board first. Validate the eight node tiles on the bench
+before fabricating the standalone node board. The standalone proof uses
+two assemblies, single-sided placement, hand-soldered back-side headers
+and pogo programming.
+
+Assembly constraints:
+
+- Minimize unique parts and reuse them across tiles. Standard charges
+  feeder loading on both Basic and Extended parts.
+- Keep single-side SMT and plain LEDs to preserve the Economic option.
 - QFN packages incur a per-board X-ray fee — TSSOP CH32V003 (§5);
   RP2040 is unavoidably QFN.
 - PCB fab minimum is 5 even when assembling 2 — spare blanks come free.

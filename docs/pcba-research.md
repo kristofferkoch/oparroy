@@ -2,7 +2,7 @@
 
 Input to DESIGN.md §6; feeds the DSL parts DB's
 assembler-stock field (§7). Compiled by research agents; sources cited
-inline. Prices USD.
+inline. Prices in USD unless marked otherwise.
 
 ## Verdict
 
@@ -39,6 +39,39 @@ lines, TSSOP CH32V003 + QFN RP2040): ~$10 fixed + ~$25–30 Extended fees
 
 - ~$5–10 parts + ~$3 X-ray + ~$2 fab → **~$55–80 before shipping**
   (~$10–25 shipping to Norway, unverified at checkout).
+
+## CI prototype quote
+
+The [first CI build](../DESIGN.md#6-test-board) uses the middle quantity.
+JLCPCB Standard PCBA checkout quotes supplied by the project owner on
+2026-12-22 cover five 240 × 180 mm, four-layer, 1.6 mm ENIG boards. The
+quote uses the partially routed CI board and 516 top-side placements
+across 39 BOM lines per assembly. These are price comparisons only.
+Requote the released files. Budget separately for shipping, VAT and the
+hand-fit parts listed in the [quote instructions](ci-quote.md).
+
+| Assembled |  Bare |        PCB |        PCBA |       Total |
+| --------: | ----: | ---------: | ----------: | ----------: |
+|         2 |     3 |     €70.13 |     €140.69 |     €210.82 |
+|     **3** | **2** | **€70.13** | **€162.75** | **€232.88** |
+|         5 |     0 |     €70.13 |     €201.91 |     €272.04 |
+
+The three-assembly quote includes €62.13 components, €55.00 feeder
+loading, €24.05 setup, €7.72 stencil and €9.66 SMT assembly. The balance
+covers hand soldering, manual assembly, packaging, special components
+and rounding. PCB engineering is €23.34 and finish is €20.45 within
+the PCB subtotal. Use the displayed subtotals because rounded lines
+differ by a cent.
+
+Compare Economic with Standard on the same files first. JLCPCB's
+[assembly capabilities](https://jlcpcb.com/capabilities/pcb-assembly-capabilities)
+list four layers, green mask, 1.6 mm and ENIG as an Economic option
+with a standard stackup. Confirm the exact parts and USB-C shell process
+in the configurator. The [fee schedule](https://jlcpcb.com/help/article/pcb-assembly-price)
+and [cost guide](https://jlcpcb.com/blog/reduce-pcb-assembly-cost-prototype)
+charge Standard for each unique part, including Basic. Economic exempts
+Basic and Preferred Extended parts. Check the quoted tier for each line
+before substituting components.
 
 ## CI board size and cost snapshot
 
@@ -88,9 +121,8 @@ ordering — pages are JS-rendered and stock moves.
 | SN74LVC1G3157DBVR (UMW clone) | C3040658 | SOT-23-6 | Extended | $0.047                    | ~124k  |
 | TS5A3166DBVR (TI)             | C353035  | SOT-23-5 | Extended | $0.36                     | ~15.7k |
 
-Note: **none of the project's key ICs are Basic** — every unique BOM
-line costs $3.07, so the design rule is *minimize unique parts, reuse
-across nodes*.
+Check [tier-specific loading fees](#ci-prototype-quote) against the
+current BOM before comparing assembly options.
 
 ## Gotchas (design-shaping)
 
@@ -100,8 +132,7 @@ across nodes*.
 1. Keep single-side SMT to stay Economic.
 1. Some library parts have per-part MOQs (pay for 15, need 2) — check
    each line in the quote tool.
-1. ≥17 unique Extended lines flips Standard cheaper than Economic
-   ($3.07×17 ≈ $52 > $25.56 + $1.53×lines) — recheck if the BOM grows.
+1. Include Basic lines in the Standard feeder count when comparing tiers.
 1. Economic assembly panels require mouse-bites, not V-cut.
 
 ## Alternatives surveyed
