@@ -79,20 +79,6 @@ template <uint16_t CapacityCells = tx_cut_through_cells> class TxCutThrough {
 public:
     static_assert(CapacityCells > 0, "a cut-through FIFO must hold at least one cell");
 
-    // The compare ring zeroes elementwise, not by a whole-member {}:
-    // value-initializing the class-typed Array makes clang's front-end
-    // batch the ctor's zero-init into one llvm.memset, which klee 3.2
-    // doesn't implement (klee/tx.cpp's ShadowTx comment) — the proof
-    // harness would die at the first instruction. On target gcc lowers
-    // the loop to the same memset the = {} gave (the freestanding
-    // runtime provides it); cells are read only below m_queued, so the
-    // init is defensive either way.
-    constexpr TxCutThrough() {
-        for (uint16_t& cell : m_compare) {
-            cell = 0;
-        }
-    }
-
     // One Node output. Emit* enqueues the nominal compare; Idle is
     // containment (Hunt or Mute) — stop regenerating and let the FIFO
     // drain to idle until the next break. Enqueueing past capacity is
@@ -163,9 +149,8 @@ private:
     }
 
     // The DMA refill runs ahead of the wire, but the storage is only
-    // ever written by the sequencer itself — a plain Array, zeroed by
-    // the constructor (see its comment for the elementwise shape).
-    lib::Array<uint16_t, CapacityCells> m_compare;
+    // ever written by the sequencer itself — a plain Array.
+    lib::Array<uint16_t, CapacityCells> m_compare = {};
     uint16_t m_head = 0;           // next cell to play
     uint16_t m_queued = 0;         // cells at [m_head, …)
     uint16_t m_idle_remaining = 0; // re-armed break idle cells still owed

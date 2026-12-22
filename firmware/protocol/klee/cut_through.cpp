@@ -13,12 +13,6 @@
 // iteration, and the proof's step budget is spent on interleavings
 // instead. The implementation's ring wraparound is exercised by capacity
 // 8 within the proof's step count.
-//
-// Default-init, never value-init: a whole-Rig {} zeroes the shadow log
-// with an llvm.memset, which klee 3.2 doesn't implement
-// (klee_bitcode_flags' lifetime-marker comment is the sibling case).
-// The members' own initializers cover everything but the log, and the
-// log is read only below its indices.
 
 #include "../../lib/array.hpp"
 #include "../../lib/klee.hpp"
@@ -41,13 +35,9 @@ constexpr uint16_t capacity = 8;
 // arithmetic is what the proof checks. head + count stays below
 // 2 × capacity: enqueues between breaks are bounded by capacity (then
 // mute), pops by the enqueues they consume.
-// The log array is uninitialized: zeroing it lowers to an llvm.memset,
-// which klee 3.2 doesn't implement (the Rig comment below) — and the log
-// is read only below its indices.
-// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct ShadowCut {
     // Sized for the proof's step count; every enqueue writes one entry.
-    lib::Array<uint16_t, 2 * static_cast<std::size_t>(capacity)> cells;
+    lib::Array<uint16_t, 2 * static_cast<std::size_t>(capacity)> cells = {};
     uint16_t head = 0;
     uint16_t count = 0;
     uint16_t idle = 0;
@@ -139,7 +129,7 @@ void prove_step(Rig& rig, uint8_t selector) {
 } // namespace
 
 extern "C" int klee_cut_through() {
-    Rig rig;
+    Rig rig{};
 
     // An arbitrary interleaved push/pop/break stream from the first
     // step: every step must match the shadow. No first-break gate — the

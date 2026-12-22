@@ -14,12 +14,6 @@
 // state per iteration, and the proof's step budget is spent on
 // interleavings instead. The implementation's ring wraparound is
 // exercised by capacity 8 within the proof's step count.
-//
-// Default-init, never value-init: a whole-Rig {} zeroes the shadow log
-// with an llvm.memset, which klee 3.2 doesn't implement
-// (klee_bitcode_flags' lifetime-marker comment is the sibling case).
-// The members' own initializers cover everything but the log, and the
-// log is read only below its indices.
 
 #include "../tx.hpp"
 #include "../../lib/array.hpp"
@@ -40,13 +34,9 @@ constexpr uint16_t capacity = 8;
 // overflow discards the accumulating frame and latches until the next
 // break. Playable bits are [play_pos, play_end), the accumulating
 // frame is [play_end, append_pos) — discard and close are index moves.
-// The log array is uninitialized: zeroing it lowers to an
-// llvm.memset, which klee 3.2 doesn't implement (the Rig comment
-// below) — and the log is read only below its indices.
-// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct ShadowTx {
     // Sized for the proof's step count; every append logs one entry.
-    lib::Array<uint8_t, 24> bits;
+    lib::Array<uint8_t, 24> bits = {};
     uint16_t play_pos = 0;
     uint16_t play_end = 0;
     uint16_t append_pos = 0;
@@ -134,7 +124,7 @@ void prove_step(Rig& rig, uint8_t selector) {
 } // namespace
 
 extern "C" int klee_tx() {
-    Rig rig;
+    Rig rig{};
 
     // Before the first break: an arbitrary push/pop plays nothing.
     uint8_t pre = 0;

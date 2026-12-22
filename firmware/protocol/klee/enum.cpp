@@ -47,15 +47,10 @@ void record_bit(lib::Array<uint8_t, 2>& into, uint32_t i, oparroy::TxAction acti
 } // namespace
 
 extern "C" int klee_enum() {
-    // Uninitialized: klee_make_symbolic fills them, and zeroing would
-    // lower to an llvm.memset klee 3.2 doesn't implement (klee/tx.cpp's
-    // ShadowTx comment).
-    // NOLINTBEGIN(cppcoreguidelines-pro-type-member-init)
-    lib::Array<uint8_t, 2> frame; // 16 bits: two pre-sized slots
-    lib::Array<uint8_t, 1> stamp0;
-    lib::Array<uint8_t, 1> stamp1;
-    lib::Array<uint8_t, 1> stale0; // a distinct face — stamped only if the latch is wrong
-    // NOLINTEND(cppcoreguidelines-pro-type-member-init)
+    lib::Array<uint8_t, 2> frame{}; // 16 bits: two pre-sized slots
+    lib::Array<uint8_t, 1> stamp0{};
+    lib::Array<uint8_t, 1> stamp1{};
+    lib::Array<uint8_t, 1> stale0{}; // a distinct face — stamped only if the latch is wrong
     klee_make_symbolic(frame.data(), sizeof frame, "frame");
     klee_make_symbolic(stamp0.data(), sizeof stamp0, "stamp0");
     klee_make_symbolic(stamp1.data(), sizeof stamp1, "stamp1");
