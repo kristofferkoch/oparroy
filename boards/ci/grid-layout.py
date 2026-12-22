@@ -250,20 +250,23 @@ def _center_layout(layout: _Layout) -> None:
         return _Point(x, y, angle)
 
     layout.place("J0", point(12.0, 75.0, 90.0))
-    layout.place("PWR/J1", point(5.85, 108.0, 90.0))
+    layout.place("PWR/J1", point(3.5, 108.0, -90.0))
     layout.place("PWR/U1", point(22.0, 103.0))
     layout.place("PWR/Cin", point(14.0, 100.0))
-    layout.place("PWR/Cout", point(24.0, 92.0))
-    layout.place("PWR/Rcc1", point(14.0, 112.0))
-    layout.place("PWR/Rcc2", point(10.0, 96.0))
+    layout.place("PWR/Cout", point(24.0, 93.0))
+    layout.place("PWR/Rcc1", point(10.0, 96.0))
+    layout.place("PWR/Rcc2", point(14.0, 112.0))
 
     sup_fi = sorted(path for path in layout.parts if path.startswith("SUP/FI1/"))
     layout.grid(sup_fi, xs=[34.0, 40.0, 46.0], ys=[78.0, 86.0, 94.0, 102.0])
     layout.place("SUP/U1", point(45.0, 52.5, 270.0))
-    layout.place("SUP/U2", point(90.0, 58.0))
-    layout.place("SUP/X1", point(90.0, 68.0))
-    layout.place("SUP/R6", point(51.0, 46.5))
-    layout.place("SUP/R7", point(51.0, 50.5))
+    layout.place("SUP/U2", point(58.0, 48.0, 90.0))
+    layout.place("SUP/X1", point(36.0, 50.0, 180.0))
+    layout.place("SUP/R5", point(39.5, 53.0, 90.0))
+    layout.place("SUP/C2", point(39.5, 49.6, -90.0))
+    layout.place("SUP/C3", point(32.9, 50.6, 90.0))
+    layout.place("SUP/R6", point(51.0, 50.5))
+    layout.place("SUP/R7", point(51.0, 48.0))
     layout.place("SUP/Rat", point(50.0, 72.0))
     layout.place("SUP/Rbr", point(54.0, 76.0))
     layout.place("SUP/Rar", point(58.0, 72.0))
@@ -273,15 +276,15 @@ def _center_layout(layout: _Layout) -> None:
     sup_caps = {
         "C_adc": (32.0, 48.0),
         "C_dvdd23": (60.0, 56.0),
-        "C_dvdd50": (56.0, 44.0),
+        "C_dvdd50": (53.0, 44.0),
         "C_io1": (33.0, 58.0),
         "C_io10": (37.0, 58.0),
         "C_io22": (41.0, 68.0),
         "C_io33": (66.0, 58.0),
         "C_io42": (62.0, 66.0),
-        "C_io49": (53.0, 54.0),
-        "C_usb": (56.0, 50.0),
-        "C_vreg_in": (58.0, 52.0),
+        "C_io49": (54.0, 56.0),
+        "C_usb": (54.0, 53.8),
+        "C_vreg_in": (57.8, 53.6),
         "C_vreg_out": (52.0, 60.0),
     }
     for cap, (x, y) in sup_caps.items():
@@ -437,12 +440,85 @@ def _follow_scan_labels(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
         label.SetPosition(pcbnew.VECTOR2I(position.x, position.y - pcbnew.FromMM(4.0)))
 
 
-def _validate(board: pcbnew.BOARD) -> None:
+def _place_references(board: pcbnew.BOARD) -> None:
+    """Pack visible front references around the component bodies in board units."""
+    edge = board.GetBoardEdgesBoundingBox()
+    margin = pcbnew.FromMM(0.4)
+    gap = pcbnew.FromMM(0.1)
+    step = pcbnew.FromMM(0.4)
+    footprints = list(board.GetFootprints())
+    boxes = []
+    for fp in footprints:
+        box = fp.GetBoundingBox(False, False)  # noqa: FBT003 — pcbnew API
+        boxes.append((box.GetLeft(), box.GetTop(), box.GetRight(), box.GetBottom()))
+    # Wider labels have fewer options. Never use the old text position as
+    # an input, so a second placement gives identical geometry.
+    fields = [
+        (fp, field)
+        for fp in footprints
+        for field in fp.GetFields()
+        if field.IsVisible() and field.GetLayer() == pcbnew.F_SilkS
+    ]
+    for fp, ref in sorted(
+        fields,
+        key=lambda pair: (
+            pair[1].GetName() != "Reference",
+            -len(pair[1].GetText()),
+            pair[0].GetReference(),
+        ),
+    ):
+        center = fp.GetPosition()
+        x, y = center.x, center.y
+        radius = pcbnew.FromMM(50)
+        nearby = [
+            (a, b, c, d)
+            for a, b, c, d in boxes
+            if a < x + radius and c > x - radius and b < y + radius and d > y - radius
+        ]
+        size = pcbnew.FromMM(0.9)
+        ref.SetTextSize(pcbnew.VECTOR2I(size, size))
+        ref.SetTextThickness(pcbnew.FromMM(0.14))
+        rect = ref.GetBoundingBox()
+        w = rect.GetWidth() // 2
+        h = rect.GetHeight() // 2
+        for ring in range(1, 70):
+            offsets = [(i, j) for i in range(-ring, ring + 1) for j in (-ring, ring)]
+            offsets.extend((i, j) for i in (-ring, ring) for j in range(1 - ring, ring))
+            for dx, dy in sorted(offsets, key=lambda pt: pt[0] ** 2 + pt[1] ** 2):
+                px, py = x + dx * step, y + dy * step
+                left, top, right, bottom = px - w, py - h, px + w, py + h
+                if (
+                    left < edge.GetLeft() + margin
+                    or top < edge.GetTop() + margin
+                    or right > edge.GetRight() - margin
+                    or bottom > edge.GetBottom() - margin
+                ):
+                    continue
+                if any(
+                    left < c + gap
+                    and right > a - gap
+                    and top < d + gap
+                    and bottom > b - gap
+                    for a, b, c, d in nearby
+                ):
+                    continue
+                ref.SetPosition(pcbnew.VECTOR2I(px, py))
+                boxes.append((left, top, right, bottom))
+                break
+            else:
+                continue
+            break
+        else:
+            msg = f"No free reference position for {fp.GetReference()}"
+            raise RuntimeError(msg)
+
+
+def _validate(board: pcbnew.BOARD, usb: pcbnew.FOOTPRINT) -> None:
     boxes = []
     for footprint in board.GetFootprints():
         box = footprint.GetBoundingBox(False, False)  # noqa: FBT003 — pcbnew API
         if (
-            box.GetLeft() < 0
+            (box.GetLeft() < 0 and footprint.GetReference() != usb.GetReference())
             or box.GetTop() < 0
             or box.GetRight() > pcbnew.FromMM(_BOARD_WIDTH)
             or box.GetBottom() > pcbnew.FromMM(_BOARD_HEIGHT)
@@ -599,7 +675,7 @@ class _Routing:
         width: float = 0.2,
         layer: int = pcbnew.F_Cu,
     ) -> None:
-        if start == end:
+        if start == end or (net, start, end, width, layer) in self.track_obstacles:
             return
         track = pcbnew.PCB_TRACK(self.board)
         track.SetStart(self.vector(start))
@@ -919,8 +995,10 @@ class _Routing:
             raise RuntimeError(msg)
         raise failure
 
-    def back_route(self, net: str, start: _Point, end: _Point, width: float) -> None:
-        if start.distance(end) > _BACK_ORTHOGONAL_LIMIT_MM:
+    def back_route(
+        self, net: str, start: _Point, end: _Point, width: float, *, orthogonal: bool
+    ) -> None:
+        if not orthogonal and start.distance(end) > _BACK_ORTHOGONAL_LIMIT_MM:
             self.route(net, start, end, width, pcbnew.B_Cu)
             return
         if self.clear(net, start, end, width, pcbnew.B_Cu):
@@ -953,7 +1031,14 @@ class _Routing:
         failure = None
         for start, end in pairs:
             try:
-                self.back_pair(net, start, end, width, grid=grid)
+                self.back_pair(
+                    net,
+                    start,
+                    end,
+                    width,
+                    grid=grid,
+                    escape_width=0.2 if target == "SUP/U1" and net == "3V3" else width,
+                )
             except RuntimeError as error:
                 failure = error
             else:
@@ -963,12 +1048,32 @@ class _Routing:
             raise RuntimeError(msg)
         raise failure
 
-    def back_pair(
-        self, net: str, start: _Point, end: _Point, width: float, *, grid: bool
+    def _via_off_pads(self, point: _Point, net: str) -> bool:
+        # Same-net copper is legal in DRC but a drilled land wicks solder.
+        diameter, _ = _via_dimensions(net)
+        radius = diameter / 2
+        return not any(
+            pad_net == net
+            and left - radius <= point.x <= right + radius
+            and top - radius <= point.y <= bottom + radius
+            for pad_net, left, top, right, bottom in self.pad_obstacles
+        )
+
+    def back_pair(  # noqa: PLR0913 — back trace and pad escape have distinct widths
+        self,
+        net: str,
+        start: _Point,
+        end: _Point,
+        width: float,
+        *,
+        grid: bool,
+        escape_width: float,
     ) -> None:
         offsets = tuple(
             (dx, dy)
-            for radius in (1.4, 2.0)
+            for radius in (
+                (1.3, 1.4, 2.0) if escape_width != width else (1.4, 2.0, 2.5)
+            )
             for dx, dy in ((0.0, -radius), (-radius, 0.0), (0.0, radius), (radius, 0.0))
         )
 
@@ -994,6 +1099,7 @@ class _Routing:
                         break
                 if (
                     clear_of_vias
+                    and self._via_off_pads(candidate, net)
                     and self.clear(
                         net, candidate, candidate, via_width, physical_pads=True
                     )
@@ -1006,19 +1112,21 @@ class _Routing:
             msg = f"no via escape for {net} at {point}"
             raise RuntimeError(msg)
 
-        start_via, end_via = via_site(start, 0.002), via_site(end, width)
+        start_via, end_via = via_site(start, 0.002), via_site(end, escape_width)
         if self.clear(net, start, start_via, 0.002):
             self.segment(net, start, start_via, width)
         else:
             self.route(net, start, start_via, width)
         self.via(start_via, net)
         if grid:
-            self.back_route(net, start_via, end_via, width)
+            self.back_route(
+                net, start_via, end_via, width, orthogonal=escape_width != width
+            )
         else:
             self.segment(net, start_via, end_via, width, pcbnew.B_Cu)
         self.via(end_via, net)
         if self.clear(net, end_via, end, 0.002):
-            self.segment(net, end_via, end, width)
+            self.segment(net, end_via, end, escape_width)
         else:
             self.route(net, end_via, end, width)
 
@@ -1051,6 +1159,7 @@ class _Routing:
                     math.hypot(candidate.x - other.x, candidate.y - other.y) >= 1.0
                     for other in occupied
                 )
+                and self._via_off_pads(candidate, "GND")
                 and self.clear("GND", candidate, candidate, 0.6, physical_pads=True)
                 and self.clear("GND", candidate, candidate, 0.6, pcbnew.B_Cu)
                 and self.clear("GND", ground, candidate, 0.3, physical_pads=True)
@@ -1205,41 +1314,74 @@ def _add_tap_routes(routing: _Routing) -> None:
 def _add_usb_routes(routing: _Routing) -> None:
     dp = routing.pads("PWR/J1", "USB_DP")
     dm = routing.pads("PWR/J1", "USB_DM")
-    dp_start = min(dp, key=lambda point: abs(point.y - 107.25))
-    dm_start = min(dm, key=lambda point: abs(point.y - 107.75))
-    routing.polyline("USB_DP", [dp_start, _Point(3.0, dp_start.y), _Point(5.0, 107.0)])
-    routing.polyline("USB_DM", [dm_start, _Point(3.1, dm_start.y), _Point(5.0, 107.36)])
+    dp_start, dp_end = sorted(dp, key=lambda pad: pad.y)
+    dm_start, dm_end = sorted(dm, key=lambda pad: pad.y)
+    # Bridge the duplicate contacts on opposite sides of the pad row.
     routing.polyline(
         "USB_DP",
         [
-            _Point(5.0, 107.0),
-            _Point(16.5, 107.0),
-            _Point(28.0, 107.0),
-            _Point(28.0, 97.5),
-            _Point(28.0, 45.875),
-            _Point(50.6, 45.875),
+            dp_end,
+            _Point(8.3, dp_end.y),
+            _Point(8.3, dp_start.y),
+            dp_start,
         ],
     )
     routing.polyline(
         "USB_DM",
         [
-            _Point(5.0, 107.36),
-            _Point(28.35, 107.36),
-            _Point(28.35, 97.5),
-            _Point(28.35, 97.5),
-            _Point(28.35, 46.225),
-            _Point(49.3, 46.225),
+            dm_end,
+            _Point(6.2, dm_end.y),
+            _Point(6.2, dm_start.y),
+            dm_start,
         ],
     )
-    routing.polyline("USB_DP", [_Point(50.6, 45.875), _Point(50.175, 46.5)])
-    routing.polyline("USB_DM", [_Point(49.3, 46.225), _Point(50.175, 50.5)])
+    routing.polyline(
+        "USB_DM",
+        [
+            dm_start,
+            _Point(9.25, dm_start.y),
+            _Point(9.5, 107.0),
+            _Point(26.0, 107.0),
+            _Point(28.0, 105.0),
+            _Point(28.0, 47.875),
+            _Point(30.0, 45.875),
+            _Point(50.175, 45.875),
+            _Point(50.175, 48.0),
+        ],
+    )
+    routing.polyline(
+        "USB_DP",
+        [
+            _Point(8.3, dp_start.y),
+            _Point(9.25, dp_start.y),
+            _Point(9.65, 107.35),
+            _Point(26.145, 107.35),
+            _Point(28.35, 105.145),
+            _Point(28.35, 48.02),
+            _Point(30.145, 46.225),
+            _Point(49.25, 46.225),
+            _Point(49.25, 49.575),
+            _Point(50.175, 50.5),
+        ],
+    )
     routing.polyline(
         "SUP/usb_dp_r",
-        [_Point(51.825, 46.5), _Point(50.45, 53.5), _Point(48.4375, 53.5)],
+        [
+            _Point(51.825, 50.5),
+            _Point(51.825, 52.5),
+            _Point(50.825, 53.5),
+            _Point(48.4375, 53.5),
+        ],
     )
     routing.polyline(
         "SUP/usb_dm_r",
-        [_Point(51.825, 50.5), _Point(50.95, 53.9), _Point(48.4375, 53.9)],
+        [
+            _Point(51.825, 48.0),
+            _Point(52.5, 48.675),
+            _Point(52.5, 52.79),
+            _Point(51.39, 53.9),
+            _Point(48.4375, 53.9),
+        ],
     )
 
 
@@ -1249,7 +1391,10 @@ def _add_power_entry(routing: _Routing) -> None:
         "PWR/cc1",
         [
             *routing.pads("PWR/J1", "PWR/cc1"),
-            _Point(3.3, 109.25),
+            _Point(6.2, 106.75),
+            _Point(5.25, 105.8),
+            _Point(5.25, 103.0),
+            _Point(9.175, 99.075),
             *routing.pads("PWR/Rcc1", "PWR/cc1"),
         ],
     )
@@ -1264,10 +1409,6 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     _add_tap_routes(routing)
     _add_decoupling(routing)
     _add_phy_routes(routing)
-    # Wrap D+ around the board-edge side of A7 and D- behind A6.
-    for net, x in (("USB_DP", 0.62), ("USB_DM", 3.1)):
-        first, last = sorted(routing.pads("PWR/J1", net), key=lambda pad: pad.y)
-        routing.polyline(net, [first, _Point(x, first.y), _Point(x, last.y), last])
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
@@ -1354,9 +1495,17 @@ def main() -> None:
     _set_outline(board)
     _draw_guides(board)
     _follow_scan_labels(board, mapping)
+    _place_references(board)
     _add_critical_routes(board, mapping)
-    _validate(board)
-    pcbnew.SaveBoard(str(output_path), board)
+    _validate(board, layout.parts["PWR/J1"])
+    # Publish only the PCB. SaveBoard otherwise writes project defaults
+    # alongside the board when the stripped input lacks a project.
+    with TemporaryDirectory(dir=output_path.parent) as staging:
+        staged = Path(staging) / output_path.name
+        if not pcbnew.SaveBoard(str(staged), board, aSkipSettings=True):
+            msg = f"cannot save board {staged}"
+            raise RuntimeError(msg)
+        staged.replace(output_path)
     sys.stdout.write(
         f"placed {len(layout.placed)} footprints on a "
         f"{_BOARD_WIDTH:g} x {_BOARD_HEIGHT:g} mm grid: {output_path}\n"

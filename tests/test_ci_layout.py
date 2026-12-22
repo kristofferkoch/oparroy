@@ -165,6 +165,8 @@ def test_external_usb_copper_stays_on_one_layer() -> None:
 @pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
 def test_committed_board_is_byte_identical_after_regeneration(tmp_path: Path) -> None:
     output = tmp_path / PCB.name
+    project = output.with_suffix(".kicad_pro")
+    project.write_bytes(PROJECT.read_bytes())
     subprocess.run(  # noqa: S603 — project-owned deterministic generator
         [sys.executable, str(GRID_LAYOUT), str(PCB), "--output", str(output)],
         check=True,
@@ -172,6 +174,7 @@ def test_committed_board_is_byte_identical_after_regeneration(tmp_path: Path) ->
         capture_output=True,
         text=True,
     )
+    assert project.read_bytes() == PROJECT.read_bytes()
     assert output.read_bytes() == PCB.read_bytes()
 
 
@@ -209,6 +212,11 @@ def test_critical_routes_have_no_real_kicad_shorts(tmp_path: Path) -> None:
             "tracks_crossing",
             "copper_sliver",
             "copper_edge_clearance",
+            "hole_clearance",
+            "silk_overlap",
+            "silk_over_copper",
+            "silk_edge_clearance",
+            "clearance",
         }
     ]
     assert critical == []
@@ -219,4 +227,51 @@ def test_critical_routes_have_no_real_kicad_shorts(tmp_path: Path) -> None:
         for issue in [*unconnected, *violations]
         for item in issue["items"]
         if any(f"[{net}]" in item["description"] for net in usb_nets)
+    ]
+
+
+def test_usb_mouth_faces_left_and_overhangs_edge() -> None:
+    board, _ = _board_and_rules()
+    connector = next(fp for fp in board.footprints if fp.ref == "J2")
+    # HCTL F.Fab mouth is local +Y, opposite the SMT row.
+    mouth = connector.board_position(Point(0, 3.675))
+    assert mouth.x == pytest.approx(-0.175)
+    assert mouth.y == pytest.approx(connector.at.y)
+    assert all(connector.board_position(pad.at).x > 0 for pad in connector.pads)
+
+
+def test_power_neck_down_is_only_for_short_rp2040_pad_escapes() -> None:
+    board, rules = _board_and_rules()
+    project = parse_project(PROJECT.read_text(encoding="utf-8"))
+    escape = next(
+        s for s in board.segments if s.net == "3V3" and s.width == pytest.approx(0.2)
+    )
+    assert not check_layout(board, rules, project)
+    for bad in (
+        dataclasses.replace(escape, width=0.15),
+        dataclasses.replace(escape, layer="B.Cu"),
+        dataclasses.replace(escape, start=Point(0, 0)),
+    ):
+        changed = dataclasses.replace(board, segments=(*board.segments, bad))
+        assert any(
+            "segment on net '3V3'" in i.message
+            for i in check_layout(changed, rules, project)
+        )
+
+
+@pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_critical_vias_clear_smt_lands() -> None:
+    import pcbnew  # noqa: PLC0415 — only available in the KiCad shell
+
+    board = pcbnew.LoadBoard(str(PCB))
+    pads = [
+        pad for pad in board.GetPads() if pad.GetAttribute() == pcbnew.PAD_ATTRIB_SMD
+    ]
+    assert pads
+    assert not [
+        (pad.GetParentFootprint().GetReference(), pad.GetNumber())
+        for via in board.GetTracks()
+        if isinstance(via, pcbnew.PCB_VIA)
+        for pad in pads
+        if pad.HitTest(via.GetPosition(), via.GetDrillValue() // 2)
     ]
