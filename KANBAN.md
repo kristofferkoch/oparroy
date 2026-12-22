@@ -33,7 +33,11 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T45[T45 LLM-guided CI layout optimization] --> T10c[T10c CI layout release + fab]
+    T45a[T45a Replay full CI routing] --> T45[T45 Final CI layout]
+    T45b[T45b Scan returns] --> T45
+    T57[T57 Routed scan timing] --> T45
+    T58[T58 Scan signal integrity] --> T45
+    T45 --> T10c[T10c CI layout release + fab]
     T36[T36 CI rail current and dropout] --> T10c
     T55[T55 CI reset margins] --> T10c
     T45 --> T56[T56 regulator thermal closure]
@@ -49,15 +53,46 @@ ______________________________________________________________________
 
 ## Next
 
-- **T45 — CI LLM-guided layout optimization.** *Shape: implementation.*
-  Use the baseline reports and renders to iterate
-  `boards/ci/grid-layout.py`, critical geometry, and router settings.
-  Record each candidate's inputs and score; select the best by
-  unconnected pads, unwaived DRC and layout-contract violations, via
-  count, copper length, and critical-signal constraints. Ship the
-  fabrication candidate with zero unconnected pads, no unwaived KiCad
-  DRC or `layout_check` violations, final zone fills, and review
-  renders. **Blocked by:** — · **Unblocks:** T56, T10c
+- **T45a — Reproduce the complete CI routing.** *Shape: implementation.*
+  Preserve the local review candidate `build/ci-pcba/ci-stitch-final/`
+  (PCB SHA-256 prefix `018706088915`) before cleaning build outputs.
+  The generated PCB contains only the fixed routes. Capture the extra
+  escapes, signal copper and [ground stitching](docs/ci-layout.md#finishing-a-routed-ci-candidate)
+  as reproducible inputs. Replay from a clean checkout, refill and
+  [score](docs/ci-layout.md#autorouted-baseline-and-score). Match the
+  capture, retain fixed copper and reproduce zero opens, DRC findings
+  and plane crossings. Reject stale placement or a dropped route.
+  **Blocked by:** — · **Unblocks:** T45
+- **T45b — Close CI scan return paths.** *Shape: implementation.*
+  Start from the T45a review candidate. The
+  [return screen](docs/ci-layout.md#single-ended-return-paths) flags
+  44 of 76 reference changes beyond the 5 mm bypass target. Start with
+  the 18 on `oe_n`. Remove unnecessary layer swaps, prefer F.Cu over
+  GND and move remaining transitions near a verified plane connection.
+  Check the bypass loop and score after each change. Keep zero opens,
+  DRC findings and plane crossings. Resolve each exception with evidence
+  and a regression test. Retain the default limit elsewhere.
+  **Blocked by:** — · **Unblocks:** T45
+- **T57 — Check scan timing on routed copper.** *Shape: verification.*
+  Extract driver-to-pin paths and branches for SRCLK, COMMIT and data
+  from the filled PCB. Compare all adjacent stages, especially U14 to
+  U15 (94.6 vs 452.2 mm from U28.29 on the T45a candidate). Include
+  device and interconnect delay bounds, clock skew, setup and hold,
+  SRCLK-to-COMMIT separation and the 341.8 mm SDI return to U28.31.
+  At each 165, check the earliest control-to-sense change against
+  COMMIT arrival and hold time. Report worst pins and margins for
+  1 and 4 MHz. Inject skew to prove the checks fail. Record any limits
+  for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
+  **Blocked by:** — · **Unblocks:** T45
+- **T58 — Decide scan termination before release.** *Shape: simulation.*
+  Model the routed clock, latch, enable and serial nets with their
+  actual branch points, stubs, vias, loads and stackup. Sweep plausible
+  edge rates and drive strengths. Check ringing, threshold recrossings
+  and settling at each receiver. Compare the baseline with source
+  damping. Record the assumptions and scope probe points. If needed,
+  add resistor footprints near the drivers and repeat the timing and
+  return checks after rerouting.
+  **Blocked by:** — · **Unblocks:** T45
 - **T55 — Guarantee CI reset margins.** *Shape: implementation.*
   R1 and R231 each pull up through 47 kΩ against the
   [RP2040 reset pull-downs](datasheets/RP2040/notes/pinout.md)
@@ -86,7 +121,10 @@ ______________________________________________________________________
   T12 harness is its client); the PIO SWIO flash engine — pipelined
   round-robin through the flash mux, ≈1.6 s for all 8 nodes (§6); the
   scan-chain driver — shift/latch primitives plus the
-  reset-state load at boot (docs/scan-plane.md §4); and PIO logic-analyzer
+  [reset-state load at boot](docs/scan-plane.md#4-power-on-reset-the-constructed-zero-state-proof-input).
+  Test that a command latched in frame N returns its settled response
+  in N+2 at the earliest. Allow settling before the next capture and
+  sample SDI before each rising shift edge. Include PIO logic-analyzer
   capture + glitch stimulus on the boundary node's taps (§6).
   Developed against a stock Pico-class board from the first commit —
   the PIO programs and scan driver are board-agnostic — so it does not
@@ -183,10 +221,17 @@ ______________________________________________________________________
   goldens; not `.kicad_sch` — editable output is SKiDL's trap and buys
   review nothing. T7bd's port direction tags are the block view's
   natural input. **Blocked by:** T7bd · **Unblocks:** —
+- **T45 — Select the final CI layout.** *Shape: design review.*
+  Regenerate and rescore the selected four-layer candidate after all
+  scan changes. Require final fills, capture parity, zero opens, no
+  unwaived DRC, layout or return issues and reviewed timing margins.
+  Compare via count and copper length between qualifying candidates.
+  Archive the inputs, score and layer renders for fabrication review.
+  **Blocked by:** T45a, T45b, T57, T58 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
-  board. The eight-pass candidate (board SHA-256 prefix `e2bc3f8290e1`)
-  gives U21 only 427 mm² of total front thermal-zone fill. The
+  board. The T45a candidate gives U21 only
+  221 mm² of total front thermal-zone fill. The
   [AMS1117 thermal example](datasheets/AMS1117/notes/facts.md#electrical-quick-table)
   uses 2500 mm² for 55 °C/W. Measure tab-connected copper, necks,
   vias and plane spreading. Bound dissipation including quiescent
