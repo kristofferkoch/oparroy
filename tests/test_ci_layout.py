@@ -130,6 +130,27 @@ def test_usb_width_guard_is_not_vacuous() -> None:
 
 
 @pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_external_usb_copper_stays_on_one_layer() -> None:
+    board, _ = _board_and_rules()
+    nets = {"USB_DP", "USB_DM"}
+    assert {segment.layer for segment in board.segments if segment.net in nets} == {
+        "F.Cu"
+    }
+    assert not [via for via in board.vias if via.net in nets]
+    connector = next(fp for fp in board.footprints if fp.ref == "J2")
+    dp_pad = next(
+        pad for pad in connector.pads if pad.number == "B6" and pad.net == "USB_DP"
+    )
+    dp_start = connector.board_position(dp_pad.at)
+    assert dp_start.x == pytest.approx(1.255)
+    assert dp_start.y == pytest.approx(107.25)
+    assert any(
+        segment.net == "USB_DP"
+        and segment.start.distance(dp_start) == pytest.approx(0.0)
+        for segment in board.segments
+    )
+
+
 def test_committed_board_is_byte_identical_after_regeneration(tmp_path: Path) -> None:
     output = tmp_path / PCB.name
     subprocess.run(  # noqa: S603 — project-owned deterministic generator
@@ -169,6 +190,6 @@ def test_critical_routes_have_no_real_kicad_shorts(tmp_path: Path) -> None:
         violation
         for violation in violations
         if violation["type"]
-        in {"shorting_items", "solder_mask_bridge", "tracks_crossing"}
+        in {"shorting_items", "solder_mask_bridge", "tracks_crossing", "copper_sliver"}
     ]
     assert critical == []

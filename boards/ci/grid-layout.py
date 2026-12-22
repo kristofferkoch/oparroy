@@ -56,6 +56,7 @@ _ROUTE_NODE_LIMIT = 50_000
 _MIN_ROUTE_POINTS = 2
 _CLEARANCE_PROBE_LIMIT_MM = 0.01
 _COORDINATE_TOLERANCE_MM = 0.001
+_BACK_ORTHOGONAL_LIMIT_MM = 5.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -909,6 +910,22 @@ class _Routing:
             raise RuntimeError(msg)
         raise failure
 
+    def back_route(self, net: str, start: _Point, end: _Point, width: float) -> None:
+        if start.distance(end) > _BACK_ORTHOGONAL_LIMIT_MM:
+            self.route(net, start, end, width, pcbnew.B_Cu)
+            return
+        if self.clear(net, start, end, width, pcbnew.B_Cu):
+            if start.x == end.x or start.y == end.y:
+                self.segment(net, start, end, width, pcbnew.B_Cu)
+                return
+            for midpoint in (_Point(end.x, start.y), _Point(start.x, end.y)):
+                if self.clear(net, start, midpoint, width, pcbnew.B_Cu) and self.clear(
+                    net, midpoint, end, width, pcbnew.B_Cu
+                ):
+                    self.polyline(net, [start, midpoint, end], width, pcbnew.B_Cu)
+                    return
+        self.route(net, start, end, width, pcbnew.B_Cu)
+
     def back_direct(
         self,
         net: str,
@@ -987,7 +1004,7 @@ class _Routing:
             self.route(net, start, start_via, width)
         self.via(start_via, net)
         if grid:
-            self.route(net, start_via, end_via, width, pcbnew.B_Cu)
+            self.back_route(net, start_via, end_via, width)
         else:
             self.segment(net, start_via, end_via, width, pcbnew.B_Cu)
         self.via(end_via, net)
@@ -1179,17 +1196,16 @@ def _add_tap_routes(routing: _Routing) -> None:
 def _add_usb_routes(routing: _Routing) -> None:
     dp = routing.pads("PWR/J1", "USB_DP")
     dm = routing.pads("PWR/J1", "USB_DM")
-    dp_start = min(dp, key=lambda point: abs(point.y - 108.25))
+    dp_start = min(dp, key=lambda point: abs(point.y - 107.25))
     dm_start = min(dm, key=lambda point: abs(point.y - 107.75))
-    routing.polyline("USB_DP", [dp_start, _Point(3.0, dp_start.y), _Point(5.0, 107.65)])
+    routing.polyline("USB_DP", [dp_start, _Point(3.0, dp_start.y), _Point(5.0, 107.0)])
     routing.polyline("USB_DM", [dm_start, _Point(3.0, dm_start.y), _Point(5.0, 107.3)])
     routing.polyline(
         "USB_DP",
         [
-            _Point(5.0, 107.65),
-            _Point(16.5, 107.65),
-            _Point(28.0, 107.65),
-            _Point(28.0, 108.35),
+            _Point(5.0, 107.0),
+            _Point(16.5, 107.0),
+            _Point(28.0, 107.0),
             _Point(28.0, 97.5),
             _Point(28.0, 45.875),
             _Point(50.6, 45.875),
@@ -1197,18 +1213,10 @@ def _add_usb_routes(routing: _Routing) -> None:
     )
     routing.polyline(
         "USB_DM",
-        [_Point(5.0, 107.3), _Point(26.5, 107.3), _Point(26.5, 106.5)],
-    )
-    routing.via(_Point(26.5, 106.5), "USB_DM")
-    routing.segment(
-        "USB_DM", _Point(26.5, 106.5), _Point(30.5, 106.5), 0.2, pcbnew.B_Cu
-    )
-    routing.via(_Point(30.5, 106.5), "USB_DM")
-    routing.polyline(
-        "USB_DM",
         [
-            _Point(30.5, 106.5),
-            _Point(30.5, 97.5),
+            _Point(5.0, 107.3),
+            _Point(28.35, 107.3),
+            _Point(28.35, 97.5),
             _Point(28.35, 97.5),
             _Point(28.35, 46.225),
             _Point(49.5, 46.225),
