@@ -107,8 +107,8 @@ candidate.
 With the critical copper generated, `python -m design.ci_layout` reports zero
 issues. The current real-KiCad baseline is 275 violations: 112 silk overlap,
 90 silk-over-copper, 47 dangling-via warnings while the planes remain unfilled,
-11 copper-edge clearance, ten other clearance, four hole clearance, and one
-copper sliver. The same 499 unconnected items remain for general autorouting.
+11 copper-edge clearance, 11 other clearance, and four hole clearance. The same
+499 unconnected items remain for general autorouting.
 This is the optimization baseline, not a fabrication release.
 
 ## Scan-chain mapping freedom
