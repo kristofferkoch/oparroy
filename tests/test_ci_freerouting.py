@@ -171,6 +171,10 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     assert score["unconnected_pairs"] == connectivity.GetUnconnectedCount(False)  # noqa: FBT003
     assert score["unconnected_pairs"] > score["drc_unconnected_items"]
     assert score["missing_source_tracks_or_vias"] == 0
+    bypass = score["decoupling"]["SUP/C_dvdd50 local bypass"]
+    assert bypass["pin"] == "50"
+    assert 0 < bypass["distance_mm"] <= bypass["supply"]["length_mm"] + 1e-5
+    assert bypass["supply"]["squares"] > 0
     assert score["layout_issues"] == []
     assert score["filled_zones"] > 0
     areas, issues = plane_checks(

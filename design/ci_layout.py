@@ -40,20 +40,17 @@ _SCAN_STAGES = (
     "OBS0",
     "OBS1",
 )
-_SUPERVISOR_CAPS = (
-    "C_adc",
-    "C_dvdd23",
-    "C_dvdd50",
-    "C_io1",
-    "C_io10",
-    "C_io22",
-    "C_io33",
-    "C_io42",
-    "C_io49",
-    "C_usb",
-    "C_vreg_in",
-    "C_vreg_out",
-)
+# Per-pin intent follows design/supervisor.py. A bypass to another pad
+# on the same rail cannot satisfy the intended local current path.
+_SUPERVISOR_CAPS = {
+    "C_adc": "43",
+    "C_dvdd23": "23",
+    "C_dvdd50": "50",
+    **{f"C_io{pin}": pin for pin in ("1", "10", "22", "33", "42", "49")},
+    "C_usb": "48",
+    "C_vreg_in": "44",
+    "C_vreg_out": "45",
+}
 
 
 def ci_rules(mapping: dict[str, str]) -> LayoutRules:
@@ -103,7 +100,10 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                 max_supply_length_mm=15,
             )
         )
-    for cap in _SUPERVISOR_CAPS:
+    # Placement and routing budgets for the supervisor. Allow a 3 mm
+    # detour at the placement limit and one excursion to another layer.
+    # 32 squares allows 8 mm at 0.25 mm or short fine-pitch escapes.
+    for cap, pin in _SUPERVISOR_CAPS.items():
         path = f"SUP/{cap}"
         supply = "SUP/dvdd" if cap in {"C_dvdd23", "C_dvdd50", "C_vreg_out"} else "3V3"
         decoupling.append(
@@ -112,7 +112,11 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
                 refs[path],
                 refs["SUP/U1"],
                 supply,
-                max_supply_length_mm=30,
+                target_pin=pin,
+                max_distance_mm=5,
+                max_supply_length_mm=8,
+                max_supply_squares=32,
+                max_supply_vias=2,
                 escape_width_mm=0.2 if supply == "3V3" else None,
                 max_escape_mm=2.0,
             )
