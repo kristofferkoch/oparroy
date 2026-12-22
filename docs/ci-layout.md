@@ -262,3 +262,19 @@ joint count is comparatively cheap. Compaction saves board area and avoids the
 large-board surcharge but does not materially change the BOM. See the
 [five-board planning estimate](pcba-research.md#ci-board-size-and-cost-snapshot)
 for the current snapshot and assumptions.
+
+## Reserve both inner planes
+
+After connecting GND and 3V3, start a routing trial from the fixed copper:
+
+```sh
+uv run python -m boards.ci.score build/ci/outer --outer-only --passes 6 --timeout 4800
+```
+
+This mode includes the conservative via and clearance settings. It skips
+automatic fanout and marks In1.Cu and In2.Cu as power layers in the temporary
+DSN. It omits the local front regulator pour from the DSN so the router
+cannot treat it as a board-wide supply. KiCad retains and refills that pour.
+The importer rejects inner-layer tracks. Through vias remain available.
+Add `--max-items 300` to bound a trial. Check the saved board after refill
+for open pairs, DRC violations and gaps in the return path.

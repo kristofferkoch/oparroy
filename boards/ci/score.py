@@ -238,6 +238,11 @@ def main() -> int:
         help="restrict new vias and disable automatic trace narrowing",
     )
     mode.add_argument(
+        "--outer-only",
+        action="store_true",
+        help="use conservative rules, reserve both planes and skip automatic fanout",
+    )
+    mode.add_argument(
         "--candidate", type=Path, help="score an existing CI board instead of routing"
     )
     parser.add_argument(
@@ -267,7 +272,11 @@ def main() -> int:
         shutil.copyfile(mapping, directory / mapping.name)
         _copy_library(reference, directory)
         source = args.candidate or reference
-        policy = ConservativeRouting() if args.conservative else None
+        policy = (
+            ConservativeRouting(outer_only=args.outer_only)
+            if args.conservative or args.outer_only
+            else None
+        )
         metadata = {
             "input_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
             "source_sha256": hashlib.sha256(reference.read_bytes()).hexdigest(),
@@ -279,7 +288,10 @@ def main() -> int:
             else {
                 "executable": "freerouting",
                 "options": router_options(
-                    args.passes, args.max_items, conservative=args.conservative
+                    args.passes,
+                    args.max_items,
+                    conservative=args.conservative,
+                    outer_only=args.outer_only,
                 ),
                 "timeout_seconds": args.timeout,
                 "lock_existing": True,

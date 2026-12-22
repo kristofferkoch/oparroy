@@ -288,6 +288,48 @@ def test_conservative_mode_rejects_changed_dsn(
     assert policy.edits == []
 
 
+def test_outer_only_planes_and_session(tmp_path: Path) -> None:
+    import pcbnew  # noqa: PLC0415
+
+    from boards.ci.freeroute import (  # noqa: PLC0415
+        ConservativeRouting,
+        RouteError,
+        _check_layers,
+        router_options,
+    )
+
+    board = pcbnew.LoadBoard(str(_SCRIPT.with_name("oparroy-ci.kicad_pcb")))
+    for track in board.GetTracks():
+        track.SetLocked(True)  # noqa: FBT003
+    dsn = tmp_path / "planes.dsn"
+    assert pcbnew.ExportSpecctraDSN(board, str(dsn))
+    original = dsn.read_text()
+    policy = ConservativeRouting(outer_only=True)
+    policy.apply(dsn)
+    updated = dsn.read_text()
+    for layer in ("In1.Cu", "In2.Cu"):
+        assert f"(layer {layer}\n      (type power)" in updated
+    assert "(plane 3V3 (polygon F.Cu " not in updated
+    assert updated.split("  (wiring\n")[1] == original.split("  (wiring\n")[1]
+    options = router_options(1, outer_only=True)
+    assert "--router.fanout.enabled=false" in options
+    assert "--router.autorouter.via_in_pad=false" in options
+    _check_layers(board, policy)
+    track = next(t for t in board.GetTracks() if not isinstance(t, pcbnew.PCB_VIA))
+    track.SetLayer(pcbnew.In1_Cu)
+    with pytest.raises(RouteError, match="inner-layer tracks"):
+        _check_layers(board, policy)
+    for before, reason in (
+        ("(plane GND ", "In1.Cu"),
+        ("(plane 3V3 (polygon F.Cu ", "tab pour"),
+    ):
+        changed = original.replace(before, "(plane UNKNOWN ")
+        dsn.write_text(changed)
+        with pytest.raises(RouteError, match=reason):
+            ConservativeRouting(outer_only=True).apply(dsn)
+        assert dsn.read_text() == changed
+
+
 def test_score_rejects_via_in_smd_land() -> None:
     import pcbnew  # noqa: PLC0415 — dev-shell only
 

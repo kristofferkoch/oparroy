@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -53,8 +54,28 @@ _SMALL = '"Via[0-3]_450:200_um"'
 class ConservativeRouting:
     """Restrict only new CI routing; record each verified DSN rule change."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, outer_only: bool = False) -> None:
+        self.outer_only = outer_only
         self.edits: list[dict[str, str]] = []
+
+    @staticmethod
+    def _reserve_planes(rules: str, edits: list[dict[str, str]]) -> str:
+        """Route only outside. The front regulator pour is local to the tab."""
+        for layer, net in (("In1.Cu", "GND"), ("In2.Cu", "3V3")):
+            before = f"(layer {layer}\n      (type signal)"
+            after = before.replace("signal", "power")
+            plane = f"(plane {net} (polygon {layer} "
+            if rules.count(before) != 1 or rules.count(plane) != 1:
+                raise RouteError(f"expected one {layer} layer and {net} plane")
+            rules = rules.replace(before, after)
+            edits.append({"scope": layer, "before": before, "after": after})
+        # A local pour cannot provide 3V3 connectivity across F.Cu. Omit it
+        # only for the router. KiCad fills the original zone on import.
+        tabs = re.findall(r"    \(plane 3V3 \(polygon F\.Cu [\d.\s-]+\)\)\n", rules)
+        if len(tabs) != 1:
+            raise RouteError("expected one local 3V3 tab pour")
+        edits.append({"scope": "F.Cu", "before": tabs[0], "after": ""})
+        return rules.replace(tabs[0], "")
 
     def apply(self, dsn: Path) -> None:
         """Require the KiCad CI class map before changing the temporary DSN."""
@@ -91,12 +112,33 @@ class ConservativeRouting:
                 edits.append({"scope": scope, "before": value, "after": new})
         if expected:
             raise RouteError(f"missing CI via rules for {sorted(expected)}")
-        dsn.write_text("".join(lines) + marker + wiring)
+        updated = "".join(lines)
+        if self.outer_only:
+            updated = self._reserve_planes(updated, edits)
+        dsn.write_text(updated + marker + wiring)
         self.edits = edits
 
 
+def _check_layers(board: pcbnew.BOARD, policy: ConservativeRouting | None) -> None:
+    """Verify imported copper independently of Freerouting's settings."""
+    if (
+        policy
+        and policy.outer_only
+        and any(
+            track.GetLayer() not in (pcbnew.F_Cu, pcbnew.B_Cu)
+            for track in board.GetTracks()
+            if not isinstance(track, pcbnew.PCB_VIA)
+        )
+    ):
+        raise RouteError("outer-only route contains inner-layer tracks")
+
+
 def router_options(
-    passes: int, max_items: int | None = None, *, conservative: bool = False
+    passes: int,
+    max_items: int | None = None,
+    *,
+    conservative: bool = False,
+    outer_only: bool = False,
 ) -> list[str]:
     """Return the exact options used for a routing run."""
     options = [
@@ -107,7 +149,7 @@ def router_options(
     ]
     if max_items is not None:
         options.append(f"--router.autorouter.max_items={max_items}")
-    if conservative:
+    if conservative or outer_only:
         options.extend(
             (
                 "--router.automatic_neckdown=false",
@@ -117,6 +159,8 @@ def router_options(
                 "--router.autorouter.via_touching_pad=false",
             )
         )
+    if outer_only:
+        options.append("--router.fanout.enabled=false")
     return options
 
 
@@ -223,7 +267,10 @@ def route(  # noqa: PLR0913 — independent router settings and paths
             dsn,
             ses,
             options=router_options(
-                passes, max_items, conservative=conservative is not None
+                passes,
+                max_items,
+                conservative=conservative is not None,
+                outer_only=bool(conservative and conservative.outer_only),
             ),
             timeout=timeout,
         )
@@ -241,6 +288,7 @@ def route(  # noqa: PLR0913 — independent router settings and paths
             raise RouteError(msg)
 
         candidate = pcbnew.LoadBoard(str(staged))
+        _check_layers(candidate, conservative)
         unconnected = _unconnected_count(candidate)
         _check_source(source, source_bytes)
         staged.replace(output)
