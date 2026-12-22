@@ -152,3 +152,32 @@ def test_stitched_return_requires_continuous_copper(fault: str) -> None:
     else:
         assert not stitched
         assert len(issues) == 1
+
+
+def test_bent_escape_masks_only_its_own_antipad() -> None:
+    board = _board()
+    _run(board, pcbnew.B_Cu)
+    via = pcbnew.PCB_VIA(board)
+    via.SetPosition(pcbnew.VECTOR2I_MM(2, 5))
+    via.SetWidth(pcbnew.FromMM(0.6))
+    via.SetDrill(pcbnew.FromMM(0.3))
+    via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+    via.SetNet(board.FindNet("CLK"))
+    board.Add(via)
+    _plane(board, pcbnew.In2_Cu, "3V3", _box(2, 5, 0.45))
+    _plane(board, pcbnew.In1_Cu, "GND", _box(2, 5, 0.35))
+    for start, end in (
+        ((2, 5), (2.1, 5.1)),
+        ((2.1, 5.1), (2.25, 5.1)),
+        ((2.25, 5.1), (5, 5.1)),
+    ):
+        segment = pcbnew.PCB_TRACK(board)
+        segment.SetLayer(pcbnew.F_Cu)
+        segment.SetNet(board.FindNet("CLK"))
+        segment.SetStart(pcbnew.VECTOR2I_MM(*start))
+        segment.SetEnd(pcbnew.VECTOR2I_MM(*end))
+        segment.SetWidth(pcbnew.FromMM(0.2))
+        board.Add(segment)
+    assert plane_crossings(board, {"CLK"}) == []
+    segment.SetStart(pcbnew.VECTOR2I_MM(2.25, 4.9))
+    assert len(plane_crossings(board, {"CLK"})) == 1

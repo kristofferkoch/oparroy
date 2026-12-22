@@ -227,7 +227,9 @@ length.
   Compare its centerline against actual filled GND on In1.Cu for F.Cu,
   and filled 3V3 on In2.Cu for B.Cu. The signal via's own clearance
   opening gets a local exception at its endpoint when that net continues
-  on both faces. The exception extends 0.20 mm past the via copper.
+  on both faces. Follow connected straight segments through bends inside that
+  clearance on the same face. The exception extends 0.20 mm past the via
+  copper and stops at the first endpoint outside it.
   Missing pours and signal tracks on inner layers also fail.
 - `stitched_bridges` records exceptions to `plane_crossings` with the
   coordinates of both GND vias. For a straight F.Cu segment, two vias must
