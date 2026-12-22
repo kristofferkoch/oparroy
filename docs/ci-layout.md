@@ -106,12 +106,25 @@ without touching other routing objects:
   After a fresh fill, the layout test requires every GND and 3V3 pad
   to reach its plane and each plane to have a single filled outline.
   Switched tile supplies and the RP2040 core rail are separate nets.
+  Check that every core supply pad reaches RP2040 VREG_OUT pin 45 even
+  when each local capacitor already reaches its individual pin.
 - Every captured decoupling capacitor gets a bounded supply connection and a
   ground-plane via within 4 mm. Local PHY and power-entry routes use direct
   copper when clear and a deterministic 0.25 mm obstacle-avoiding grid path
   otherwise. On the RP2040, a 3V3 trace may narrow to 0.20 mm only
   between a pad center and a via on the same net within 2 mm. The main
   rail stays at 0.50 mm. Via drills stay off SMT lands.
+- The [layout rules](../design/ci_layout.py) bound pad-center distance,
+  routed length, trace squares and layer changes for each bypass. The
+  RP2040 has twelve pin-specific checks. Each supply pad must lie within
+  5 mm of its capacitor and reach it within 8 mm of copper, 20 squares
+  and two layer changes. Core supply paths stay within 3 mm and ten
+  squares on F.Cu. IO pins 1, 10, 33 and 42 also keep their front-side
+  paths. Each supervisor capacitor must reach a ground via within
+  1.25 mm. A nearer pin on the same rail cannot substitute.
+  The other budgets preserve the tile, scan, injection and regulator
+  placements by group. These limits catch regressions and serve as layout
+  targets. They do not establish acceptable transient response.
 - The boundary node's four RP2040 tap paths are at most 20 mm. The boundary
   TVS centroid budget is 10 mm: the 21.4 × 13.7 mm connector courtyards make
   the generic 6 mm budget overlap the connector itself; the generated parts
@@ -124,16 +137,18 @@ without touching other routing objects:
   Confirm plug insertion, solder coverage on the shorter GND and VBUS
   lands, and assembly of the four shell slots before fabrication.
 - The crystal, series resistor and load capacitors sit beside the RP2040
-  oscillator pins. The flash sits on the QSPI side. Check actual routed
-  paths and their return planes before release.
+  oscillator pins. Rotate U29 by −45° to shorten the clock and longest
+  data route. The oscillator and all six QSPI signals stay on F.Cu, with
+  no vias. Review their return planes before release.
 
 `python -m design.ci_layout` audits the committed board against these rules
 using the capture-path placement map. `tests/test_ci_layout.py` adds mutation
 controls and real-pcbnew regeneration/DRC checks.
 
 With only the critical copper generated, the layout audit reports zero
-issues. KiCad reports 47 dangling vias before zone fill. Its unconnected
-list stops at 499 items on this board. Use the reloaded board's connectivity
+issues. Before zone fill KiCad flags plane vias as dangling. Refill the
+zones before reviewing those findings. KiCad's unconnected list stops
+at 499 items on this board. Use the reloaded board's connectivity
 count after filling to judge routing progress. A clean clearance report
 still leaves general routing and physical review outstanding.
 
@@ -165,6 +180,13 @@ from the top side. Compare candidates using these outputs:
   `via_land_conflicts` lists via drills that touch SMT lands, including
   same-net holes that pass clearance DRC. These fail the score because the
   assembly process assumes unfilled vias.
+- `score.json` also records each bypass under `decoupling`. Follow the
+  shortest explicit supply path between pad centers. Sum length divided
+  by width over its tracks to get squares, proportional to DC resistance
+  for uniform copper thickness. Count layer changes separately. The
+  ground metric stops at the first ground via. This estimate excludes
+  plane spreading, barrel resistance, inductance and capacitor parasitics.
+  It cannot predict frequency-dependent impedance.
 - `drc.json` contains KiCad's item descriptions, positions and identifiers.
   KiCad can truncate the unconnected list at 499. Use `unconnected_pairs` in
   the score, recounted from the saved board's connectivity after fill.
