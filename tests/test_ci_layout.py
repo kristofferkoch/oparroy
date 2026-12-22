@@ -316,3 +316,29 @@ def test_ci_step_includes_every_component(tmp_path: Path) -> None:
     assert parents.count(root) == sum(
         fp.lib != "TestPoint:TestPoint_Pad_1.5x1.5mm" for fp in board.footprints
     )
+
+
+@pytest.mark.skipif(PCBNEW is None, reason="pcbnew not importable")
+def test_supply_pads_reach_their_filled_planes() -> None:
+    """Use actual connectivity, since DRC truncates large ratsnests."""
+    import pcbnew  # noqa: PLC0415 — KiCad dev shell only
+
+    board = pcbnew.LoadBoard(str(PCB))
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    board.BuildConnectivity()
+    connectivity = board.GetConnectivity()
+    zones = {zone.GetZoneName(): zone for zone in board.Zones()}
+    for net, name in (("GND", "ground-return"), ("3V3", "board-3v3")):
+        plane = zones[name]
+        assert plane.GetNetname() == net
+        assert plane.GetFilledPolysList(plane.GetLayer()).OutlineCount() == 1
+        reached = {
+            item.m_Uuid.AsString() for item in connectivity.GetConnectedItems(plane)
+        }
+        pads = [pad for pad in board.GetPads() if pad.GetNetname() == net]
+        assert pads
+        assert not [
+            (pad.GetParentFootprint().GetReference(), pad.GetNumber())
+            for pad in pads
+            if pad.m_Uuid.AsString() not in reached
+        ]
