@@ -155,8 +155,8 @@ Per-role additions on top of the per-tile set:
   power-on — an unpowered or hung supervisor leaves a plain board
   ([scan-plane.md §4](scan-plane.md#4-power-on-reset-the-constructed-zero-state-proof-input)).
   Those levels are the reset-state equivalence proof's inputs.
-- **Observe lags control by one transaction** — the capture edge
-  precedes the latch edge within a transaction
+- **Read control effects two transactions later** — allow time to settle,
+  capture on the next commit, then shift out the result
   ([scan-plane.md §1](scan-plane.md#1-architecture-one-daisy-chain)).
 - **Every latched bit pattern is electrically safe** — the 470 Ω shunt
   legs bound all 79 bits' combinations, so the chain needs no hardware

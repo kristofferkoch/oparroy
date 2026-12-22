@@ -117,7 +117,7 @@ def capture() -> PinMap:
     gpio.request(
         "srclk",
         uses=("spi0_sck",),
-        doc="scan-chain shift clock, all 12 stages (scan-plane §6).",
+        doc="scan-chain shift clock, all 13 stages (scan-plane §6).",
     )
     gpio.request(
         "sdo",

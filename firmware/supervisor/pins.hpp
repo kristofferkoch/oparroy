@@ -55,7 +55,7 @@ inline constexpr Pad tap_led{.port_base = gpio_sio_base, .bit = 11, .package_pin
 // (§6).
 inline constexpr Pad swio{.port_base = gpio_sio_base, .bit = 12, .package_pin = 15};
 
-// srclk — scan-chain shift clock, all 12 stages (scan-plane §6).
+// srclk — scan-chain shift clock, all 13 stages (scan-plane §6).
 inline constexpr Pad srclk{.port_base = gpio_sio_base, .bit = 18, .package_pin = 29};
 
 // sdo — scan-chain data out, SER of AUX0 (scan-plane §6).
