@@ -33,7 +33,7 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T44 --> T45[T45 LLM-guided CI layout optimization]
+    T44[T44 autorouted CI baseline] --> T45[T45 LLM-guided CI layout optimization]
     T45 --> T10c[T10c CI layout release + fab]
     T10c --> T12[T12 test-hw harness]
     T10c --> T15[T15 cable reach: bench + §2 adoption]

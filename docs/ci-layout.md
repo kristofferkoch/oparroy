@@ -76,8 +76,8 @@ without touching other routing objects:
 
 - In1.Cu carries a board-outline GND return zone and In2.Cu the 3V3 plane. A
   separate F.Cu 3V3 pour surrounds the regulator tab. Connector rule areas
-  block vias and foreign pours while permitting the connector footprints,
-  pads, and incoming tracks. Zone filling remains an autorouted-candidate
+  block vias. The boundary connectors also block pours. The USB connector
+  allows pours to preserve the In1.Cu return under both data pins. Zone filling remains an autorouted-candidate
   step.
 - Every captured decoupling capacitor gets a bounded supply connection and a
   ground-plane via within 4 mm. Local PHY and power-entry routes use direct
@@ -92,7 +92,8 @@ without touching other routing objects:
   skew is at most 7 mm from the receptacle to the terminators and 4 mm from
   the terminators to the RP2040. Pair spacing changes axis at
   horizontal/vertical turns rather than translating both nets into collinear
-  copper.
+  copper. J2 sits at x = 5.85 mm to leave room for VBUS and CC2 inside
+  the 0.30 mm board-edge clearance. Check mating access before fabrication.
 
 `python -m design.ci_layout` audits the committed board against these rules
 using the capture-path placement map. `tests/test_ci_layout.py` adds mutation
@@ -105,9 +106,9 @@ items. These numbers describe the unrouted placement, not a fabrication
 candidate.
 
 With the critical copper generated, `python -m design.ci_layout` reports zero
-issues. The current real-KiCad baseline is 275 violations: 112 silk overlap,
+issues. The current real-KiCad baseline is 259 violations: 112 silk overlap,
 90 silk-over-copper, 47 dangling-via warnings while the planes remain unfilled,
-11 copper-edge clearance, 11 other clearance, and four hole clearance. The same
+one silk-edge clearance, five copper clearance, and four hole clearance. The same
 499 unconnected items remain for general autorouting.
 This is the optimization baseline, not a fabrication release.
 
