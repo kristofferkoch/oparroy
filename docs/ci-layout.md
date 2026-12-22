@@ -32,6 +32,33 @@ large-board fee threshold described in
 The compact sketch passes the same containment and overlap checks and remains
 a placement starting point, not a routed fabrication release.
 
+## Autorouting round trip
+
+`boards/ci/freeroute.py` exports the placed board through pcbnew, runs the
+nix-provisioned Freerouting with its GUI and Java display access disabled and one
+optimizer thread, and imports the returned session into a separate candidate:
+
+```sh
+python boards/ci/freeroute.py
+```
+
+The default input is `boards/ci/oparroy-ci.kicad_pcb`; the default output is
+`boards/ci/oparroy-ci-autorouted.kicad_pcb`. Use `--output` to choose another
+candidate, `--passes` to bound routing effort, and `--timeout` to bound the
+router process. DSN and SES intermediates are temporary. The command byte-checks
+the input throughout the round trip and atomically replaces only the candidate
+after a successful SES import.
+
+A nonzero router exit, a missing or empty SES, or a KiCad export/import failure
+leaves the candidate untouched and reports the failure. After saving, the command
+reloads the candidate and reports KiCad's unconnected pad-pair count. An
+incomplete route keeps its candidate for inspection and exits nonzero.
+
+`tests/test_ci_freerouting.py` exercises the real round trip on the two-pad
+`tests/fixtures/freerouting-fixture.kicad_pcb`. Its negative controls cover an
+unrouted session, a failing router process, and rejection of an output path that
+aliases the input.
+
 ## Scan-chain mapping freedom
 
 The scan chain's logical signals do not require a particular physical stage
