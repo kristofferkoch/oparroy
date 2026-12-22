@@ -89,6 +89,9 @@ def test_unrouted_session_reports_unconnected_pads(tmp_path: Path) -> None:
         "import shutil\n"
         "import sys\n"
         "assert '--gui.enabled=false' in sys.argv\n"
+        "assert '--router.fanout.max_passes=1' in sys.argv\n"
+        "assert '--router.optimizer.enabled=false' in sys.argv\n"
+        "assert '--router.autorouter.max_passes=4' in sys.argv\n"
         "assert os.environ['JAVA_TOOL_OPTIONS'] == '-Djava.awt.headless=true'\n"
         "assert os.environ['DISPLAY'] == ''\n"
         "assert os.environ['WAYLAND_DISPLAY'] == ''\n"
@@ -156,6 +159,8 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     assert source.read_bytes() == before
     score = json.loads((folder / "score.json").read_text())
     assert score["router"] is None
+    assert "${KIPRJMOD}/Oparroy.pretty" in (folder / "fp-lib-table").read_text()
+    assert list((folder / "Oparroy.pretty").glob("*.kicad_mod"))
     board = pcbnew.LoadBoard(str(folder / source.name))
     connectivity = board.GetConnectivity()
     connectivity.RecalculateRatsnest()
@@ -196,7 +201,9 @@ def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
     router = _executable(
         tmp_path / "empty-router",
         "#!/usr/bin/env python3\n"
-        "import pathlib, shutil, sys\n"
+        "import os, pathlib, shutil, sys\n"
+        "assert '--router.autorouter.max_items=64' in sys.argv\n"
+        "print('router finished')\n"
         "dsn = pathlib.Path(sys.argv[sys.argv.index('-de') + 1]).read_text()\n"
         "assert '(type fix)' in dsn and '(type route)' not in dsn\n"
         f"shutil.copyfile({str(session)!r}, sys.argv[sys.argv.index('-do') + 1])\n",
@@ -211,9 +218,12 @@ def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
             passes=1,
             timeout=30,
             lock_existing=True,
+            max_items=64,
+            log=tmp_path / "router.log",
         )
         > 0
     )
+    assert "router finished" in (tmp_path / "router.log").read_text()
     before = parse_board(source.read_text())
     after = parse_board(candidate.read_text())
     assert before.segments
