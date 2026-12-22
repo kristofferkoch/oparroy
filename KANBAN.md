@@ -33,7 +33,6 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T43[T43 routing constraints + critical routes] --> T44[T44 autorouted CI baseline]
     T44 --> T45[T45 LLM-guided CI layout optimization]
     T45 --> T10c[T10c CI layout release + fab]
     T10c --> T12[T12 test-hw harness]
@@ -45,15 +44,14 @@ ______________________________________________________________________
 
 ## Next
 
-- **T43 — CI routing constraints + critical routes.** *Shape:
-  implementation.* Turn the 4-layer board's routing decisions into
-  KiCad data and deterministic geometry before general autorouting:
-  net classes, stackup and return-path zones, connector keepouts,
-  decoupling and PHY local routes, the RP2040 USB differential pair,
-  and power entry. Make `boards/ci/grid-layout.py` satisfy the existing
-  §7 placement contracts — short boundary-node tap stubs, TVS adjacency
-  at the boundary connector — and record the baseline KiCad DRC and
-  `layout_check` results. **Blocked by:** — · **Unblocks:** T44
+- **T44 — CI autorouted baseline + scoreboard.** *Shape: implementation.*
+  Route the deterministic placement through the KiCad/Freerouting round
+  trip under the critical-route constraints, fill zones, and emit a
+  separate candidate board plus its score: KiCad DRC JSON, `layout_check`
+  issues, unconnected pads, via count, per-net copper length, USB pair
+  skew, and SVG review renders. The repeatable route-and-report command
+  records the router settings and remaining violations as the input to
+  LLM-guided iteration. **Blocked by:** — · **Unblocks:** T45
 - **T22b — Node board fab.** *Shape: chore — needs a human.* Split
   from T22: everything past the settled design. BAT54S verified
   2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
@@ -177,14 +175,6 @@ ______________________________________________________________________
   arithmetic. Extends the T8 check machinery (the ports' limit ranges
   already carry an optional current interval). **Blocked by:** — ·
   **Unblocks:** —
-- **T44 — CI autorouted baseline + scoreboard.** *Shape: implementation.*
-  Route the deterministic placement through the KiCad/Freerouting round
-  trip under the critical-route constraints, fill zones, and emit a
-  separate candidate board plus its score: KiCad DRC JSON, `layout_check`
-  issues, unconnected pads, via count, per-net copper length, USB pair
-  skew, and SVG review renders. The repeatable route-and-report command
-  records the router settings and remaining violations as the input to
-  LLM-guided iteration. **Blocked by:** T43 · **Unblocks:** T45
 - **T45 — CI LLM-guided layout optimization.** *Shape: implementation.*
   Use the baseline reports and renders to iterate
   `boards/ci/grid-layout.py`, critical geometry, and router settings.

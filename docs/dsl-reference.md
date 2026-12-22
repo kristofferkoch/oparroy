@@ -371,7 +371,12 @@ hierarchical sheet's footprints are exactly the capture's parts for
 that sheet, derived by `sheet_parts_rules`) and `ChannelizationRule`
 (`ChannelInstance`; replicated instances of one subcircuit place their
 footprints congruently — one translation plus a right-angle rotation —
-derived by `channelization_rules`) (`layout_check.py`). `PcbSpec`
+derived by `channelization_rules`). Critical-copper contracts:
+`ShortRouteRule` (shortest pad-to-pad copper path), `DecouplingRule`
+(supply path plus a nearby ground-plane via), `CopperZoneRule`,
+`ConnectorKeepoutRule`, and `DifferentialPairRule` (edge-to-edge gap,
+length skew, and an uninterrupted reference zone) (`layout_check.py`).
+`PcbSpec`
 (`StackupLayer`, `NetClassSpec`, `BoardMinimums`, `Keepout`) feeds
 `emit_pcb` / `emit_project`, the constraint-skeleton emitters that seed
 a board (`pcb_emit.py`; `PcbSpecError`). `pcb_merge.py`

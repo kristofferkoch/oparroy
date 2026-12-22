@@ -17,20 +17,27 @@ center carries the supervisor, power, debug trees, and aux/observe registers.
 The bottom row mirrors local X coordinates but stays on the front side.
 
 The script replaces the board's single rectangular Edge.Cuts outline and owns
-the ``grid-layout`` documentation group. Existing scan-plane labels follow
-their footprints. Nets, reference designators, footprint layers, project
-settings, tracks, and zones are otherwise untouched. Save manual work before
-running in place; re-running is deterministic.
+the ``grid-layout`` documentation group and ``critical-routes`` tracks, vias,
+and zones. Existing scan-plane labels follow their footprints. Nets, reference
+designators, footprint layers, project settings, and routing objects outside
+those groups are otherwise untouched. Save manual work before running in place;
+re-running is deterministic.
 """
 
 from __future__ import annotations
 
 import argparse
+import heapq
+import itertools
 import json
+import math
+import subprocess
 import sys
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pcbnew
 
@@ -41,7 +48,14 @@ _TILE_HEIGHT = 55.0
 _BOARD_MARGIN = 10.0
 _CENTER_Y = 65.0
 _GROUP_NAME = "grid-layout"
+_ROUTING_GROUP_NAME = "critical-routes"
 _TEXT_MM = 1.5
+_ROUTE_UUID_NS = uuid.uuid5(uuid.NAMESPACE_URL, "https://oparroy.koch.no/ci/routes")
+_ROUTE_GRID_MM = 0.25
+_ROUTE_NODE_LIMIT = 50_000
+_MIN_ROUTE_POINTS = 2
+_CLEARANCE_PROBE_LIMIT_MM = 0.01
+_COORDINATE_TOLERANCE_MM = 0.001
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +63,9 @@ class _Point:
     x: float
     y: float
     angle: float = 0.0
+
+    def distance(self, other: _Point) -> float:
+        return math.hypot(self.x - other.x, self.y - other.y)
 
 
 class _Layout:
@@ -100,7 +117,9 @@ class _Layout:
             raise RuntimeError(msg)
 
 
-def _tile_layout(layout: _Layout, tile: int, column: int, *, bottom: bool) -> None:
+def _tile_layout(  # noqa: PLR0915 — explicit deterministic part slots
+    layout: _Layout, tile: int, column: int, *, bottom: bool
+) -> None:
     root = f"T{tile}"
     ox = _BOARD_MARGIN + column * _TILE_WIDTH
     oy = _BOARD_MARGIN if not bottom else _CENTER_Y + 50.0
@@ -131,8 +150,12 @@ def _tile_layout(layout: _Layout, tile: int, column: int, *, bottom: bool) -> No
     place(f"{root}/PHY1/Rat", 18.0, 28.0)
     place(f"{root}/PHY1/Rbr", 4.0, 33.0)
     place(f"{root}/PHY1/Rbt", 18.0, 33.0)
-    optional(f"{root}/PHY1/Dar", 11.0, 23.0)
-    optional(f"{root}/PHY1/Dbt", 18.0, 23.0)
+    if tile == 0:
+        place(f"{root}/PHY1/Rsel", 14.0, 46.0)
+        place(f"{root}/PHY1/Rth2", 9.0, 43.0)
+        place(f"{root}/PHY1/Rth1", 13.0, 40.0)
+    optional(f"{root}/PHY1/Dar", 2.0, 21.0)
+    optional(f"{root}/PHY1/Dbt", 6.0, 21.0)
     phy_rest = sorted(
         path
         for path in layout.parts
@@ -145,14 +168,33 @@ def _tile_layout(layout: _Layout, tile: int, column: int, *, bottom: bool) -> No
         transform=lambda p: point(p.x, p.y, p.angle),
     )
 
-    fi_parts = sorted(path for path in layout.parts if path.startswith(f"{root}/FI1/"))
+    if tile == 0:
+        place(f"{root}/FI1/SWAB", 37.0, 50.0)
+        place(f"{root}/FI1/SWKA", 54.0, 51.0)
+        place(f"{root}/FI1/SWWD", 54.0, 43.0)
+        place(f"{root}/FI1/SWBV", 54.0, 38.0)
+    fi_parts = sorted(
+        path
+        for path in layout.parts
+        if path.startswith(f"{root}/FI1/") and path not in layout.placed
+    )
     layout.grid(
         fi_parts,
         xs=[36.0, 42.0, 48.0, 54.0],
         ys=[23.0, 27.0, 31.0, 35.0, 39.0, 43.0],
         transform=lambda p: point(p.x, p.y, p.angle),
     )
-    watchdog = sorted(path for path in layout.parts if path.startswith(f"{root}/WD1/"))
+    if tile == 0:
+        place(f"{root}/WD1/Cs", 15.0, 48.0)
+        place(f"{root}/WD1/Cp", 15.0, 43.0)
+        place(f"{root}/WD1/D1", 22.0, 58.0)
+        place(f"{root}/WD1/Rb", 27.0, 43.0)
+        place(f"{root}/WD1/Rs", 20.0, 43.0)
+    watchdog = sorted(
+        path
+        for path in layout.parts
+        if path.startswith(f"{root}/WD1/") and path not in layout.placed
+    )
     layout.grid(
         watchdog,
         xs=[23.0, 27.5, 31.5],
@@ -179,7 +221,7 @@ def _tile_layout(layout: _Layout, tile: int, column: int, *, bottom: bool) -> No
     layout.grid(
         pulls,
         xs=[21.0 + 4.5 * index for index in range(7)],
-        ys=[51.0],
+        ys=[54.0],
         transform=lambda p: point(p.x, p.y, 90.0),
     )
 
@@ -208,27 +250,41 @@ def _center_layout(layout: _Layout) -> None:
 
     layout.place("J0", point(12.0, 75.0, 90.0))
     layout.place("PWR/J1", point(5.0, 108.0, 90.0))
-    layout.place("PWR/U1", point(22.0, 102.0))
-    layout.place("PWR/Cin", point(18.0, 94.0))
-    layout.place("PWR/Cout", point(27.0, 94.0))
-    layout.place("PWR/Rcc1", point(18.0, 111.0))
-    layout.place("PWR/Rcc2", point(27.0, 111.0))
+    layout.place("PWR/U1", point(22.0, 103.0))
+    layout.place("PWR/Cin", point(14.0, 100.0))
+    layout.place("PWR/Cout", point(30.0, 100.0))
+    layout.place("PWR/Rcc1", point(14.0, 112.0))
+    layout.place("PWR/Rcc2", point(10.0, 96.0))
 
     sup_fi = sorted(path for path in layout.parts if path.startswith("SUP/FI1/"))
-    layout.grid(sup_fi, xs=[34.0, 40.0, 46.0], ys=[72.0, 80.0, 88.0, 96.0])
-    layout.place("SUP/U1", point(66.0, 90.0))
-    layout.place("SUP/U2", point(79.0, 90.0))
-    layout.place("SUP/X1", point(79.0, 101.0))
-    sup_caps = sorted(
-        path
-        for path in layout.parts
-        if path.startswith("SUP/C") and "/" not in path[len("SUP/") :]
-    )
-    layout.grid(
-        sup_caps,
-        xs=[56.0, 61.0, 66.0, 71.0, 76.0, 81.0, 86.0],
-        ys=[72.0, 110.0],
-    )
+    layout.grid(sup_fi, xs=[34.0, 40.0, 46.0], ys=[78.0, 86.0, 94.0, 102.0])
+    layout.place("SUP/U1", point(45.0, 52.5, 270.0))
+    layout.place("SUP/U2", point(90.0, 58.0))
+    layout.place("SUP/X1", point(90.0, 68.0))
+    layout.place("SUP/R6", point(51.0, 46.5))
+    layout.place("SUP/R7", point(51.0, 50.5))
+    layout.place("SUP/Rat", point(50.0, 72.0))
+    layout.place("SUP/Rbr", point(54.0, 76.0))
+    layout.place("SUP/Rar", point(58.0, 72.0))
+    layout.place("SUP/Rbt", point(62.0, 76.0))
+    layout.place("SUP/Dat", point(12.0, 84.0))
+    layout.place("SUP/Dbr", point(16.0, 84.0))
+    sup_caps = {
+        "C_adc": (32.0, 48.0),
+        "C_dvdd23": (60.0, 56.0),
+        "C_dvdd50": (56.0, 44.0),
+        "C_io1": (33.0, 58.0),
+        "C_io10": (37.0, 58.0),
+        "C_io22": (41.0, 68.0),
+        "C_io33": (66.0, 58.0),
+        "C_io42": (62.0, 66.0),
+        "C_io49": (53.0, 54.0),
+        "C_usb": (56.0, 50.0),
+        "C_vreg_in": (58.0, 52.0),
+        "C_vreg_out": (52.0, 60.0),
+    }
+    for cap, (x, y) in sup_caps.items():
+        layout.place(f"SUP/{cap}", point(x, y))
     sup_rest = sorted(
         path
         for path in layout.parts
@@ -254,7 +310,7 @@ def _center_layout(layout: _Layout) -> None:
     for index, stage in enumerate(("AUX0", "AUX1", "AUX2", "OBS0", "OBS1")):
         x = 168.0 + 12.0 * index
         layout.place(f"PLANE/{stage}/U1", point(x, 73.0))
-        layout.place(f"PLANE/{stage}/C1", point(x, 82.0))
+        layout.place(f"PLANE/{stage}/C1", point(x, 80.0))
         prefixes = {
             "AUX0": ("PLANE/R_SUP_", "PLANE/R_SWIO_A0", "PLANE/R_SWIO_A1"),
             "AUX1": (
@@ -408,17 +464,830 @@ def _validate(board: pcbnew.BOARD) -> None:
         raise RuntimeError(msg)
 
 
+def _via_dimensions(net: str) -> tuple[float, float]:
+    if net in {"3V3", "5V", "UNREG"}:
+        return 0.6, 0.3
+    if net == "GND":
+        return 0.6, 0.3
+    if net == "SUP/dvdd" or net.endswith("/3V3N"):
+        return 0.45, 0.2
+    return 0.45, 0.2
+
+
+def _routing_group(board: pcbnew.BOARD) -> tuple[pcbnew.PCB_GROUP, list[pcbnew.ZONE]]:
+    group = next(
+        (g for g in board.Groups() if g.GetName() == _ROUTING_GROUP_NAME), None
+    )
+    if group is not None:
+        board.Remove(group)
+    zones = list(board.Zones())
+    group = pcbnew.PCB_GROUP(board)
+    group.SetName(_ROUTING_GROUP_NAME)
+    group.SetUuid(pcbnew.KIID(str(uuid.uuid5(_ROUTE_UUID_NS, "group"))))
+    board.Add(group)
+    return group, zones
+
+
+def _point_segment_distance(point: _Point, start: _Point, end: _Point) -> float:
+    dx, dy = end.x - start.x, end.y - start.y
+    length2 = dx * dx + dy * dy
+    if length2 == 0:
+        return math.hypot(point.x - start.x, point.y - start.y)
+    fraction = ((point.x - start.x) * dx + (point.y - start.y) * dy) / length2
+    fraction = max(0.0, min(1.0, fraction))
+    return math.hypot(
+        point.x - start.x - fraction * dx, point.y - start.y - fraction * dy
+    )
+
+
+def _orientation(a: _Point, b: _Point, c: _Point) -> float:
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+
+def _segments_cross(a: _Point, b: _Point, c: _Point, d: _Point) -> bool:
+    o1, o2 = _orientation(a, b, c), _orientation(a, b, d)
+    o3, o4 = _orientation(c, d, a), _orientation(c, d, b)
+    if o1 * o2 < 0 and o3 * o4 < 0:
+        return True
+
+    def on_segment(start: _Point, end: _Point, point: _Point) -> bool:
+        return min(start.x, end.x) <= point.x <= max(start.x, end.x) and min(
+            start.y, end.y
+        ) <= point.y <= max(start.y, end.y)
+
+    return (
+        (o1 == 0 and on_segment(a, b, c))
+        or (o2 == 0 and on_segment(a, b, d))
+        or (o3 == 0 and on_segment(c, d, a))
+        or (o4 == 0 and on_segment(c, d, b))
+    )
+
+
+def _segment_distance(a: _Point, b: _Point, c: _Point, d: _Point) -> float:
+    if _segments_cross(a, b, c, d):
+        return 0.0
+    return min(
+        _point_segment_distance(a, c, d),
+        _point_segment_distance(b, c, d),
+        _point_segment_distance(c, a, b),
+        _point_segment_distance(d, a, b),
+    )
+
+
+class _Routing:
+    def __init__(self, board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
+        self.board = board
+        self.parts = {
+            path: board.FindFootprintByReference(ref) for ref, path in mapping.items()
+        }
+        self.group, self.zones = _routing_group(board)
+        self.serial = 0
+        self.pad_obstacles = [
+            (
+                pad.GetNetname(),
+                pcbnew.ToMM(box.GetLeft()),
+                pcbnew.ToMM(box.GetTop()),
+                pcbnew.ToMM(box.GetRight()),
+                pcbnew.ToMM(box.GetBottom()),
+            )
+            for footprint in self.board.GetFootprints()
+            for pad in footprint.Pads()
+            if (box := pad.GetBoundingBox()) is not None
+        ]
+        self.track_obstacles = [
+            (
+                track.GetNetname(),
+                _Point(
+                    pcbnew.ToMM(track.GetStart().x), pcbnew.ToMM(track.GetStart().y)
+                ),
+                _Point(pcbnew.ToMM(track.GetEnd().x), pcbnew.ToMM(track.GetEnd().y)),
+                pcbnew.ToMM(track.GetWidth()),
+                track.GetLayer(),
+            )
+            for track in self.board.GetTracks()
+            if track.GetLayer() in (pcbnew.F_Cu, pcbnew.B_Cu)
+        ]
+        self.active_pads = self.pad_obstacles
+        self.active_tracks = self.track_obstacles
+
+    @staticmethod
+    def vector(point: _Point) -> pcbnew.VECTOR2I:
+        return pcbnew.VECTOR2I(pcbnew.FromMM(point.x), pcbnew.FromMM(point.y))
+
+    def stamp(self, item: pcbnew.BOARD_ITEM, key: str) -> None:
+        self.serial += 1
+        item.SetUuid(
+            pcbnew.KIID(str(uuid.uuid5(_ROUTE_UUID_NS, f"{self.serial}/{key}")))
+        )
+        self.board.Add(item)
+        self.group.AddItem(item)
+
+    def segment(
+        self,
+        net: str,
+        start: _Point,
+        end: _Point,
+        width: float = 0.2,
+        layer: int = pcbnew.F_Cu,
+    ) -> None:
+        if start == end:
+            return
+        track = pcbnew.PCB_TRACK(self.board)
+        track.SetStart(self.vector(start))
+        track.SetEnd(self.vector(end))
+        track.SetWidth(pcbnew.FromMM(width))
+        track.SetLayer(layer)
+        track.SetNetCode(self.board.FindNet(net).GetNetCode())
+        key = f"track/{net}/{start}/{end}/{width}"
+        self.stamp(track, key)
+        obstacle = net, start, end, width, layer
+        self.track_obstacles.append(obstacle)
+        if self.active_tracks is not self.track_obstacles:
+            self.active_tracks.append(obstacle)
+
+    def polyline(
+        self,
+        net: str,
+        points: list[_Point],
+        width: float = 0.2,
+        layer: int = pcbnew.F_Cu,
+    ) -> None:
+        for start, end in itertools.pairwise(points):
+            self.segment(net, start, end, width, layer)
+
+    def via(self, at: _Point, net: str = "GND") -> None:
+        for existing in self.board.GetTracks():
+            if (
+                isinstance(existing, pcbnew.PCB_VIA)
+                and existing.GetNetname() == net
+                and math.hypot(
+                    at.x - pcbnew.ToMM(existing.GetPosition().x),
+                    at.y - pcbnew.ToMM(existing.GetPosition().y),
+                )
+                < _COORDINATE_TOLERANCE_MM
+            ):
+                return
+        via = pcbnew.PCB_VIA(self.board)
+        via.SetPosition(self.vector(at))
+        via.SetViaType(pcbnew.VIATYPE_THROUGH)
+        diameter, drill = _via_dimensions(net)
+        via.SetWidth(pcbnew.FromMM(diameter))
+        via.SetDrill(pcbnew.FromMM(drill))
+        via.SetLayerPair(pcbnew.F_Cu, pcbnew.In1_Cu)
+        via.SetNetCode(self.board.FindNet(net).GetNetCode())
+        self.stamp(via, f"via/{net}/{at}")
+        obstacle = net, at, at, diameter, -1
+        self.track_obstacles.append(obstacle)
+        if self.active_tracks is not self.track_obstacles:
+            self.active_tracks.append(obstacle)
+
+    def zone(
+        self,
+        name: str,
+        net: str | None,
+        layers: list[int],
+        points: list[_Point],
+        *,
+        keepout: bool = False,
+    ) -> None:
+        zone = next(
+            (item for item in self.zones if item.GetZoneName() == name),
+            None,
+        )
+        fresh = zone is None
+        if fresh:
+            zone = pcbnew.ZONE(self.board)
+        else:
+            self.serial += 1
+            zone.Outline().RemoveAllContours()
+        layer_set = pcbnew.LSET()
+        for layer in layers:
+            layer_set.addLayer(layer)
+        zone.SetLayerSet(layer_set)
+        zone.SetZoneName(name)
+        zone.SetNetCode(0 if net is None else self.board.FindNet(net).GetNetCode())
+        zone.SetIsRuleArea(keepout)
+        zone.SetDoNotAllowTracks(False)  # noqa: FBT003 — pcbnew API
+        zone.SetDoNotAllowVias(keepout)
+        zone.SetDoNotAllowPads(False)  # noqa: FBT003 — pcbnew API
+        zone.SetDoNotAllowZoneFills(keepout)
+        zone.SetDoNotAllowFootprints(False)  # noqa: FBT003 — pcbnew API
+        for point in points:
+            zone.AppendCorner(self.vector(point), -1)
+        if fresh:
+            self.stamp(zone, f"zone/{name}")
+
+    def pads(self, path: str, net: str) -> list[_Point]:
+        footprint = self.parts[path]
+        return [
+            _Point(pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y))
+            for pad in footprint.Pads()
+            if pad.GetNetname() == net
+        ]
+
+    def clear(  # noqa: PLR0913 — layer and pad policy are geometry inputs
+        self,
+        net: str,
+        start: _Point,
+        end: _Point,
+        width: float,
+        layer: int = pcbnew.F_Cu,
+        *,
+        physical_pads: bool = False,
+    ) -> bool:
+        clearance = 0.15
+        extra = (
+            0.0 if physical_pads or width <= _CLEARANCE_PROBE_LIMIT_MM else clearance
+        )
+        pad_expansion = width / 2 + extra - 0.001
+        track_expansion = clearance + width / 2 - 0.001
+        pad_obstacles = self.active_pads if layer == pcbnew.F_Cu else ()
+        for pad_net, left, top, right, bottom in pad_obstacles:
+            if pad_net == net:
+                continue
+            rectangle = [
+                _Point(left - pad_expansion, top - pad_expansion),
+                _Point(right + pad_expansion, top - pad_expansion),
+                _Point(right + pad_expansion, bottom + pad_expansion),
+                _Point(left - pad_expansion, bottom + pad_expansion),
+            ]
+            if all(
+                left - pad_expansion <= point.x <= right + pad_expansion
+                and top - pad_expansion <= point.y <= bottom + pad_expansion
+                for point in (start, end)
+            ):
+                return False
+            if any(
+                _segment_distance(start, end, corner, rectangle[(index + 1) % 4]) == 0
+                for index, corner in enumerate(rectangle)
+            ):
+                return False
+        for (
+            other_net,
+            other_start,
+            other_end,
+            other_width,
+            other_layer,
+        ) in self.active_tracks:
+            if other_net == net or other_layer not in (layer, -1):
+                continue
+            required = track_expansion + other_width / 2
+            if _segment_distance(start, end, other_start, other_end) < required:
+                return False
+        return True
+
+    @staticmethod
+    def grid_cells(point: _Point) -> list[tuple[int, int]]:
+        x, y = point.x / _ROUTE_GRID_MM, point.y / _ROUTE_GRID_MM
+        return [
+            (cx, cy)
+            for cx in sorted({math.floor(x), math.ceil(x)})
+            for cy in sorted({math.floor(y), math.ceil(y)})
+        ]
+
+    def grid_moves(
+        self,
+        net: str,
+        current: tuple[int, int],
+        width: float,
+        bounds: tuple[int, int, int, int],
+        layer: int,
+    ) -> list[tuple[int, int]]:
+        grid = _ROUTE_GRID_MM
+        xmin, xmax, ymin, ymax = bounds
+        moves = []
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            following = current[0] + dx, current[1] + dy
+            if not (xmin <= following[0] <= xmax and ymin <= following[1] <= ymax):
+                continue
+            a = _Point(current[0] * grid, current[1] * grid)
+            b = _Point(following[0] * grid, following[1] * grid)
+            if self.clear(net, a, b, width, layer):
+                moves.append(following)
+        return moves
+
+    def grid_path(
+        self, net: str, start: _Point, end: _Point, width: float, layer: int
+    ) -> list[_Point]:
+        grid = _ROUTE_GRID_MM
+        targets = set(self.grid_cells(end))
+        margin = 12
+        xmin = math.floor((min(start.x, end.x) - margin) / grid)
+        xmax = math.ceil((max(start.x, end.x) + margin) / grid)
+        ymin = math.floor((min(start.y, end.y) - margin) / grid)
+        ymax = math.ceil((max(start.y, end.y) + margin) / grid)
+        counter = itertools.count()
+        queue: list[tuple[float, int, tuple[int, int]]] = []
+        costs: dict[tuple[int, int], float] = {}
+        previous: dict[tuple[int, int], tuple[int, int]] = {}
+        for source in self.grid_cells(start):
+            point = _Point(source[0] * grid, source[1] * grid)
+            cost = start.distance(point)
+            if self.clear(net, start, point, width, layer):
+                costs[source] = cost
+                heapq.heappush(queue, (cost, next(counter), source))
+        goal = None
+        visited = 0
+        while queue and visited < _ROUTE_NODE_LIMIT:
+            _, _, current = heapq.heappop(queue)
+            visited += 1
+            if current in targets:
+                point = _Point(current[0] * grid, current[1] * grid)
+                if self.clear(net, point, end, width, layer):
+                    goal = current
+                    break
+            bounds = xmin, xmax, ymin, ymax
+            for following in self.grid_moves(net, current, width, bounds, layer):
+                cost = costs[current] + grid
+                if cost < costs.get(following, math.inf):
+                    costs[following] = cost
+                    previous[following] = current
+                    heuristic = (
+                        min(
+                            abs(following[0] - target[0])
+                            + abs(following[1] - target[1])
+                            for target in targets
+                        )
+                        * grid
+                    )
+                    heapq.heappush(queue, (cost + heuristic, next(counter), following))
+        if goal is None:
+            msg = f"no clear local route for {net} from {start} to {end}"
+            raise RuntimeError(msg)
+        cells = [goal]
+        while cells[-1] in previous:
+            cells.append(previous[cells[-1]])
+        cells.reverse()
+        return [start, *(_Point(x * grid, y * grid) for x, y in cells), end]
+
+    @staticmethod
+    def simplified(points: list[_Point]) -> list[_Point]:
+        result = [points[0]]
+        for index in range(1, len(points) - 1):
+            before, current, after = points[index - 1], points[index], points[index + 1]
+            if _orientation(before, current, after) != 0:
+                result.append(current)
+        result.append(points[-1])
+        return result
+
+    def activate_obstacles(self, start: _Point, end: _Point) -> None:
+        margin = 13.0
+        xmin, xmax = sorted((start.x, end.x))
+        ymin, ymax = sorted((start.y, end.y))
+        xmin, xmax = xmin - margin, xmax + margin
+        ymin, ymax = ymin - margin, ymax + margin
+        self.active_pads = [
+            obstacle
+            for obstacle in self.pad_obstacles
+            if not (
+                obstacle[3] < xmin
+                or obstacle[1] > xmax
+                or obstacle[4] < ymin
+                or obstacle[2] > ymax
+            )
+        ]
+        self.active_tracks = [
+            obstacle
+            for obstacle in self.track_obstacles
+            if not (
+                max(obstacle[1].x, obstacle[2].x) < xmin
+                or min(obstacle[1].x, obstacle[2].x) > xmax
+                or max(obstacle[1].y, obstacle[2].y) < ymin
+                or min(obstacle[1].y, obstacle[2].y) > ymax
+            )
+        ]
+
+    def route(
+        self,
+        net: str,
+        start: _Point,
+        end: _Point,
+        width: float = 0.2,
+        layer: int = pcbnew.F_Cu,
+    ) -> None:
+        self.activate_obstacles(start, end)
+        try:
+            if self.clear(net, start, end, width, layer) or self.clear(
+                net, start, end, width, layer, physical_pads=True
+            ):
+                self.segment(net, start, end, width, layer)
+                return
+            points = self.grid_path(net, start, end, width, layer)
+            self.polyline(net, self.simplified(points), width, layer)
+        finally:
+            self.active_pads = self.pad_obstacles
+            self.active_tracks = self.track_obstacles
+
+    def direct(self, net: str, source: str, target: str, width: float = 0.2) -> None:
+        sources = self.pads(source, net)
+        targets = self.pads(target, net)
+        if not sources or not targets:
+            msg = f"critical route {net} has no pads at {source} / {target}"
+            raise RuntimeError(msg)
+        pairs = sorted(
+            ((a, b) for a in sources for b in targets),
+            key=lambda pair: pair[0].distance(pair[1]),
+        )
+        failure = None
+        for start, end in pairs:
+            try:
+                self.route(net, start, end, width)
+            except RuntimeError as error:
+                failure = error
+            else:
+                return
+        if failure is None:
+            msg = f"no route candidates for {net} at {source} / {target}"
+            raise RuntimeError(msg)
+        raise failure
+
+    def back_direct(
+        self,
+        net: str,
+        source: str,
+        target: str,
+        width: float = 0.2,
+        *,
+        grid: bool = True,
+    ) -> None:
+        sources = self.pads(source, net)
+        targets = self.pads(target, net)
+        pairs = sorted(
+            ((a, b) for a in sources for b in targets),
+            key=lambda pair: pair[0].distance(pair[1]),
+        )
+        failure = None
+        for start, end in pairs:
+            try:
+                self.back_pair(net, start, end, width, grid=grid)
+            except RuntimeError as error:
+                failure = error
+            else:
+                return
+        if failure is None:
+            msg = f"no back-side route candidates for {net} at {source} / {target}"
+            raise RuntimeError(msg)
+        raise failure
+
+    def back_pair(
+        self, net: str, start: _Point, end: _Point, width: float, *, grid: bool
+    ) -> None:
+        offsets = tuple(
+            (dx, dy)
+            for radius in (1.4, 2.0)
+            for dx, dy in ((0.0, -radius), (-radius, 0.0), (0.0, radius), (radius, 0.0))
+        )
+
+        def via_site(point: _Point, escape_width: float) -> _Point:
+            for dx, dy in offsets:
+                candidate = _Point(point.x + dx, point.y + dy)
+                via_width, _ = _via_dimensions(net)
+                clear_of_vias = True
+                for via in self.board.GetTracks():
+                    if not isinstance(via, pcbnew.PCB_VIA):
+                        continue
+                    distance = math.hypot(
+                        candidate.x - pcbnew.ToMM(via.GetPosition().x),
+                        candidate.y - pcbnew.ToMM(via.GetPosition().y),
+                    )
+                    required = (
+                        via_width + pcbnew.ToMM(via.GetWidth(pcbnew.F_Cu))
+                    ) / 2 + 0.15
+                    if distance < required and not (
+                        via.GetNetname() == net and distance < _COORDINATE_TOLERANCE_MM
+                    ):
+                        clear_of_vias = False
+                        break
+                if (
+                    clear_of_vias
+                    and self.clear(
+                        net, candidate, candidate, via_width, physical_pads=True
+                    )
+                    and self.clear(net, candidate, candidate, via_width, pcbnew.B_Cu)
+                    and self.clear(
+                        net, point, candidate, escape_width, physical_pads=True
+                    )
+                ):
+                    return candidate
+            msg = f"no via escape for {net} at {point}"
+            raise RuntimeError(msg)
+
+        start_via, end_via = via_site(start, 0.002), via_site(end, width)
+        if self.clear(net, start, start_via, 0.002):
+            self.segment(net, start, start_via, width)
+        else:
+            self.route(net, start, start_via, width)
+        self.via(start_via, net)
+        if grid:
+            self.route(net, start_via, end_via, width, pcbnew.B_Cu)
+        else:
+            self.segment(net, start_via, end_via, width, pcbnew.B_Cu)
+        self.via(end_via, net)
+        if self.clear(net, end_via, end, 0.002):
+            self.segment(net, end_via, end, width)
+        else:
+            self.route(net, end_via, end, width)
+
+    def ground_via(self, capacitor: str) -> None:
+        ground = self.pads(capacitor, "GND")[0]
+        occupied = [
+            _Point(pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y))
+            for footprint in self.board.GetFootprints()
+            for pad in footprint.Pads()
+            if pad.GetNetname() != "GND"
+        ]
+        occupied.extend(
+            _Point(pcbnew.ToMM(via.GetPosition().x), pcbnew.ToMM(via.GetPosition().y))
+            for via in self.board.GetTracks()
+            if isinstance(via, pcbnew.PCB_VIA)
+        )
+        candidates = [
+            _Point(ground.x + dx, ground.y + dy)
+            for radius in (1.5, 2.0, 2.5, 3.0)
+            for dx, dy in ((0, radius), (0, -radius), (radius, 0), (-radius, 0))
+        ]
+        for candidate in candidates:
+            if not (
+                1.0 < candidate.x < _BOARD_WIDTH - 1.0
+                and 1.0 < candidate.y < _BOARD_HEIGHT - 1.0
+            ):
+                continue
+            if (
+                all(
+                    math.hypot(candidate.x - other.x, candidate.y - other.y) >= 1.0
+                    for other in occupied
+                )
+                and self.clear("GND", candidate, candidate, 0.6, physical_pads=True)
+                and self.clear("GND", candidate, candidate, 0.6, pcbnew.B_Cu)
+                and self.clear("GND", ground, candidate, 0.3, physical_pads=True)
+            ):
+                self.segment("GND", ground, candidate, 0.3)
+                self.via(candidate)
+                return
+        msg = f"no ground-via site within 3 mm of {capacitor}"
+        raise RuntimeError(msg)
+
+    def decoupling(self, capacitor: str, target: str, supply: str) -> None:
+        width = 0.5 if supply in {"3V3", "5V"} else 0.3
+        self.back_direct(
+            supply, capacitor, target, width, grid=capacitor != "SUP/C_vreg_out"
+        )
+        self.ground_via(capacitor)
+
+    def tree(self, net: str, points: list[_Point], width: float = 0.2) -> None:
+        remaining = sorted(set(points), key=lambda point: (point.x, point.y))
+        if len(remaining) < _MIN_ROUTE_POINTS:
+            return
+        connected = [remaining.pop(0)]
+        while remaining:
+            start, end = min(
+                ((a, b) for a in connected for b in remaining),
+                key=lambda pair: math.hypot(
+                    pair[0].x - pair[1].x, pair[0].y - pair[1].y
+                ),
+            )
+            self.route(net, start, end, width)
+            connected.append(end)
+            remaining.remove(end)
+
+
+def _rect(x1: float, y1: float, x2: float, y2: float) -> list[_Point]:
+    return [_Point(x1, y1), _Point(x2, y1), _Point(x2, y2), _Point(x1, y2)]
+
+
+def _add_zones(routing: _Routing) -> None:
+    all_layers = [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
+    board_outline = _rect(0.5, 0.5, _BOARD_WIDTH - 0.5, _BOARD_HEIGHT - 0.5)
+    routing.zone("ground-return", "GND", [pcbnew.In1_Cu], board_outline)
+    routing.zone("board-3v3", "3V3", [pcbnew.In2_Cu], board_outline)
+    routing.zone(
+        "regulator-thermal-tab",
+        "3V3",
+        [pcbnew.F_Cu],
+        _rect(10.0, 90.0, 36.0, 114.0),
+    )
+    for name, rectangle in (
+        ("boundary-supervisor-keepout", _rect(4.0, 67.0, 22.0, 85.0)),
+        ("boundary-tile-keepout", _rect(6.0, 15.0, 24.0, 32.0)),
+        ("usb-connector-keepout", _rect(0.5, 100.0, 10.0, 116.0)),
+    ):
+        routing.zone(name, None, all_layers, rectangle, keepout=True)
+
+
+def _add_decoupling(routing: _Routing) -> None:
+    for tile in range(8):
+        for cap in ("C1", "C2"):
+            routing.decoupling(f"T{tile}/{cap}", f"T{tile}/U1", f"T{tile}/3V3N")
+        for cap, target in (("CIM", "UIM"), ("CAD1", "UAD"), ("CAD2", "UAD")):
+            path = f"T{tile}/FI1/{cap}"
+            if path in routing.parts:
+                routing.decoupling(path, f"T{tile}/FI1/{target}", "3V3")
+    for stage in (
+        *(f"T{tile}" for tile in range(8)),
+        "AUX0",
+        "AUX1",
+        "AUX2",
+        "OBS0",
+        "OBS1",
+    ):
+        routing.decoupling(f"PLANE/{stage}/C1", f"PLANE/{stage}/U1", "3V3")
+    for cap in (
+        "C_vreg_out",
+        "C_adc",
+        "C_dvdd50",
+        "C_dvdd23",
+        "C_io1",
+        "C_io10",
+        "C_io22",
+        "C_io33",
+        "C_io42",
+        "C_io49",
+        "C_usb",
+        "C_vreg_in",
+        "C_vreg_out",
+    ):
+        supply = "SUP/dvdd" if cap in {"C_dvdd23", "C_dvdd50", "C_vreg_out"} else "3V3"
+        routing.decoupling(f"SUP/{cap}", "SUP/U1", supply)
+    routing.decoupling("PWR/Cin", "PWR/U1", "5V")
+    routing.decoupling("PWR/Cout", "PWR/U1", "3V3")
+
+
+def _add_phy_routes(routing: _Routing) -> None:
+    local_names = (
+        "opa_p",
+        "opa_p_b",
+        "opo",
+        "opa_n",
+        "txa_drv",
+        "txb_drv",
+        "PHY1/txa_sw",
+        "PHY1/sel_sw",
+        "sel",
+    )
+    for tile in range(8):
+        root = f"T{tile}"
+        allowed = (f"{root}/PHY1/", f"{root}/U1", f"{root}/SL1/Rw")
+        nets = {
+            pad.GetNetname()
+            for path, footprint in routing.parts.items()
+            if path.startswith(allowed)
+            for pad in footprint.Pads()
+        }
+        for local in local_names:
+            net = f"{root}/{local}"
+            if net not in nets:
+                continue
+            points = [
+                point
+                for path in allowed
+                if path in routing.parts
+                for point in routing.pads(path, net)
+            ]
+            routing.tree(net, points)
+    for net, tvs, resistor in (
+        ("CABLE_A", "T0/PHY1/Dar", "T0/PHY1/Rar"),
+        ("CABLE_B", "T0/PHY1/Dbt", "T0/PHY1/Rbt"),
+    ):
+        routing.tree(
+            net,
+            routing.pads("T0/J1", net)
+            + routing.pads(tvs, net)
+            + routing.pads(resistor, net),
+        )
+    for net, tvs in (("SEG0_A", "SUP/Dat"), ("SEG0_B", "SUP/Dbr")):
+        routing.tree(net, routing.pads("J0", net) + routing.pads(tvs, net))
+
+
+def _add_tap_routes(routing: _Routing) -> None:
+    for net, source in (
+        ("T0/opo", "T0/U1"),
+        ("T0/opa_p", "T0/U1"),
+        ("SEG1_A", "T0/FI1/SWAB"),
+        ("T0/led_work", "T0/U1"),
+    ):
+        routing.back_direct(net, source, "SUP/U1")
+
+
+def _add_usb_routes(routing: _Routing) -> None:
+    dp = routing.pads("PWR/J1", "USB_DP")
+    dm = routing.pads("PWR/J1", "USB_DM")
+    dp_start = min(dp, key=lambda point: abs(point.y - 108.25))
+    dm_start = min(dm, key=lambda point: abs(point.y - 107.75))
+    routing.polyline("USB_DP", [dp_start, _Point(3.0, dp_start.y), _Point(5.0, 107.65)])
+    routing.polyline("USB_DM", [dm_start, _Point(3.0, dm_start.y), _Point(5.0, 107.3)])
+    routing.polyline(
+        "USB_DP",
+        [
+            _Point(5.0, 107.65),
+            _Point(16.5, 107.65),
+            _Point(28.0, 107.65),
+            _Point(28.0, 108.35),
+            _Point(28.0, 97.5),
+            _Point(28.0, 45.875),
+            _Point(50.6, 45.875),
+        ],
+    )
+    routing.polyline(
+        "USB_DM",
+        [
+            _Point(5.0, 107.3),
+            _Point(28.35, 107.3),
+            _Point(28.35, 97.5),
+            _Point(28.35, 46.225),
+            _Point(49.5, 46.225),
+        ],
+    )
+    routing.polyline("USB_DP", [_Point(50.6, 45.875), _Point(50.175, 46.5)])
+    routing.polyline("USB_DM", [_Point(49.5, 46.225), _Point(50.175, 50.5)])
+    routing.polyline(
+        "SUP/usb_dp_r",
+        [_Point(51.825, 46.5), _Point(50.6, 53.5), _Point(48.4375, 53.5)],
+    )
+    routing.polyline(
+        "SUP/usb_dm_r",
+        [_Point(51.825, 50.5), _Point(50.95, 53.9), _Point(48.4375, 53.9)],
+    )
+
+
+def _add_power_entry(routing: _Routing) -> None:
+    routing.direct("5V", "PWR/J1", "PWR/Cin", 0.5)
+    routing.direct("PWR/cc1", "PWR/J1", "PWR/Rcc1")
+    routing.direct("PWR/cc2", "PWR/J1", "PWR/Rcc2")
+
+
+def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
+    routing = _Routing(board, mapping)
+    _add_zones(routing)
+    _add_usb_routes(routing)
+    _add_power_entry(routing)
+    _add_tap_routes(routing)
+    _add_decoupling(routing)
+    _add_phy_routes(routing)
+
+
+def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
+    board = pcbnew.LoadBoard(str(board_path))
+    group = next(
+        (g for g in board.Groups() if g.GetName() == _ROUTING_GROUP_NAME), None
+    )
+    if group is None:
+        return False
+    items = list(group.GetItems())
+    board.Remove(group)
+    for item in items:
+        if isinstance(item, pcbnew.PCB_TRACK):
+            board.Remove(item)
+    pcbnew.SaveBoard(str(stripped), board)
+    return True
+
+
 def main() -> None:
     """Place a board from its placement map and save the sketch."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("board", nargs="?", type=Path, help="input .kicad_pcb")
     parser.add_argument("--output", type=Path, help="output path (default: in place)")
     parser.add_argument("--map", dest="map_path", type=Path, help="placement-map.json")
+    parser.add_argument("--no-strip", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--strip-output", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     board_path = args.board or Path(__file__).with_name("oparroy-ci.kicad_pcb")
     map_path = args.map_path or board_path.with_name("placement-map.json")
     output_path = args.output or board_path
+    if args.strip_output is not None:
+        if not _strip_critical_routes(board_path, args.strip_output):
+            msg = f"no {_ROUTING_GROUP_NAME} group in {board_path}"
+            raise RuntimeError(msg)
+        return
 
+    if not args.no_strip and _ROUTING_GROUP_NAME in board_path.read_text(
+        encoding="utf-8"
+    ):
+        with TemporaryDirectory() as staging:
+            stripped = Path(staging) / board_path.name
+            subprocess.run(  # noqa: S603 — isolate pcbnew strip teardown
+                [
+                    sys.executable,
+                    str(Path(__file__)),
+                    str(board_path),
+                    "--strip-output",
+                    str(stripped),
+                ],
+                check=True,
+            )
+            subprocess.run(  # noqa: S603 — fresh pcbnew bindings are required
+                [
+                    sys.executable,
+                    str(Path(__file__)),
+                    str(stripped),
+                    "--output",
+                    str(output_path),
+                    "--map",
+                    str(map_path),
+                    "--no-strip",
+                ],
+                check=True,
+            )
+            return
     board = pcbnew.LoadBoard(str(board_path))
     mapping = json.loads(map_path.read_text(encoding="utf-8"))
     board_refs = {footprint.GetReference() for footprint in board.GetFootprints()}
@@ -440,6 +1309,7 @@ def main() -> None:
     _set_outline(board)
     _draw_guides(board)
     _follow_scan_labels(board, mapping)
+    _add_critical_routes(board, mapping)
     _validate(board)
     pcbnew.SaveBoard(str(output_path), board)
     sys.stdout.write(

@@ -133,6 +133,8 @@ def _parse_class(entry: object, assignments: Mapping[str, str]) -> NetClass:
         nets=frozenset(
             net for net, class_name in assignments.items() if class_name == name
         ),
+        diff_pair_width_mm=_opt_number(data, "diff_pair_width", "diff-pair width"),
+        diff_pair_gap_mm=_opt_number(data, "diff_pair_gap", "diff-pair gap"),
     )
 
 

@@ -17,12 +17,17 @@ from oparroy.dsl import (
     ChannelInstance,
     ChannelizationRule,
     Circuit,
+    ConnectorKeepoutRule,
+    CopperZoneRule,
+    DecouplingRule,
+    DifferentialPairRule,
     FootprintSetRule,
     HolePadClearanceRule,
     LayoutRules,
     PartOverHoleRule,
     Project,
     SheetPartsRule,
+    ShortRouteRule,
     Subcircuit,
     TerminalProtectionRule,
     annotation_from_pcb,
@@ -1466,3 +1471,146 @@ def test_node_board_led_slot_clearance_is_not_vacuous() -> None:
             "holds"
         ),
     ]
+
+
+def test_short_route_measures_copper_path() -> None:
+    board = _chain_board(
+        _chain_footprint("U1", 0, 0, "SIG"),
+        _chain_footprint("U2", 8, 6, "SIG"),
+    )
+    board = parse_board(
+        '(kicad_pcb (layers) (net 1 "SIG")'
+        ' (segment (start 0 0) (end 8 0) (width 0.2) (layer "F.Cu") (net 1))'
+        ' (segment (start 8 0) (end 8 6) (width 0.2) (layer "F.Cu") (net 1))'
+        + "".join(
+            (
+                _chain_footprint("U1", 0, 0, "SIG"),
+                _chain_footprint("U2", 8, 6, "SIG"),
+            )
+        )
+        + ")"
+    )
+    rule = ShortRouteRule("local route", "SIG", "U1", "U2", 14)
+    assert check_layout(board, LayoutRules(short_routes=(rule,))) == []
+    assert [
+        i.message
+        for i in check_layout(
+            board,
+            LayoutRules(short_routes=(dataclasses.replace(rule, max_length_mm=13),)),
+        )
+    ] == ["local route: SIG routes 14.00 mm from U1 to U2, over the 13 mm budget"]
+
+
+def test_short_route_rejects_missing_copper() -> None:
+    board = _chain_board(
+        _chain_footprint("U1", 0, 0, "SIG"),
+        _chain_footprint("U2", 8, 6, "SIG"),
+    )
+    rule = ShortRouteRule("local route", "SIG", "U1", "U2", 14)
+    assert [
+        i.message for i in check_layout(board, LayoutRules(short_routes=(rule,)))
+    ] == ["local route: SIG has no copper path from U1 to U2"]
+
+
+def _decoupling_board() -> Board:
+    return parse_board(
+        '(kicad_pcb (layers) (net 1 "3V3") (net 2 "GND")'
+        + _chain_footprint("C1", 0, 0, "3V3", "GND")
+        + _chain_footprint("U1", 5, 0, "3V3", "GND")
+        + ' (segment (start 0 0) (end 5 0) (width 0.3) (layer "F.Cu") (net 1))'
+        + ' (segment (start 0 0) (end 0 2) (width 0.3) (layer "F.Cu") (net 2))'
+        + ' (via (at 0 2) (size 0.6) (drill 0.3) (layers "F.Cu" "In1.Cu") (net 2)))'
+    )
+
+
+def test_decoupling_checks_supply_path_and_ground_via() -> None:
+    rule = DecouplingRule("U1 bypass", "C1", "U1", "3V3")
+    assert check_layout(_decoupling_board(), LayoutRules(decoupling=(rule,))) == []
+    without_via = parse_board(
+        '(kicad_pcb (layers) (net 1 "3V3") (net 2 "GND")'
+        + _chain_footprint("C1", 0, 0, "3V3", "GND")
+        + _chain_footprint("U1", 5, 0, "3V3", "GND")
+        + ' (segment (start 0 0) (end 5 0) (width 0.3) (layer "F.Cu") (net 1)))'
+    )
+    assert [
+        i.message for i in check_layout(without_via, LayoutRules(decoupling=(rule,)))
+    ] == ["U1 bypass: C1 has no GND copper path of at most 4 mm to a plane via"]
+
+
+def test_copper_zone_and_connector_keepout_negative_controls() -> None:
+    board = parse_board(
+        '(kicad_pcb (layers (0 "F.Cu" signal) (1 "In1.Cu" signal))'
+        + _chain_footprint("J1", 5, 5, "SIG")
+        + ' (zone (net_name "GND") (layers "In1.Cu")'
+        " (polygon (pts (xy 0 0) (xy 20 0) (xy 20 20) (xy 0 20))))"
+        ' (zone (net_name "") (layers "F.Cu" "In1.Cu") (keepout)'
+        " (polygon (pts (xy 0 0) (xy 10 0) (xy 10 10) (xy 0 10)))))"
+    )
+    rules = LayoutRules(
+        copper_zones=(CopperZoneRule("return plane", "GND", "In1.Cu", 300),),
+        connector_keepouts=(
+            ConnectorKeepoutRule("connector clearance", "J1", ("F.Cu", "In1.Cu")),
+        ),
+    )
+    assert check_layout(board, rules) == []
+    without_zones = dataclasses.replace(board, zones=())
+    assert [i.message for i in check_layout(without_zones, rules)] == [
+        "return plane: no GND zone on In1.Cu covers at least 300 mm²",
+        "connector clearance: J1 has no keepout covering its anchor on F.Cu, In1.Cu",
+    ]
+
+
+def _usb_board() -> Board:
+    return parse_board(
+        '(kicad_pcb (layers (0 "F.Cu" signal) (1 "In1.Cu" signal))'
+        ' (net 1 "USB_DP") (net 2 "USB_DM")'
+        ' (segment (start 0 0) (end 10 0) (width 0.2) (layer "F.Cu") (net 1))'
+        ' (segment (start 0 0.35) (end 10 0.35) (width 0.2) (layer "F.Cu") (net 2))'
+        ' (zone (net_name "GND") (layers "In1.Cu")'
+        " (polygon (pts (xy -1 -1) (xy 11 -1) (xy 11 1) (xy -1 1)))))"
+    )
+
+
+def test_differential_pair_checks_gap_skew_and_return_plane() -> None:
+    rule = DifferentialPairRule("USB", "USB_DP", "USB_DM", "GND", "In1.Cu", 0.15)
+    assert check_layout(_usb_board(), LayoutRules(differential_pairs=(rule,))) == []
+    skewed = parse_board(
+        '(kicad_pcb (layers (0 "F.Cu" signal) (1 "In1.Cu" signal))'
+        ' (net 1 "USB_DP") (net 2 "USB_DM")'
+        ' (segment (start 0 0) (end 11 0) (width 0.2) (layer "F.Cu") (net 1))'
+        ' (segment (start 0 0.35) (end 10 0.35) (width 0.2) (layer "F.Cu") (net 2))'
+        ' (zone (net_name "GND") (layers "In1.Cu")'
+        " (polygon (pts (xy -1 -1) (xy 12 -1) (xy 12 1) (xy -1 1)))))"
+    )
+    messages = [
+        i.message for i in check_layout(skewed, LayoutRules(differential_pairs=(rule,)))
+    ]
+    assert (
+        "USB: USB_DP has no parallel USB_DM segment at 0.15 ± 0.05 mm on F.Cu"
+        in messages
+    )
+    assert (
+        "USB: differential length skew is 1.00 mm, over the 0.5 mm budget" in messages
+    )
+    assert [
+        i.message
+        for i in check_layout(
+            dataclasses.replace(_usb_board(), zones=()),
+            LayoutRules(differential_pairs=(rule,)),
+        )
+    ] == ["USB: no GND return zone on In1.Cu covers both pairs' copper"]
+
+
+def test_short_route_handles_equal_length_alternatives() -> None:
+    board = parse_board(
+        '(kicad_pcb (layers) (net 1 "SIG")'
+        ' (segment (start 0 0) (end 1 1) (width 0.2) (layer "F.Cu") (net 1))'
+        ' (segment (start 1 1) (end 2 0) (width 0.2) (layer "F.Cu") (net 1))'
+        ' (segment (start 0 0) (end 1 -1) (width 0.2) (layer "F.Cu") (net 1))'
+        ' (segment (start 1 -1) (end 2 0) (width 0.2) (layer "F.Cu") (net 1))'
+        + _chain_footprint("U1", 0, 0, "SIG")
+        + _chain_footprint("U2", 2, 0, "SIG")
+        + ")"
+    )
+    rule = ShortRouteRule("redundant route", "SIG", "U1", "U2", 3)
+    assert check_layout(board, LayoutRules(short_routes=(rule,))) == []
