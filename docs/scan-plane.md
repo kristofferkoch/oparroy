@@ -325,12 +325,9 @@ capture spends no chain bits.
 - **Decoupling:** one 100 nF per stage from the board's C0603 bin;
   quiescent draw of the full plane ≈ 1 mA worst case (13 × 80 µA) —
   noise in the §2.1 rail budget.
-- **Slow observe inputs.** U11.11 reads tile 0's raw `sel` upstream of
-  the optional U45 Schmitt buffer. R108 and C33 give a nominal 470 µs
-  time constant. An unloaded decay from 0.7 to 0.3 times VCC takes
-  about 398 µs. U11.12 sees the switched rail, which can linger near a
-  threshold under backfeed. Check all 16 inputs against the fitted
-  165's transition limits even when firmware delays capture.
+- **Slow observe inputs.** Both watchdog stuffing choices leave the
+  shift register on raw `sel`. See the [observe input screen](#observe-input-screen)
+  before scheduling a capture.
 - **Part picks (inventory-driven, §6):** SOIC-16, HC. Queried
   2026-10-15 against JLCPCB's live parts search:
   **74HC595 = Nexperia 74HC595D,118 (C5947) — Basic tier, $0.1132 @1,
@@ -340,6 +337,52 @@ capture spends no chain bits.
   74HC165 exists in any package, so the board pays one Extended-line
   fee (~$3.07, §6) for its two observe stages. Parts-DB bindings land
   at the CI board capture.
+
+### Observe input screen
+
+Run `python -m boards.ci.observe PATH/TO/oparroy-ci.kicad_pcb`
+with its sibling `placement-map.json` in the dev shell. The
+[checker](../boards/ci/observe.py) compares the solved capture with
+the pads, values and population on the observed nets. It uses KiCad
+connectivity to check every pad on each net, including both lands
+of each measurement shunt pin. Exit 1 flags incomplete copper.
+A zero exit covers the wiring screen only.
+
+Review PCB `02a2af37d6ff` connects all 25 checked nets. The committed
+placement `e593780c891d` leaves all 25 incomplete. Each tile contributes
+three nets. The fourth net on tile 6 runs from Q13 to R234. Its
+observe input reads the tile side of the shunt.
+
+| Receiver | Tiles in pin order | Raw sel pins | Switched rail pins |
+| -------- | ------------------ | ------------ | ------------------ |
+| U11      | 0, 1, 2, 3         | 11, 13, 3, 5 | 12, 14, 4, 6       |
+| U12      | 4, 5, 6, 7         | 11, 13, 3, 5 | 12, 14, 4, 6       |
+
+The [frontend](../design/phy_frontend.py) routes raw `sel` to the
+switch through a fitted bridge or a replacement Schmitt buffer.
+For example, R101 links U11.11 to U46.6. Removing R101 and fitting
+U45 instead puts U11.11 on U45.2 and the selector on U45.4. Only
+the selector sees the buffered edge. The JSON lists both paths
+per tile. It checks the default population and traces the alternate
+pads without assuming buffer dynamics.
+
+Use 0.3–0.7 of 3.3 V as an illustrative band. All eight unloaded
+watchdog decays spend 47 kΩ × 10 nF × ln(7/3) = 398.23 µs in
+that band after the pump stops. Ignore leakage and loading in this
+trial, including differences between the stuffing options. For
+each switched rail, C1 and C2 total 10.1 µF nominal. A constant
+1 mA net discharge crosses 1.32 V in 13.332 ms. At equal load and
+backfeed, a rail inside the band can stay there indefinitely.
+`band_s_balanced` is null because there is no low crossing.
+
+Withhold the observe result while the input is in the band. A fixed
+delay cannot resolve a stall. Scope the register pad and COMMIT
+together through pump loss, recovery and a power cut with active
+neighbours. Verify both edge directions, threshold dwell and stable
+levels across load release before setting a capture delay. The
+[TI alternate](../datasheets/SN74HC165/notes/facts.md) cannot qualify
+the fitted Nexperia part. Fitted input limits, conditioning and valid
+capture times remain open.
 
 ### Scan simulation
 
