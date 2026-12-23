@@ -175,7 +175,7 @@ Placement anchors:
 | ------------------------ | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | T0 control               | `BRK_A`, `SHG_A`, `SHV_A`, `BRK_B`, `SHG_B`, `SHV_B`, `KA_CUT`, `PWR` | `U13` drives the switches and `Q1`; `R15`–`R21` and `R94` provide pull-downs |
 | Watchdog defeat          | `WD_DEFEAT`                                                           | AUX1 drives `U44`; `R64` provides the pull-down                              |
-| Supervisor boundary taps | `opa_p`, `TX_A#b`, `opo`, `led_work`                                  | Direct wires to supervisor GPIO                                              |
+| Supervisor boundary taps | `opa_p`, `TX_A#b`, `opo`, `opa_p_b`                                   | Direct wires to supervisor GPIO                                              |
 | Scan observation         | `sel`, `3V3N`                                                         | `U11`/OBS0 samples T0 alongside T1–T3                                        |
 | Debug leaves             | `swio`, `debug_tx`                                                    | Low-speed connections to the central mux trees                               |
 
@@ -230,7 +230,7 @@ Anneal in this order:
 1. **Close the local loops.** Bring `U43` and the watchdog parts next to
    `U46.S`; place `Q1`, `R94`, `C30`, and `C31` as the power island.
 1. **Add taps before scan wiring.** The `opa_p`, `TX_A#b`, `opo`, and
-   `led_work` stubs should be short and direct. They carry high-speed signals
+   `opa_p_b` stubs should be short and direct. They carry high-speed signals
    or stimulus; do not route them through the 595 cluster.
 1. **Route control last.** Put `U13` and its pull-downs on the inner edge,
    then fan the eight static controls out to their switches. Grouping by
@@ -326,3 +326,79 @@ branches, rather than a star around the MCU.
 | `SUP/FI1/RAV`       | `R68`  | Ring-A input 3V3-shunt 470 Ω     |
 | `SUP/FI1/RBG`       | `R69`  | Ring-B output ground-shunt 470 Ω |
 | `SUP/FI1/RBV`       | `R70`  | Ring-B output 3V3-shunt 470 Ω    |
+
+## Jumper fixture
+
+Use the existing switch lands for a second cable between T0 and T1.
+Run `uv run python -m design.ci_jumpers` to print front-side pad centres
+in mm and the T0 control byte. The check covers net identity and mask
+openings. Inspect clearance to the fitted parts before soldering.
+
+| 3365/10 conductor | T0 end | T1 end | Direction                     |
+| ----------------- | ------ | ------ | ----------------------------- |
+| 5                 | U37.4  | U37.3  | A → T1                        |
+| 7                 | U40.4  | U40.3  | B → T0                        |
+| 4, 6, 8           | GND    | GND    | Returns alongside each signal |
+
+Power down. Use short insulated fine-wire tails to the switch leads,
+anchor the ribbon to the fixture and put removable links in the tails.
+Use U37.2 and U40.2 for nearby ground. Bond the returns at both ends.
+Insulate unused wires, including supplies 1, 3 and 9. Leave the first
+cable on the supervisor–T0 connectors. This exercises signal delay and
+loading with shared PCB ground and power. It omits the second connector
+pair, its protection and the effects of a power-wire break.
+
+1. Keep transmitters idle during reset. Reset closes both switches and
+   parallels the ribbon with the onboard path. Latch **0x09** in T0's
+   slice before traffic. This opens both switches and leaves shunts off.
+   Repeat after every scan reset.
+1. Start with short links. Send distinct patterns each way. Open each
+   link separately and require the corresponding pattern to disappear
+   at the far end. Check A at GPIO9 and B at GPIO11. Restore both and
+   repeat with up to 3 m per segment. Remove both links together for
+   a cable break. Keep 0x09 latched throughout.
+1. Separately, with both cables intact, set T0 to **0x49** to cut
+   keep-alive. Leave watchdog defeat clear and confirm `sel` drops.
+   Measure A through both spans and U46 with the scope at T1. Ring B
+   has no passive bypass. Record this separately from single-break
+   recovery. Stop traffic before clearing the controls.
+
+### Forwarding experiment
+
+Probe RX_A at R96.2, RX_B at R98.2 and `sel` at R101.1. PC1 is the
+unrouted U47.11 lead. PC7 is TP4. TP2 is switched 3V3N and TP3 is
+ground. Probe the local heartbeat at R107.1. Keep leads short and check
+edge shape against an unmodified board.
+
+For an external forwarder, power down and isolate U47.19 and U47.13
+before driving their board nets at U46.1 and R99.1. Verify isolation by
+continuity. Retain both series resistors and the watchdog switch. Keep
+the fixture high impedance during reset and whenever 3V3N is absent.
+
+### Simultaneous activity check
+
+Provision PD7 as GPIO first. Keep PA2 and PD7 floating inputs as required
+by the [comparator](../datasheets/CH32V003/notes/opa.md). Route PA2 to
+EXTI2 and PD7 to EXTI7 in [AFIO](../datasheets/CH32V003/notes/exti-pfic.md).
+Enable rising edges on both. Keep the shared PFIC vector disabled and
+poll INTFR. Test with EXTI interrupt masks closed first, then with both
+lines enabled if masked edges fail to latch.
+
+For each comparator selection, clear pending bits by writing 0x84 and
+verify zero. Send one burst per active source and sample before clearing
+again. Capture GPIO8 and GPIO11 together as independent evidence of the
+stimulus and GPIO10 for the selected comparator. Disable supervisor pulls.
+Repeat with staggered bursts and coincident edges at each cable length.
+
+| Burst sources | Expected INTFR masked with 0x84 |
+| ------------- | ------------------------------- |
+| Neither       | 0x00                            |
+| A             | 0x04                            |
+| B             | 0x80                            |
+| Both          | 0x84                            |
+
+Require the selected stream to decode without errors throughout. Check
+idle for false edges after each break. A pending bit reports activity,
+never a frame count. If the unselected input misses activity or idle
+produces false hits, use timed comparator scanning. Silicon results
+remain open until measured.

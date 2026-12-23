@@ -63,7 +63,7 @@ SIGNAL_PORTS = {
     "tap_rx",
     "tap_tx",
     "tap_comp",
-    "tap_led",
+    "tap_rx_b",
     "srclk",
     "sdo",
     "sdi",
@@ -162,7 +162,7 @@ def test_gpio_binding_matches_pin_map(kicad_libs: KiCadLibraries) -> None:
     assert nets["tap_rx"] == {"U1.11"}
     assert nets["tap_tx"] == {"U1.12"}
     assert nets["tap_comp"] == {"U1.13"}
-    assert nets["tap_led"] == {"U1.14"}
+    assert nets["tap_rx_b"] == {"U1.14"}
     assert nets["swio"] == {"U1.15"}
     assert nets["dbg_rx"] == {"U1.16"}
     assert nets["srclk"] == {"U1.29"}

@@ -210,6 +210,7 @@ def test_control_plane_binds_the_handles(kicad_libs: KiCadLibraries) -> None:
     # The boundary taps land on the supervisor's GPIOs; B2's tap IS the
     # downstream segment net, so the tap pin rides SEG1_A.
     assert "SUP/U1.11" in nets["T0/opa_p"]
+    assert nets["T0/opa_p_b"] == {"SUP/U1.14", "T0/U1.4", "T0/PHY1/Rbr.2"}
     assert "SUP/U1.12" in nets["SEG1_A"]
     # The observe taps land on the 165 stages' parallel inputs.
     assert "PLANE/OBS0/U1.11" in nets["T0/sel"]
@@ -260,9 +261,9 @@ def test_crossing_dispositions(kicad_libs: KiCadLibraries) -> None:
     # T0/sel adds the board-level BackFeed bounding B5's defeat leg
     # (instrumented-ci.md §3/§5) on top of the tile's AlwaysPowered.
     assert sorted(declared["T0/sel"]) == ["AlwaysPowered", "BackFeed"]
-    # B4's observe-only tap: the RP2040 pad drive bounds the misdrive.
-    assert declared["T0/led_work"] == ["BackFeed"]
-    assert declared["T0/SL1/ledw_a"] == ["BackFeed"]
+    # B4 observes the existing RX_B crossing. PD0 only drives the local LED.
+    assert "T0/led_work" not in declared
+    assert "T0/SL1/ledw_a" not in declared
     # The inter-tile segments; the drain (SEG8) never crosses. Segment
     # 0's ring-A declaration rides the tile side of the boundary split;
     # CABLE_B stays undeclared — no always-side driver reaches it on
@@ -361,7 +362,7 @@ def test_reset_state_equivalence(kicad_libs: KiCadLibraries) -> None:
         "T0/opa_p",
         "SEG1_A",
         "T0/opo",
-        "T0/led_work",
+        "T0/opa_p_b",
         "3V3",
         *(
             f"T{tile}/{net}"

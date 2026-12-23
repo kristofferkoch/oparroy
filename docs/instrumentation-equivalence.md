@@ -38,7 +38,7 @@ flattened result. The four transform kinds:
   absent".
 - `add_tap(net)` — export `net` as a high-impedance sense port
   without cutting it (PIO logic-analyzer taps, comparator-output and
-  working-LED taps, §6 instrumented boundary node).
+  ring-B receive taps on the boundary node).
 - `substitute(net, pins, part, source)` — supervisor substitution of
   a human input (pot wiper through an analog mux, button paralleled by
   a transistor, §6 dual-role constraint): cut like `insert_series`,

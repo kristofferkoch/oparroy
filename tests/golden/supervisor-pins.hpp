@@ -48,8 +48,8 @@ inline constexpr Pad tap_tx{.port_base = gpio_sio_base, .bit = 9, .package_pin =
 // misbehaves (§6).
 inline constexpr Pad tap_comp{.port_base = gpio_sio_base, .bit = 10, .package_pin = 13};
 
-// tap_led — boundary node's working-LED tap (§6).
-inline constexpr Pad tap_led{.port_base = gpio_sio_base, .bit = 11, .package_pin = 14};
+// tap_rx_b — boundary RX_B after Rbr, observe only, pulls off.
+inline constexpr Pad tap_rx_b{.port_base = gpio_sio_base, .bit = 11, .package_pin = 14};
 
 // swio — PIO SWIO flash channel to the tree root; pipelined round-robin flashing of all 8 nodes
 // (§6).

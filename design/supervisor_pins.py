@@ -96,8 +96,8 @@ def capture() -> PinMap:
         "truthful when the node's MCU misbehaves (§6).",
     )
     gpio.request(
-        "tap_led",
-        doc="boundary node's working-LED tap (§6).",
+        "tap_rx_b",
+        doc="boundary RX_B after Rbr, observe only, pulls off.",
     )
 
     # §6 CI flash fan-out: one PIO SWIO channel through the 3157 tree
@@ -199,7 +199,7 @@ def capture() -> PinMap:
         tap_rx="GPIO8",  # taps start here: GPIO8-11 consecutive
         tap_tx="GPIO9",
         tap_comp="GPIO10",
-        tap_led="GPIO11",
+        tap_rx_b="GPIO11",
         swio="GPIO12",  # adjacent to the taps — one PIO covers GPIO8-12
         dbg_rx="GPIO13",  # extends the PIO region to GPIO8-13
         srclk="GPIO18",  # SPI0 SCK

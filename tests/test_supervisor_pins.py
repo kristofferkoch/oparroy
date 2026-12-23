@@ -93,7 +93,7 @@ def test_peripheral_forced_bindings() -> None:
     assert pads["tap_rx"] == "GPIO8"
     assert pads["tap_tx"] == "GPIO9"
     assert pads["tap_comp"] == "GPIO10"
-    assert pads["tap_led"] == "GPIO11"
+    assert pads["tap_rx_b"] == "GPIO11"
     assert pads["swio"] == "GPIO12"
     assert pads["dbg_rx"] == "GPIO13"
     assert pads["commit"] == "GPIO21"

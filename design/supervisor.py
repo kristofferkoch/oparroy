@@ -27,7 +27,7 @@ Ports (the subcircuit interface):
   R1 (AN §2.2). NC on the board is normal flash boot; shorting to GND
   at reset enters BOOTSEL. The board decides the affordance (test
   pads, jumper) later.
-- ``swio``, ``tap_rx``, ``tap_tx``, ``tap_comp``, ``tap_led`` — the §6
+- ``swio``, ``tap_rx``, ``tap_tx``, ``tap_comp``, ``tap_rx_b`` — the §6
   PIO channels: the SWIO flash fan-out and the instrumented boundary
   node's four taps.
 - ``srclk``, ``sdo``, ``sdi``, ``commit``, ``oe_n`` — the scan-plane
@@ -255,7 +255,7 @@ class Supervisor(Subcircuit):
         tap_rx = circuit.port("tap_rx")
         tap_tx = circuit.port("tap_tx")
         tap_comp = circuit.port("tap_comp")
-        tap_led = circuit.port("tap_led")
+        tap_rx_b = circuit.port("tap_rx_b")
         srclk = circuit.port("srclk")
         sdo = circuit.port("sdo")
         sdi = circuit.port("sdi")
@@ -308,7 +308,7 @@ class Supervisor(Subcircuit):
                 gpio8=tap_rx,
                 gpio9=tap_tx,
                 gpio10=tap_comp,
-                gpio11=tap_led,
+                gpio11=tap_rx_b,
                 gpio12=swio,
                 gpio13=dbg_rx,
                 gpio14=pot_pwm[1],

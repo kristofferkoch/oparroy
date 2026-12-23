@@ -69,7 +69,7 @@ flowchart TB
   RING -->|"leaf per tile ← PD5 debug_tx"| DBGT
   DBGT -->|"dbg_rx — PIO UART RX"| RP
 
-  N0 <-->|"taps: opa_p · TX_A#b · opo · led_work — no series R"| RP
+  N0 <-->|"taps: opa_p · TX_A#b · opo · opa_p_b — no series R"| RP
   N6 -->|"measurement SPI — taps P1·P2·P3: adc_sclk · adc_cs · adc_sdata"| RP
 
   subgraph HIO["Human I/O — demonstrator dual role"]
@@ -128,7 +128,7 @@ flowchart TB
 Per-role additions on top of the per-tile set:
 
 - **Tile 0 (boundary node, designated debug DUT)** — four taps to RP2040
-  GPIO (`opa_p`, `TX_A#b`, `opo`, `led_work`; PIO logic analyzer /
+  GPIO (`opa_p`, `TX_A#b`, `opo`, `opa_p_b`; PIO logic analyzer /
   stimulus, no series resistors) and the watchdog-defeat shunt
   (`WD_DEFEAT`, bit 0 = watchdog in charge) so a halted or single-stepped
   node stays electrically in the ring. It is an output tile.

@@ -109,7 +109,7 @@ SUPERVISOR_TAP_NETS = {
     "tap_rx": "opa_p",
     "tap_tx": "TX_A#b",
     "tap_comp": "opo",
-    "tap_led": "led_work",
+    "tap_rx_b": "opa_p_b",
 }
 
 #: The supervisor's burst-capture SPI ports and the measurement tile's
@@ -227,9 +227,9 @@ def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
     # because they exist only once the B4/B5 transforms land on T0:
     # B5's defeat leg drives the gated tile's `sel` (the tile-level
     # AlwaysPowered covers the placement rule; this bounds the driven
-    # corner), and B4's observe-only tap sits on `led_work` with no
-    # series R — a misdriven RP2040 pad (≤ 12 mA max drive) stays
-    # inside the MCU's ±20 mA injection budget.
+    # corner). B4 observes the existing opa_p_b crossing after Rbr.
+    # Keep GPIO11 input-only with pulls disabled. Rbr limits the wire
+    # driver, not a supervisor misdrive directly into the MCU input.
     board.crossing(
         "T0/sel",
         BackFeed(
@@ -239,14 +239,6 @@ def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
             "inside the ±20 mA injection budget (CH32V003 facts T3-1)",
         ),
     )
-    led_tap = BackFeed(
-        12,
-        "instrumented-ci.md §5 — B4's observe-only tap: a misdriven "
-        "RP2040 pad (≤ 12 mA max drive) into the gated tile's led_work "
-        "stays inside the CH32V003 ±20 mA injection budget (§3, facts T3-1)",
-    )
-    board.crossing("T0/led_work", led_tap)
-    board.crossing("T0/SL1/ledw_a", led_tap)
     # The boundary segment's supervisor-end connector (instrumented-ci
     # §2's connectorized segment; the tile end is T0's J1).
     board.part(

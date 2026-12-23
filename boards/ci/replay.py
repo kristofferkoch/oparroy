@@ -12,8 +12,8 @@ from boards.ci.stitch import stitch
 
 _SOURCE = Path(__file__).with_name("oparroy-ci.kicad_pcb")
 _ROUTE = _SOURCE.parent / "candidates/scan-route.txt"
-_SOURCE_SHA = "ca6a271bd2ce6e42f6ba855037b96aa10ea05f60f53ce2c4394fcd52ad0f0321"
-_ROUTE_SHA = "09e3b6adfc1eed8a820707d21dda4bec61cc91fbc075498f7ada9c4329af90b5"
+_SOURCE_SHA = "e593780c891d9d87ac5c2bac4f4e4d516577cc70365cf0738e78c695a702b2a7"
+_ROUTE_SHA = "b76060aac4cb62fcc74ba92a94a01ef5df70c9e63a183199ee9254afb413e8c5"
 
 
 def _add(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, line: str) -> None:

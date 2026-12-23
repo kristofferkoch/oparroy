@@ -33,7 +33,7 @@ H-transforms cut against):
   justification (`AddTap.non_input_consumers`).
 - **B1-B5, boundary tile** — the §5 PIO taps on `opa_p`, `TX_A#b`
   (post-injector, so the tap rides the split alias and must apply
-  after F1), `opo`, `led_work`, and the watchdog defeat: a 3157 shunt
+  after F1), `opo`, `opa_p_b`, and the watchdog defeat: a 3157 shunt
   clamping `sel` to the always rail through the §2 legs' 470 Ω
   (B1 = NC = watchdog in charge).
   The taps feed the supervisor's bidirectional GPIOs, so they carry
@@ -419,7 +419,7 @@ def boundary_taps() -> tuple[Transform, ...]:
         AddTap(label="B1", net="opa_p", non_input_consumers=tap_consumers),
         AddTap(label="B2", net="TX_A#b", non_input_consumers=tap_consumers),
         AddTap(label="B3", net="opo", non_input_consumers=tap_consumers),
-        AddTap(label="B4", net="led_work", non_input_consumers=tap_consumers),
+        AddTap(label="B4", net="opa_p_b", non_input_consumers=tap_consumers),
         AddShunt(
             label="B5",
             net="sel",
@@ -652,7 +652,7 @@ BUDGETS = {
         "always rail, invisible to the tile's nodes"
     ),
     TAP_CAPACITANCE: (
-        "instrumented-ci.md §9 R6 — Rar x 10 pF = 4.7 ns vs §2's "
+        "instrumented-ci.md §9 R6 — Rar or Rbr x 10 pF = 4.7 ns vs §2's "
         "≥ 70 ns slice margin; the O1/O2 observe taps and the M1/M2 "
         "tree stubs are the same stub class (the register's "
         "observe/tree rows are a §9 gap, closing with the layout "

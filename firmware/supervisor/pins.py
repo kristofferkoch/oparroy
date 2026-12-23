@@ -33,8 +33,8 @@ tap_tx = 9
 # node's MCU misbehaves (§6).
 tap_comp = 10
 
-# tap_led — boundary node's working-LED tap (§6).
-tap_led = 11
+# tap_rx_b — boundary RX_B after Rbr, observe only, pulls off.
+tap_rx_b = 11
 
 # swio — PIO SWIO flash channel to the tree root; pipelined round-robin flashing of all
 # 8 nodes (§6).

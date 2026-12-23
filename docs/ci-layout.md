@@ -200,7 +200,7 @@ without touching other routing objects:
   no vias. Review their return planes before release.
 - Route U28 pins 6–9 and 15–18 north on F.Cu. The first group clears
   the IO10 supply via. The second fits between the crystal load and
-  the LED tap. Pin 32 carries the latch south past the IO33 bypass.
+  the RX_B tap. Pin 32 carries the latch south past the IO33 bypass.
   The nine ends are connection points for the autorouter. Check that
   they reach their destinations after importing the routing session.
 - Fix the two AUX links, the OBS link and the six same-row tile links.
