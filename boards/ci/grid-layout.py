@@ -266,6 +266,37 @@ _STITCHING = {
     "ViaC10": _Point(73, 48.75),
     "ViaC11": _Point(55.75, 60.5, -90),
     "ViaC12": _Point(64.25, 44.725, -45),
+    "ViaC13": _Point(24.625, 68.25),
+    "ViaC14": _Point(32, 75.75),
+    "ViaC15": _Point(84.625, 89),
+    "ViaC16": _Point(212.75, 87.625, 90),
+    "ViaC17": _Point(208, 79.75, 90),
+    "ViaC18": _Point(64.875, 56.25, 90),
+    "ViaC19": _Point(65.25, 63.75),
+    "ViaC20": _Point(142.125, 77.5, 90),
+    "ViaC21": _Point(26.875, 63.125, 90),
+    "ViaC22": _Point(32, 90.125),
+    "ViaC23": _Point(129.375, 75.125),
+    "ViaC24": _Point(156.75, 114.5),
+    "ViaC25": _Point(161.8, 68.5),
+    "ViaC26": _Point(196.65, 70.36, 90),
+    "ViaC27": _Point(47.75, 72, 90),
+    "ViaC28": _Point(76.375, 89),
+    "ViaC29": _Point(174.5, 70.25),
+    "ViaC30": _Point(77.225, 64.3),
+}
+
+# Via offsets from the two lands, left to right or top to bottom.
+_STITCH_ESCAPES = {
+    "ViaC13": ((-1.1, 0), (0, -0.975)),
+    "ViaC17": ((-1, 0), (-1, 0)),
+    "ViaC18": ((1, 0), (1, 0)),
+    "ViaC19": ((0, 0.975), (0, -0.975)),
+    "ViaC21": ((-1, 0), (-1, 0)),
+    "ViaC26": ((1, 0), (0.975, 0)),
+    "ViaC27": ((-1, 0), (-1, 0)),
+    "ViaC29": ((0, 0.975), (0, 0.975)),
+    "ViaC30": ((0.65, 0.975), (0, 0.975)),
 }
 
 
@@ -650,6 +681,20 @@ def _segment_distance(a: _Point, b: _Point, c: _Point, d: _Point) -> float:
         _point_segment_distance(c, a, b),
         _point_segment_distance(d, a, b),
     )
+
+
+def _escape_offsets(
+    net: str, point: _Point, end: _Point, offsets: tuple[tuple[float, float], ...]
+) -> tuple[tuple[float, float], ...]:
+    # Shift U14.10's 3V3 via south to clear SRCLK and ADC select on B.Cu.
+    if (
+        net == "3V3"
+        and point.distance(_Point(74.475, 64.175)) < _COORDINATE_TOLERANCE_MM
+    ):
+        return ((-1.4, 0.65),)
+    if net == "T0/led_work" and point == end:
+        return ((-0.525, 0.0), *offsets)
+    return offsets
 
 
 class _Routing:
@@ -1118,9 +1163,7 @@ class _Routing:
 
         def via_site(point: _Point, escape_width: float) -> _Point:
             # Leave a northbound channel for the four pins beside the oscillator.
-            choices = offsets
-            if net == "T0/led_work" and point == end:
-                choices = ((-0.525, 0.0), *offsets)
+            choices = _escape_offsets(net, point, end, offsets)
             for dx, dy in choices:
                 candidate = _Point(point.x + dx, point.y + dy)
                 via_width, _ = _via_dimensions(net)
@@ -1888,6 +1931,10 @@ def _add_stitching(routing: _Routing) -> None:
                     if start.y < center.y
                     else _Point(start.x + 0.975, start.y)
                 )
+            elif path in _STITCH_ESCAPES:
+                side = int(start.x + start.y > center.x + center.y)
+                dx, dy = _STITCH_ESCAPES[path][side]
+                end = _Point(start.x + dx, start.y + dy)
             routing.segment(pad.GetNetname(), start, end, 0.5)
             routing.via(end, pad.GetNetname())
 

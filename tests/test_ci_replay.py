@@ -18,7 +18,7 @@ from boards.ci.stitch import _anchor_lobes, _sites, _supplement  # noqa: E402
 
 _ROOT = Path(__file__).parents[1]
 _CI = _ROOT / "boards/ci"
-_INPUT = "a5a60796f140742658857705a3c0323028de0056e0210cb07dff92f5e26f4ca0"
+_INPUT = "f55619e8439410ca85f9d5001c9c2ecfea1965350c0ab3783fac83259ff090a7"
 
 
 def test_stale_source_and_dropped_route(tmp_path: Path) -> None:
@@ -75,11 +75,9 @@ def test_filled_review_candidate(tmp_path: Path) -> None:
     assert not [t for t in returns["transfers"] if t["net"] in adc and t["too_far"]]
     assert not returns["incomplete"]
     assert not returns["plane_crossings"]
-    # Keep the actual failure visible until routing closes the transfer budget.
-    distant = sum(t["too_far"] for t in returns["transfers"])
-    assert distant == returns["violations"]
-    assert distant <= 23  # noqa: PLR2004 — measured review baseline
-    assert result.returncode == int(bool(distant))
+    assert not [t for t in returns["transfers"] if t["too_far"]]
+    assert returns["violations"] == 0
+    assert result.returncode == 0
 
 
 def test_kicad_env_supplies_stock_libraries(

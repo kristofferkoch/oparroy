@@ -306,12 +306,14 @@ length.
   cannot bridge these different nets. A missing or more distant bypass
   fails the screening budget.
 
-The CI board uses twelve 100 nF 0603 stitching capacitors. C70–C76
-serve scan transitions and C77–C81 serve the ADC bus. Each pad has
-its own via to the corresponding
-plane and a 0.5 mm wide connection. The placement map identifies these parts
-by their ViaC capture names. They count for reference changes only. The
-per-pin decoupling checks still require the designated local capacitor.
+The CI board uses thirty 100 nF 0603 stitching capacitors. C70–C76 and
+C82–C99 serve the scan bus. C77–C81 serve the ADC bus. Each land has
+a 0.5 mm wide trace to a plane via. The [copper check](../boards/ci/copper.py)
+requires a straight trace at most 1.5 mm long and verifies that the via
+reaches the corresponding inner fill. The placement map identifies these
+parts by their ViaC capture names. Keep package decoupling separate.
+Check the actual VCC pin on each 595 because its reset input also ties
+to 3V3 and can be closer to the designated capacitor.
 
 Treat 5 mm as an initial placement target. Move the transition toward a
 bypass or keep the signal on F.Cu over continuous GND. Review long detours
@@ -390,11 +392,13 @@ uv run --frozen python -m boards.ci.score build/ci-pcba/review \
   --candidate build/ci-pcba/review.kicad_pcb
 ```
 
-The [score](#autorouted-baseline-and-score) exits 1 with 23 distant
-transfers on the baseline. Inspect the findings before using this board.
-Keep fabrication on hold. The filled KiCad 10.0.9 PCB has SHA-256 prefix
-`5de89a9a1205` and 2,052 vias. All 17 ADC transfers meet the 5 mm
-budget. The 23 distant transfers are on the scan plane.
+The [score](#autorouted-baseline-and-score) exits 0 for the filled
+KiCad 10.0.9 candidate with SHA-256 prefix `597240bd0650` and 2,088 vias.
+All 71 scan and 17 ADC reference changes meet the 5 mm budget. This
+includes the eight previously distant `oe_n` changes. The dense channels
+at U8, U10 and U14 require local track or via moves to fit C94, C95 and
+C99. Keep fabrication on hold pending timing, device bypass, power and
+assembly review.
 
 The [scan](../boards/ci/candidates/scan-route.txt) and
 [other](../boards/ci/candidates/other-route.txt) snapshots store the extra
