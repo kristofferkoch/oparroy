@@ -77,6 +77,23 @@ The broadcast estimate **increases** from 1,416 to 1,446 mm. These are
 placement estimates for that capture. Derive fresh candidates for the
 next design.
 
+## X035 local placement
+
+Run `uv run python -m design.x035_array build/x035-placement` in the dev
+shell. Use a scratch directory. Regeneration replaces the
+`x035-ci-clusters` project, board and netlist there. The generator uses
+the CI stackup and the Default and LocalPower rules. It leaves the
+[legacy sketch](#placement-sketch) alone.
+
+Each cell holds the G8R6, bypass pair, BOOT bias, top-emitting indicators
+and seven probe pads. The return row rotates each cluster 180° on the
+front. Only GND crosses cells. Separate VDD nets reserve the power cuts.
+The open UART and debug ports stop at each cluster. The 50 mm centre band
+is empty. Add the cable interface, switching, payloads, injection, scan,
+debug selection, supervisor, supply and mechanics before the
+[pre-routing comparison](#before-each-routing-pass). Keep this sketch
+out of fabrication.
+
 ## Placement sketch
 
 `boards/ci/grid-layout.py` generates a deterministic first placement through
