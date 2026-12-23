@@ -1,0 +1,28 @@
+* External fixture timing screen. See docs/x035-debug.md#jig-discharge-screen.
+* Comparator and mux are conditional envelopes, not vendor macromodels.
+* Model a late trip. Divider at the low corner with another 30 mV
+* for input uncertainty and step overdrive, 20 mV sense error.
+.subckt jig_guard sense request root probe pg params: slew=55n release=200n
+Vbias bias 0 4.995
+Rtop bias threshold 18018
+Rbot threshold 0 31968
+Rfail sense 0 4747
+Cstray sense 0 100p
+Btrip trip 0 v=3.3*(v(sense)>v(threshold)-0.030)
+.model jig_in adc_bridge(in_low=1 in_high=2)
+.model jig_out dac_bridge(out_low=0 out_high=3.3 t_rise=3n t_fall=3n)
+.model comparator d_buffer(rise_delay={slew} fall_delay={slew})
+.model fanout d_buffer(rise_delay=50n fall_delay=50n)
+.model gates d_buffer(rise_delay=7.6n fall_delay=5.3n)
+.model disconnect d_buffer(rise_delay=35u fall_delay={release})
+ain [trip enable] [good permitted] jig_in
+acmp good qualified comparator
+aout [qualified] [pg] jig_out
+* Hold address, key, RUN and OE_N static. Test address changes separately.
+Vhigh high 0 3.3
+Xlock request high pg 0 0 0 0 0 0 0 enable x035_interlock
+adrive permitted drive fanout
+agates drive roots gates
+amux drive switches disconnect
+awires [roots switches] [root probe] jig_out
+.ends jig_guard
