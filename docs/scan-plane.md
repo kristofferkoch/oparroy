@@ -180,10 +180,11 @@ low/high per datasheet") does not exist on this silicon; the reset
 state is **constructed by discipline**, and *that discipline* is the
 equivalence proof's reset-level input:
 
-1. **`/OE` pulled up.** All eleven 595s' `/OE` nets share one 47 kΩ
-   pull-up to `3V3`. At power-on — and for as long as the RP2040 is
-   held in reset, unprogrammed, or hung before init — every 595 output
-   is high-impedance (SCLS041J Table 8-1).
+1. **`/OE` pulled up.** All eleven 595s share a 1 kΩ pull-up to
+   `3V3`. A high level disables their outputs (SCLS041J Table 8-1).
+   The [release check](ci-reset.md#release-corners) covers the
+   settled rail and a passive release from low. Verify the supply
+   ramp and supervisor-only reset separately before relying on Hi-Z.
 1. **Every control line carries a 47 kΩ pull-down to GND.** With the
    outputs Hi-Z, the pull-downs define the board: bit-0 = low = the
    plain-board state on all 79 used lines. The FET-gate pull-downs
@@ -289,13 +290,13 @@ SWIO(RP2040) ─┬─ SW ──────┬─ SW ────────�
 
 Five pins (feeds the supervisor pin budget):
 
-| Pin      | RP2040 role            | Notes                                             |
-| -------- | ---------------------- | ------------------------------------------------- |
-| `SRCLK`  | SPI SCK or PIO         | shared shift clock, all 13 stages                 |
-| `SDO`    | SPI MOSI or PIO        | chain data in (SER of AUX0)                       |
-| `SDI`    | SPI MISO or PIO        | chain data out (QH of OBS1)                       |
-| `COMMIT` | GPIO                   | RCLK on 595s, SH//LD on 165s; idle high           |
-| `/OE`    | GPIO, open-drain drive | 47 kΩ pull-up; drive low only after the zero load |
+| Pin      | RP2040 role            | Notes                                            |
+| -------- | ---------------------- | ------------------------------------------------ |
+| `SRCLK`  | SPI SCK or PIO         | shared shift clock, all 13 stages                |
+| `SDO`    | SPI MOSI or PIO        | chain data in (SER of AUX0)                      |
+| `SDI`    | SPI MISO or PIO        | chain data out (QH of OBS1)                      |
+| `COMMIT` | GPIO                   | RCLK on 595s, SH//LD on 165s; idle high          |
+| `/OE`    | GPIO, open-drain drive | 1 kΩ pull-up, drive low only after the zero load |
 
 An SPI peripheral covers the shift; COMMIT and `/OE` are plain GPIO.
 The whole plane is also trivially PIO-able — the firmware picks. Clock

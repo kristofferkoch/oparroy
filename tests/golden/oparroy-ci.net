@@ -929,7 +929,7 @@
       (sheetpath (names "/T7/") (tstamps "/15cee092-9e0e-531b-a457-ede2f996e9df/"))
       (tstamps "4f40ed5b-14a9-5e1b-93db-8b6d4e5bf904"))
     (comp (ref "R1")
-      (value "47k")
+      (value "1k")
       (footprint "Resistor_SMD:R_0603_1608Metric")
       (fields
         (field (name "Comment") "PLANE: /OE pull-up (§4)"))
@@ -2303,7 +2303,7 @@
       (sheetpath (names "/T5/WD1/") (tstamps "/2e6ad8b6-3b31-5bf6-bf98-61d0cdfbfacd/70cb81b1-4c01-56e9-a5e0-509be5e9c1f8/"))
       (tstamps "6f2a751d-7c03-596c-a630-b2346294d0ba"))
     (comp (ref "R231")
-      (value "47k")
+      (value "4k7")
       (footprint "Resistor_SMD:R_0603_1608Metric")
       (sheetpath (names "/T6/") (tstamps "/a0caf1c5-4dfd-5083-8453-7f364be47798/"))
       (tstamps "1cedf54a-965c-554f-9c57-556c36c806b3"))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import math
 import re
 import shutil
 import subprocess
@@ -24,7 +25,15 @@ from oparroy.dsl import (
 if TYPE_CHECKING:
     from oparroy.dsl import Circuit
 
+# Bounds and screening assumptions in docs/ci-reset.md#release-corners.
 _SUPPLY = 3.2
+_HIGH_SUPPLY = 3.6
+_TOLERANCE = 0.01
+_DOWN_MIN = 50_000
+_LEAK = 1e-6
+_DRIVE = 4e-3
+_RISE_LIMIT = 500e-9
+_LOAD = 200e-12
 
 
 @dataclass(frozen=True)
@@ -38,16 +47,59 @@ class Pull:
     threshold: float
 
 
+@dataclass(frozen=True)
+class Release:
+    """Worst high and sink corners. Times are seconds, sink current is amperes."""
+
+    high_margin: float
+    time_to_high: float
+    rise: float
+    sink: float
+
+    def issues(self, line: Pull) -> list[str]:
+        """Report independently actionable failures of the release screen."""
+        result = []
+        if self.high_margin <= 0:
+            result.append("reset high")
+        if self.sink > _DRIVE:
+            result.append("sink current")
+        if line.net == "oe_n" and self.rise > _RISE_LIMIT:
+            result.append("enable rise")
+        return result
+
+
+def release(line: Pull, capacitance: float = _LOAD) -> Release:
+    """Bound passive release from 0 V and the opposing driven-low load."""
+    up = line.ohms * (1 + _TOLERANCE)
+    parallel = 1 / (1 / up + 1 / _DOWN_MIN)
+    leakage = (line.receivers + 1) * _LEAK  # all receivers plus the GPIO
+    settled = parallel * (_SUPPLY / up - leakage)
+
+    def crossing(level: float) -> float:
+        if level >= settled:
+            return math.inf
+        return -parallel * capacitance * math.log1p(-level / settled)
+
+    # Use 10-90% of the rail, even when the final level is below the rail.
+    rise = math.inf
+    if settled > 0.9 * _SUPPLY:
+        rise = crossing(0.9 * _SUPPLY) - crossing(0.1 * _SUPPLY)
+    sink = _HIGH_SUPPLY / (line.ohms * (1 - _TOLERANCE)) + leakage
+    return Release(settled - line.threshold, crossing(line.threshold), rise, sink)
+
+
 def pulls(board: Circuit) -> list[Pull]:
     """Read values and fanout from the annotated board, including the ADC tap."""
     result = []
-    for name, gpio, receiver, count, threshold in (
-        ("oe_n", "GPIO22", "74HC595", 11, 0.7 * _SUPPLY),
-        ("T6/F8_cs", "GPIO1", "ADCS7476", 1, 2.4),
+    for name, gpio, receiver, number, count, threshold in (
+        ("oe_n", "GPIO22", "74HC595", "13", 11, 0.7 * _SUPPLY),
+        ("T6/F8_cs", "GPIO1", "ADCS7476", "6", 1, 2.4),
     ):
         pins = list(board.nets[name].pins)
         drivers = [pin.name for pin in pins if pin.part.value == "RP2040"]
-        loads = [pin for pin in pins if pin.part.value == receiver]
+        loads = [
+            pin for pin in pins if pin.part.value == receiver and pin.number == number
+        ]
         resistors = [pin.part for pin in pins if pin.part.ref.startswith("R")]
         if drivers != [gpio] or len(loads) != count or len(pins) != count + 2:
             raise ValueError(f"unexpected {name} topology")
@@ -99,13 +151,35 @@ def simulate(
     }
 
 
+def report_corners(lines: list[Pull]) -> int:
+    """Print engineering margins separately from the ngspice sensitivity sweep."""
+    failed = False
+    sys.stdout.write(
+        "net,ref,high_margin_V,time_to_high_ns,rise_10_90_ns,sink_mA,issues\n"
+    )
+    for line in lines:
+        result = release(line)
+        issues = result.issues(line)
+        failed |= bool(issues)
+        sys.stdout.write(
+            f"{line.net},{line.ref},{result.high_margin:.4f},"
+            f"{result.time_to_high * 1e9:.1f},{result.rise * 1e9:.1f},"
+            f"{result.sink * 1e3:.4f},{'|'.join(issues)}\n"
+        )
+    return int(failed)
+
+
 def main() -> int:
     """Report stressed scenarios separately from guaranteed operating limits."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--trial-ohms", type=int, help="override both pull-ups in the model"
     )
-    trial = parser.parse_args().trial_ohms
+    parser.add_argument(
+        "--corners", action="store_true", help="check passive release and sink limits"
+    )
+    args = parser.parse_args()
+    trial = args.trial_ohms
     if trial is not None and trial <= 0:
         parser.error("trial resistance must be positive")
     circuit = capture(KiCadLibraries.from_env())
@@ -113,6 +187,8 @@ def main() -> int:
     lines = pulls(apply_annotation(circuit, annotate(circuit)))
     if trial is not None:
         lines = [replace(line, ohms=trial) for line in lines]
+    if args.corners:
+        return report_corners(lines)
     failed = False
     sys.stdout.write(
         "net,ref,pull_up_ohm,pull_down_ohm,leak_uA_per_input,load_pF,v_2us,v_100us,margin_100us_V\n"

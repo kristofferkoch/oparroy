@@ -304,7 +304,7 @@ def measurement_power_cut() -> tuple[Transform, ...]:
     the charge-bucket RC (47 Ω + 1 nF: τ = 47 ns recovers the 26 pF
     sampling kick to 12 bits in ≈390 ns of the 1 µs frame, C at the
     amp's 1 nF max-load ceiling behind the isolating R) between the amp
-    and the ADC, a 47 kΩ CS pull-up intended to deselect the ADC during
+    and the ADC, a 4.7 kΩ CS pull-up intended to deselect the ADC during
     reset (pin-level reset analysis pending), and the
     datasheet bypass set (amp 100 nF; ADC 100 nF + 1 µF). The SPI pins
     sit on transform-local nets the P1-P3 taps escape to the
@@ -349,7 +349,7 @@ def measurement_power_cut() -> tuple[Transform, ...]:
                         cs="@cs",
                     ),
                 ),
-                TransformPart("FI1/RCS", R0603("47k", a="@cs", b="3V3")),
+                TransformPart("FI1/RCS", R0603("4k7", a="@cs", b="3V3")),
                 TransformPart(
                     "FI1/CIM",
                     C0603("100n", a="3V3", b="GND"),
@@ -383,7 +383,7 @@ def measurement_taps() -> tuple[AddTap, ...]:
     consumers = (
         "supervisor GPIOs are inputs from POR (scan-plane.md §4's "
         "zero-load discipline); the ADCS7476's SDO tri-states while CS "
-        "sits high on the tile's 47 kΩ pull-up — the burst drive is the "
+        "sits high on the tile's 4.7 kΩ pull-up — the burst drive is the "
         "injected state (instrumented-ci.md §12)"
     )
     return (

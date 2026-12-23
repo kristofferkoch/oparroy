@@ -9,7 +9,7 @@ CLK_INH low — §4/§7); ``ScanPlane`` composes the full chain and exposes
 the §3 bit map as named ports for the board composition to wire to the
 transform handles (`design/ci_instrumentation.py`).
 
-The §4 POR discipline in capture form: one shared 47 kΩ pull-up on
+The §4 POR discipline in capture form: one shared 1 kΩ pull-up on
 /OE, and a 47 kΩ pull-down on every control line — except the FET-gate
 lines (`PWR`, `BTN_*`), whose transform-side gate pull-downs double as
 their lines' (instrumented-ci.md §7's closing note): 63 switch-select
@@ -200,7 +200,7 @@ class ScanPlane(Subcircuit):
 
         # §4: /OE pulled up — every 595 output Hi-Z until firmware
         # latches the zero word and drives /OE low.
-        circuit.part("R_OE", R0603("47k", a=oe_n, b=v3v3), note="/OE pull-up (§4)")
+        circuit.part("R_OE", R0603("1k", a=oe_n, b=v3v3), note="/OE pull-up (§4)")
 
         control: list[tuple[str, list[Net]]] = []
         for stage, bits in (

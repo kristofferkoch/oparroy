@@ -76,6 +76,11 @@ def test_export_quote(tmp_path: Path) -> None:
     assert sorted(refs) == sorted(row["Designator"] for row in positions)
     assert len(refs) == len(set(refs)) == _PLACEMENTS
     assert len(bom) == _LINES
+    sources = {
+        ref: row["LCSC Part #"] for row in bom for ref in row["Designator"].split(",")
+    }
+    assert sources["R1"] == "C21190"  # 1k enable
+    assert sources["R231"] == "C23162"  # 4k7 ADC chip select
     assert [line for line in bom if line["Designator"] == "R234"] == [
         {
             "Comment": "R082",

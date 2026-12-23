@@ -144,7 +144,11 @@ Decided (four calls taken before the card was re-blocked):
   every control line, firmware shifting and latching all-zeros before
   releasing /OE ([docs/scan-plane.md](scan-plane.md) §4). The proof's
   `reset_levels` input is that all-zeros word; the discipline is the
-  hardware argument that the nets see it.
+  hardware argument that the nets see it. This assumes a valid rail,
+  a [released enable and deselected ADC](ci-reset.md#release-corners)
+  and completion of the zero latch before enable. The proof excludes
+  the rail ramp and the interval while old outputs remain active
+  after supervisor reset.
 - **Q4 — Overrides: a transform kind, `substitute`.** The §6
   human-I/O overrides (pot-wiper mux, button parallel) replace who
   drives a net; the plain capture stays exactly the node board — no

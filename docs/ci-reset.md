@@ -27,15 +27,59 @@ These are sensitivity points. They do not establish silicon corners,
 extracted capacitance or a guaranteed reset interval. The 2 µs reading
 shows the transient. The 100 µs sample approximates the settled level.
 
-With 50 kΩ down and no leakage, the 47 kΩ pull-ups settle at 1.649 V,
+With 50 kΩ down and no leakage, trial 47 kΩ pull-ups settle at 1.649 V,
 below both targets. At 30 kΩ down and 1 µA per receiver, the 10 kΩ
 trial gives the ADC 2.3925 V. The 4.7 kΩ trial clears both settled
 targets across the sweep. A test compares ngspice against the loaded
 divider and its exponential step response.
 
-Before choosing a part, bound pull strength, tolerances, pad leakage,
-rail ramp, input thresholds and maximum driven-low current. Check cold
-start and supervisor-only reset with the registers still powered. A
-charged or discharging enable line can expose old stored outputs before
-firmware shifts and latches the safe word. Verify the actual enable and
-ADC levels on the bench.
+## Release corners
+
+Run the analytical screen on the captured resistors or evaluate a trial.
+
+```sh
+uv run --frozen python -m design.ci_reset --corners
+uv run --frozen python -m design.ci_reset --corners --trial-ohms 47000
+```
+
+The second command must exit 1. A weak pull fails the reset high
+target. A 4.7 kΩ enable pull clears the high target but fails the
+rise screen. An 820 Ω enable pull exceeds the sink budget.
+
+| Net                               | Pull        | High margin | Time to high | 10–90% rail | Sink bound |
+| --------------------------------- | ----------- | ----------- | ------------ | ----------- | ---------- |
+| GPIO22 → eleven 595 pin 13 inputs | R1 1 kΩ     | 0.885 V     | 250 ns       | 483 ns      | 3.649 mA   |
+| GPIO1 → U101 pin 6                | R231 4.7 kΩ | 0.514 V     | 1505 ns      | 3762 ns     | 0.776 mA   |
+
+The [parts database](../design/parts_db.py) specifies ±1% for C21190
+and C23162. At a settled 3.2 V, use the highest pull-up resistance
+and the [strongest reset pull-down](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
+of 50 kΩ. Allow 1 µA per receiver plus 1 µA for the pad. The
+[595](../datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
+and [ADC](../datasheets/ADCS7476/notes/facts.md) specify input current
+at the rails. Extending those values across the transition is a model
+assumption. Multiply the parallel resistance by the net charging
+current at zero volts to get the final level. Use that level and the
+parallel RC time constant for threshold crossings.
+
+Use 200 pF on each line as a stress case. The eleven enable inputs
+alone can contribute 110 pF. Screen the enable against a 500 ns
+10–90% rail rise using the 4.5 V HC table entry as a design target.
+At 210 pF it fails. The 3.3 V HC thresholds and timing need separate
+confirmation. ADC rise time is diagnostic only. During transfers the
+supervisor actively drives CS.
+
+For driven low, divide a 3.6 V stress rail by the lowest pull-up
+resistance and add the full leakage allowance in the opposite
+direction. Each load must stay within the 4 mA pad drive setting.
+Include the continuous enable current in the rail and GPIO bank
+budgets. The RP2040 0.5 V VOL ceiling at rated current and 3.3 V
+does not prove the ADC's 0.4 V VIL target at 3 V. Resolve that
+interface before release.
+
+The reset proof assumes the released levels have settled. Confirm
+the rail limits, resistor drift and routed capacitance. Check slow
+and fast supply ramps and supervisor-only reset with the registers
+still powered. Probe the farthest enable, ADC CS and a previously
+asserted control. Bound exposure to the old word while enable rises,
+then verify the zero word latches before enable falls.

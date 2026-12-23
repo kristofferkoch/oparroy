@@ -18,7 +18,7 @@ from boards.ci.stitch import _anchor_lobes, _sites, _supplement  # noqa: E402
 
 _ROOT = Path(__file__).parents[1]
 _CI = _ROOT / "boards/ci"
-_INPUT = "83114df6f31f379e5133c8d5afe1f7c20e83b4c88f0c5edd9fffe31643a5a4a7"
+_INPUT = "a5a60796f140742658857705a3c0323028de0056e0210cb07dff92f5e26f4ca0"
 
 
 def test_stale_source_and_dropped_route(tmp_path: Path) -> None:

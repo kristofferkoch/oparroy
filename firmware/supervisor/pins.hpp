@@ -68,8 +68,8 @@ inline constexpr Pad sdi{.port_base = gpio_sio_base, .bit = 20, .package_pin = 3
 // transaction (scan-plane §1).
 inline constexpr Pad commit{.port_base = gpio_sio_base, .bit = 21, .package_pin = 32};
 
-// oe_n — 595 output enable, open-drain drive: 47 kΩ pull-up holds the chain Hi-Z until the zero
-// word is latched, then driven low (scan-plane §4).
+// oe_n — 595 output enable, open-drain drive: 1 kΩ pull-up holds the chain Hi-Z until the zero word
+// is latched, then driven low (scan-plane §4).
 inline constexpr Pad oe_n{.port_base = gpio_sio_base, .bit = 22, .package_pin = 34};
 
 // dbg_rx — debug UART return: root of the 8:1 tree ganged to the flash tree's selects, leaves on

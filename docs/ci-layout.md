@@ -336,7 +336,7 @@ uv run --frozen python -m boards.ci.score build/ci-pcba/review \
 The [score](#autorouted-baseline-and-score) exits 1 with 23 distant
 transfers on the baseline. Inspect the findings before using this board.
 Keep fabrication on hold. The filled KiCad 10.0.9 PCB has SHA-256 prefix
-`02a2af37d6ff` and 2,052 vias. All 17 ADC transfers meet the 5 mm
+`5de89a9a1205` and 2,052 vias. All 17 ADC transfers meet the 5 mm
 budget. The 23 distant transfers are on the scan plane.
 
 The [scan](../boards/ci/candidates/scan-route.txt) and

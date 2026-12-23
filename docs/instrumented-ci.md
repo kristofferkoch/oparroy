@@ -303,10 +303,10 @@ four input tiles):
 **Measurement tile 6, in place of the per-tile set** (per-instance; the
 chain itself is §12's):
 
-| #     | Kind          | Target                                          | Parts                                                                                                                                                              | Bit / pin                |
-| ----- | ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| F8    | insert_series | `3V3` → shunt → `3V3N` (domains per §3)         | FI1/QPW AO3401A + 47 kΩ gate PD + FI1/RSH 82 mΩ + FI1/UIM INA241A5 (REF1 → `3V3`, REF2 → GND) + 47 Ω + 1 nF RC + FI1/UAD ADCS7476 + 47 kΩ CS pull-up + bypass caps | `PWR` (0 = powered)      |
-| P1–P3 | add_tap       | `F8_sclk`/`F8_cs`/`F8_sdata` → RP2040 GPIO2/1/0 | wire                                                                                                                                                               | SPI0 / PIO burst capture |
+| #     | Kind          | Target                                          | Parts                                                                                                                                                               | Bit / pin                |
+| ----- | ------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| F8    | insert_series | `3V3` → shunt → `3V3N` (domains per §3)         | FI1/QPW AO3401A + 47 kΩ gate PD + FI1/RSH 82 mΩ + FI1/UIM INA241A5 (REF1 → `3V3`, REF2 → GND) + 47 Ω + 1 nF RC + FI1/UAD ADCS7476 + 4.7 kΩ CS pull-up + bypass caps | `PWR` (0 = powered)      |
+| P1–P3 | add_tap       | `F8_sclk`/`F8_cs`/`F8_sdata` → RP2040 GPIO2/1/0 | wire                                                                                                                                                                | SPI0 / PIO burst capture |
 
 **Output tiles 0, 2, 4** (the boundary tile is an output tile; tile 6
 is the measurement tile): buzzer payload only (PC4 → 470 Ω → piezo →
@@ -542,8 +542,8 @@ capacitive load (quirks) behind the isolating series R, ≥ 20× the
 sampling cap. The SPI nets escape on taps **P1–P3** (§7) to supervisor
 **GPIO0/1/2** (`adc_sdata`/`adc_cs`/`adc_sclk` — all SPI0-capable pads,
 so the hardware-SPI fallback stays open though PIO burst capture is the
-plan). The 47 kΩ CS pull-up is intended to keep the ADC deselected
-during reset. Pin-level reset analysis is pending. Still deferred — to the bench,
+plan). The 4.7 kΩ CS pull-up is intended to keep the ADC deselected
+during reset. See the [release margins and limits](ci-reset.md#release-corners). Still deferred — to the bench,
 not the capture: the first ADCS7476 read against a known voltage, to
 settle the Linux-driver shift discrepancy
 ([ADCS7476 quirks](../datasheets/ADCS7476/notes/quirks.md)); it lands on
