@@ -268,35 +268,6 @@ real work — **move**, don't copy. Reference, don't duplicate.
     natively (fits the ring topology), CI-oriented. No upstream CH32V003
     support found yet either, but far cheaper per peripheral than QEMU.
     HIL (§6) remains ground truth for anything timing-critical regardless.
-- **`Circuit.renamed()` drops port `source`/`sink` Limits** (spotted
-  while landing the equivalence proof):
-  `ir.py`'s annotation pass copies nets with `_add_net(name, is_port=…)` only — the interval ranges the range-containment check
-  consumes vanish from the renamed IR. Harmless today (checks run
-  pre-annotation), but any pass running post-annotation — an
-  equivalence proof over an annotated board, say — sees a port with no
-  ranges. Fix is three lines (`source=net.source, sink=net.sink`), plus
-  a test.
-- **Transform engine breaks on tiles nested deeper than one level**
-  (spotted reviewing the equivalence proof):
-  `apply_transforms` binds escaped ports (control, tap) to nets it
-  creates in the *top* circuit; for a tile at `("GRP", "T0")` the
-  application succeeds but `flatten()` then KeyErrors — the enclosing
-  subcircuit's local nets map doesn't contain the top-level net
-  (`Instance.bind`'s docstring already warns the net's membership is
-  the caller's responsibility). Depth-1 tiles are unaffected. Fix
-  belongs in the transform engine (create the board net in the tile's
-  immediate parent, or teach flatten to resolve upward) when nested
-  tiles arrive.
-- **Executable-laws gate over the DSL** (mined from i2cjak/Backplane):
-  their `LAWS.bend` states invariants as executable laws over the real
-  code, `PROOF.bend` discharges every one, CI has a dedicated proof
-  job, and their AGENTS.md encodes "an agent may add laws, but never
-  weaken or delete one." Oparroy's analogue: promote the reset-state
-  equivalence proof and the DSL invariants (validation-pass rules,
-  flatten/annotate identities) into a single named, first-class
-  artifact with its own CI gate and the same never-weaken social
-  contract — pytest already enforces them; the change is framing and
-  gate structure, not new machinery.
 - **Manifest-checked test coverage** (mined from i2cjak/Backplane's
   `scripts/check.sh`): instead of running checks file by file, generate
   a manifest importing every tracked source file exactly once, then

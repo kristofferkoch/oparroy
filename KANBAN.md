@@ -59,6 +59,23 @@ ______________________________________________________________________
 
 ## Next
 
+- **T62 — Model read and write paths across the ring.** *Shape: verification.*
+  Build a deterministic event model of the
+  [dual ring](DESIGN.md#3-ring-topology-and-bypass) with independent clocks,
+  one selected RX per node, both TX wires, bounded queues, watchdog bypass
+  and a supervisor schedule. Start with eight nodes and all nine cable cuts.
+  Trace a command and a fresh reply per surviving UNIID. In a two-node
+  spur the inner node ignores the outer node's reply while listening to
+  the supervisor. Reproduce that failure and compare scheduled RX turnaround
+  with symmetric rebroadcast. Report convergence time or a repeating loop.
+  Inject opens, reconnects and resets mid-frame. Check that commands never
+  reach the wrong actuator and incomplete frames never commit outputs.
+  Compare the real RX, node and TX code against an independent expectation.
+  For every legal frame and supported clock skew, each healthy hop preserves
+  frame length and every untouched bit. The supervisor must receive exactly
+  the expected rewritten frame. Exercise repeated full ENUM frames at the
+  minimum gap and catch a dropped trailer or a discarded FIFO tail.
+  **Blocked by:** — · **Unblocks:** —
 - **T45b — Close CI scan return paths.** *Shape: implementation.*
   Start from the [replayed review candidate](docs/ci-layout.md#replay-the-fully-routed-review-board). The
   [return screen](docs/ci-layout.md#single-ended-return-paths) flags
@@ -187,6 +204,27 @@ ______________________________________________________________________
   (docs/bela-lessons.md §5): the test rig is a first-class
   deliverable with its own schedule risk — budget for it. Promoted to
   Next: the jig targets the landed node board.
+  **Blocked by:** — · **Unblocks:** —
+- **T63a — Preserve port limits through annotation.** *Shape: implementation.*
+  `Circuit.renamed()` copies port membership but drops `source` and `sink`
+  in `_add_net`. Preserve both ranges. Check that the same incompatible
+  connection fails validation before and after renaming and a compatible
+  connection passes both times.
+  **Blocked by:** — · **Unblocks:** —
+- **T63b — Route nested instrumentation through parent ports.**
+  *Shape: implementation.* For a tile at `GRP/T0`, `apply_transforms`
+  binds escaped controls and taps directly to top-level nets. Reproduce
+  the `flatten()` lookup failure. Bind through each enclosing circuit
+  and verify that the returned board handles connect to the intended
+  pins after flattening. Include siblings and the existing depth-one case.
+  **Blocked by:** — · **Unblocks:** —
+- **T64 — Gate executable DSL laws in CI.** *Shape: verification.*
+  Follow i2cjak/Backplane's `LAWS.bend` and `PROOF.bend` pattern. Give
+  reset-state equivalence, validation rules and flattening and annotation
+  identities stable names in one executable suite. Reuse pytest against
+  the real DSL. Run the suite as a dedicated CI gate and prove it fails
+  when a law loses its test or a guard is disabled. Document the rule
+  that agents may add laws but may never weaken or delete them.
   **Blocked by:** — · **Unblocks:** —
 - **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
   re-route vs hardware auto-bypass vs both (DESIGN.md §3, §9).
