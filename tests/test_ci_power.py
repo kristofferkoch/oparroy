@@ -161,3 +161,19 @@ def test_netlist_matches_golden(kicad_libs: KiCadLibraries) -> None:
 
 def test_netlist_byte_identical_across_runs(kicad_libs: KiCadLibraries) -> None:
     assert emit_netlist(capture(kicad_libs)) == emit_netlist(capture(kicad_libs))
+
+
+def test_tlv_trial_keeps_board_interface(kicad_libs: KiCadLibraries) -> None:
+    baseline = capture(kicad_libs)
+    trial = capture(kicad_libs, tlv1117lv=True)
+    raise_on_errors(check(trial, footprints=kicad_libs))
+    assert nets_of(trial) == nets_of(baseline)
+    assert trial.parts.keys() == baseline.parts.keys()
+    for ref, part in trial.parts.items():
+        assert part.footprint == baseline.parts[ref].footprint
+        if ref != "U1":
+            assert part.value == baseline.parts[ref].value
+    assert baseline.parts["U1"].value == "AMS1117-3.3"
+    assert trial.parts["U1"].value == "TLV1117LV33DCYR"
+    assert trial.parts["Cin"].value == "10u"
+    assert trial.parts["Cout"].value == "22u"
