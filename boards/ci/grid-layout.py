@@ -110,7 +110,11 @@ class _Layout:
             raise RuntimeError(msg)
         for index, path in enumerate(paths):
             point = _Point(xs[index % len(xs)], ys[index // len(xs)], angle)
-            self.place(path, transform(point) if transform else point)
+            # Reserve the original filter slot so neighbouring parts stay put.
+            if path == "T6/FI1/CFC":
+                self.place(path, _Point(81, 144.275, 90))
+            else:
+                self.place(path, transform(point) if transform else point)
 
     def finish(self) -> None:
         missing = sorted(set(self.parts) - self.placed)
@@ -248,7 +252,7 @@ def _tile_layout(  # noqa: PLR0915 — explicit deterministic part slots
     )
 
 
-# Group scan transitions within 5 mm of both pads.
+# Group scan and ADC transitions within 5 mm of both pads.
 _STITCHING = {
     "ViaC1": _Point(66.5, 167),
     "ViaC2": _Point(36.5, 67),
@@ -257,6 +261,11 @@ _STITCHING = {
     "ViaC5": _Point(187.5, 88.5),
     "ViaC6": _Point(187, 78.25, 90),
     "ViaC7": _Point(34.5, 53.25),
+    "ViaC8": _Point(64, 66.375),
+    "ViaC9": _Point(75.375, 142.75, 90),
+    "ViaC10": _Point(73, 48.75),
+    "ViaC11": _Point(55.75, 60.5, -90),
+    "ViaC12": _Point(64.25, 44.725, -45),
 }
 
 
@@ -1646,9 +1655,9 @@ def _add_supervisor_signals(routing: _Routing) -> None:
         (48.4375, 50.7),
         (49.36, 50.7),
         (51.27, 48.79),
-        (51.27, 45.112267),
-        (51.97, 44.412267),
-        (52.724242, 44.412267),
+        (51.27, 44.822267),
+        (51.97, 44.122267),
+        (52.434242, 44.122267),
         (53.464242, 45.152267),
     )
     trace(
@@ -1867,6 +1876,18 @@ def _add_stitching(routing: _Routing) -> None:
                 center.x + (start.x - center.x) * 1.85 / 0.775,
                 center.y + (start.y - center.y) * 1.85 / 0.775,
             )
+            if path == "ViaC9":
+                end = _Point(start.x - 1.125, start.y)
+            elif path == "ViaC10":
+                end = _Point(start.x, start.y - 1)
+            elif path == "ViaC11":
+                end = _Point(start.x + (1 if start.y < center.y else -1), start.y)
+            elif path == "ViaC12":
+                end = (
+                    _Point(start.x - 0.69, start.y + 0.69)
+                    if start.y < center.y
+                    else _Point(start.x + 0.975, start.y)
+                )
             routing.segment(pad.GetNetname(), start, end, 0.5)
             routing.via(end, pad.GetNetname())
 

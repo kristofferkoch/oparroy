@@ -196,12 +196,14 @@ def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
             "USB_DM": board.net("USB_DM"),
         },
     )
-    # Couple the reference planes at groups of scan signal transitions.
-    for index in range(1, 8):
+    # Couple the reference planes at groups of scan and ADC transitions.
+    for index in range(1, 13):
         board.part(
             f"ViaC{index}",
             C0603("100n", a=rails["v3v3"], b=rails["gnd"]),
-            note="scan return stitching",
+            note="scan return stitching"
+            if index in range(1, 8)
+            else "ADC return stitching",
         )
     segments = [
         board.bundle(
