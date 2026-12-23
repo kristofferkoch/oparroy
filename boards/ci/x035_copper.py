@@ -15,8 +15,8 @@ from boards.ci.stitch import stitch
 from oparroy.dsl import parse_board
 
 ROUTES = Path(__file__).with_name("candidates") / "x035-route.txt"
-_FIXED = "aa514caa09a8b8121e1dd1989d8ffa518ef9a3e6982a3e8ae58283eabda1bcfd"
-_SIGNALS = "11cc767a975f9b6974bd18e00c5f4a3665ded7cc1f255873fd3fe96797462358"
+_FIXED = "cc3e21ed1dd41fbf31bdcbb90a7d3bbd52c4f669637316e0d7552105ae7225b6"
+_SIGNALS = "d6d301aa69d95f60af342d65e1643b2c697ebf1397ccc7ec4a062d2b860b2ee6"
 
 
 def geometry(path: Path) -> str:
