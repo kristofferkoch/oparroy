@@ -566,6 +566,54 @@ falls to 233.8 ns at U10 → U13. Required delay minus hold rises to
 That combination flags recrossings. The timing bounds alone cannot
 establish correct shifting.
 
+### Open-drain output enable
+
+Run `python -m boards.ci.oe_release "$pcb" > oe-release.json` on a
+routed X035 board with TP70 and its placement map. Keep the probe
+isolated until the actual scan outputs and the selected rail settle.
+TP70 alone cannot prove that every 595 sees the same state.
+
+Use the [routed edge screen](#routed-edge-screen) ladder and the
+fitted 1 kΩ pull at its own branch. Start with OE low. Release the
+GPIO sink at 5 ns, then pull down at 505 ns. Sweep 20 and 50 Ω sink
+resistance, 1 and 5 ns linear conductance ramps, 4 and 8 pF per
+receiver and 1 and 20 pF at the jig. Model 4 pF at the GPIO. Sample
+at most 50 ps apart and count returns across 30%, 50% and 70% of 3.3 V.
+Compare lossless traces with a uniform 3.3 mΩ/mm sensitivity case.
+Leave vias lossless. Only the zero series resistance represents
+the fitted topology. Put trial series resistance at the GPIO.
+
+On board `0db197e56f95`, each row covers 16 corners. Rise and fall
+count cases with at least one threshold return at TP70 or any of the
+eleven receivers. The voltage is the lowest sample. High and low
+are the latest receiver crossings of 70% and 30% respectively,
+measured from the start of the corresponding transition.
+
+| mΩ/mm | Series Ω | Rise | Fall |  Min V | High ns | Low ns |
+| ----: | -------: | ---: | ---: | -----: | ------: | -----: |
+|     0 |        0 |   10 |    9 | −1.398 |  199.27 |  14.78 |
+|     0 |       33 |    8 |   13 | −0.141 |  194.21 |  21.32 |
+|     0 |       68 |    3 |   15 |  0.135 |  189.18 |  30.56 |
+|   3.3 |        0 |    9 |    9 | −1.358 |  197.97 |  14.71 |
+|   3.3 |       33 |    3 |   11 | −0.113 |  193.53 |  21.25 |
+|   3.3 |       68 |    1 |   15 |  0.158 |  188.63 |  30.26 |
+
+Do not select a series part from the minimum voltage alone.
+Adding 68 Ω improves the negative excursion but 15 of 16 corners
+still recross a threshold during assertion with either trace model.
+Without a series part the jig can reach its final high threshold
+4.72 ns before the last control stage and its low threshold 4.45 ns
+early, rounding up. Keep both probe wires disconnected throughout
+OE transitions. Qualify a stable address, rail and enable after
+settling. Require a new request after any fault.
+
+The sink uses a linear conductance ramp without pad clamps or an
+IBIS model. Trace impedance, capacitances, losses and thresholds are
+assumptions. Negative samples indicate ringing risk. They cannot
+predict clamp currents or prove the device voltage. Check release,
+assertion and runt pulses at TP70 and the far outputs with actual
+jig loading before allowing live cuts.
+
 ## 8. Bench-verify additions
 
 On top of instrumented-ci.md §10's list:
