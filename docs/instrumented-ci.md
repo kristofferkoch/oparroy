@@ -218,6 +218,20 @@ are normal-operation amplitudes and `WD1/Rb` bleeds 70 µA. Keep defeat off duri
 a power cut until clamp currents and the resulting `sel` level are
 verified against the [pin and aggregate limits](../datasheets/CH32V003/notes/facts.md#electrical-quick-table-ds0-ch3).
 
+Use [check_sequence](../design/ci_boundary.py) on proposed supervisor
+traces. Record a snapshot after every GPIO, scan or rail event. Begin
+with a zero word, pulls off, taps released and rail unconfirmed. Only
+`tap_rx` may drive. Clear its output enable and `wd_defeat` before
+asserting `t0_pwr`. A single latch edge that clears defeat and cuts
+power leaves the ordering to propagation delay. Reject it.
+
+On restart, clear `t0_pwr` first. Require a separate rail qualification
+event before allowing drive or defeat. The 165 reading alone cannot
+establish voltage and settling. The checker assumes the qualification
+input and event order. It cannot verify GPIO readback, discharge,
+settling or injection limits. Apply the same checks in the supervisor
+before enabling live injection.
+
 ## 6. Human-I/O overrides (demonstrator tiles)
 
 DESIGN.md §6 dual role: four **input tiles** (1, 3, 5, 7) carry a
