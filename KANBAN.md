@@ -133,10 +133,10 @@ ______________________________________________________________________
   before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
-  Use the port current intervals to sum CI loads per rail, flag
-  undeclared draws and test overloads. Include all eight tiles,
-  startup, fault states and LDO quiescent current. The 500 mA output
-  example in `design/ci_power.py` exceeds a 500 mA input budget.
+  Supply the [DC screen](docs/ci-supply.md#load-evidence) with
+  evidence-backed current intervals for each 3V3 port and state.
+  Track the switched loads under each tile, startup and fault draws.
+  Verify that capture changes invalidate affected budgets.
   Establish the supported source and host limits before and after
   enumeration, bound cable and PCB drop, and prove regulator headroom
   over the supported load range. Resolve any shortfall in the capture

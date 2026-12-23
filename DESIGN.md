@@ -786,10 +786,10 @@ list.
 Board power and host link: one **USB-C receptacle** is both the power
 inlet and the supervisor's host link — the HCTL HC-TYPE-C-16P-01A
 (LCSC C2894897; Extended tier, no Basic USB-C receptacle exists). 5 V
-in — CC sink pull-downs only (5.1 kΩ Rd ×2), no PD negotiation; the
-load (8 tiles at tens of mA each, §2.1, plus RP2040 and the scan
-plane) sits trivially inside baseline USB-C delivery — and an on-board
-**3.3 V regulator**, the AMS1117-3.3 (LCSC C6186, SOT-223), feeds the
+in with CC sink pull-downs only (5.1 kΩ Rd ×2), no PD negotiation.
+The [CI supply screen](docs/ci-supply.md#dc-limits) leaves host current
+and regulator headroom open for the eight tiles, RP2040 and scan plane.
+An on-board **3.3 V regulator**, the AMS1117-3.3 (LCSC C6186, SOT-223), feeds the
 ring rail (§2.1) and all board logic. The architecture is Raspberry
 Pi's own: the RP2040 board-design app note's minimal reference design
 is the same USB-5 V → 1117-family LDO → 3.3 V rail
