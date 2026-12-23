@@ -346,8 +346,8 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   through cut, decay and restart. Replace the 7 mA and 12 mA
   assumptions in the crossing declarations with verified limits.
   Bound per-pin and aggregate injection with live ring and defeat.
-  Isolate drives or enforce sequencing. Test conflicting commands
-  with the protection disabled and restored.
+  Isolate drives or enforce the [command sequence](design/ci_boundary.py)
+  in firmware. Test conflicting commands with protection disabled and restored.
   **Blocked by:** — · **Unblocks:** T10c
 - **T67 — Verify SWIO power isolation and turnaround.** Sweep all
   [tree paths](docs/scan-plane.md#5-the-swio-flash-mux-a-3157-binary-tree)
