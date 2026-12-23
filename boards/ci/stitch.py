@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pcbnew
 
+from boards.ci.copper import outer_lobes
+
 _MM = pcbnew.FromMM
 _PITCH = 12
 _INSET = 2
@@ -152,6 +154,31 @@ def _sites(
     return sites, seeds
 
 
+def _reserve(cell: _Cell, sites: set[_Cell], seeds: set[_Cell]) -> pcbnew.VECTOR2I:
+    seeds.add(cell)
+    point = pcbnew.VECTOR2I(cell[0] * _STEP, cell[1] * _STEP)
+    box = pcbnew.BOX2I(point, pcbnew.VECTOR2I(0, 0))
+    box.Inflate(_KEEPOUT + _MM(0.3))
+    _exclude(sites, box)
+    return point
+
+
+def _anchor_lobes(
+    board: pcbnew.BOARD, sites: set[_Cell], seeds: set[_Cell]
+) -> list[pcbnew.VECTOR2I]:
+    # A short route through a thin neck can pass the length screen.
+    # Prefer a site near the middle of each surviving region.
+    extra = []
+    for _, lobe in outer_lobes(board):
+        available = sites & _mesh(lobe)
+        if available:
+            mid = lobe.BBox().Centre()
+            center = mid.x / _STEP, mid.y / _STEP
+            cell = min(available, key=lambda c: (math.dist(c, center), c))
+            extra.append(_reserve(cell, sites, seeds))
+    return extra
+
+
 def _supplement(
     outer: list[pcbnew.ZONE], sites: set[_Cell], seeds: set[_Cell]
 ) -> list[pcbnew.VECTOR2I]:
@@ -164,13 +191,8 @@ def _supplement(
         for cell in sorted(sites & copper, key=lambda c: (-distance[c], c)):
             if cell not in sites or distance[cell] <= _LIMIT:
                 continue
-            point = pcbnew.VECTOR2I(cell[0] * _STEP, cell[1] * _STEP)
-            extra.append(point)
-            seeds.add(cell)
+            extra.append(_reserve(cell, sites, seeds))
             _spread(distance, {cell})
-            box = pcbnew.BOX2I(point, pcbnew.VECTOR2I(0, 0))
-            box.Inflate(_KEEPOUT + _MM(0.3))
-            _exclude(sites, box)
     return extra
 
 
@@ -211,7 +233,7 @@ def stitch(board: pcbnew.BOARD) -> int:
     while True:
         if not pcbnew.ZONE_FILLER(board).Fill(board.Zones()):
             raise ValueError("could not fill outer ground")
-        extra = _supplement(outer, sites, seeds)
+        extra = _supplement(outer, sites, seeds) or _anchor_lobes(board, sites, seeds)
         for zone in board.Zones():
             zone.UnFill()
         if not extra:

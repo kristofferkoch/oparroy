@@ -24,8 +24,11 @@ from typing import TYPE_CHECKING, cast
 
 import pcbnew
 
+from boards.ci.copper import copper_issues
+from boards.ci.coupling import coupling_issues
 from boards.ci.emc import screen
 from boards.ci.freeroute import ConservativeRouting, RouteError, route, router_options
+from boards.ci.measurement import measurement_issues
 from design.ci_layout import ci_rules
 from oparroy.dsl import check_layout, decoupling_metrics, parse_board, parse_project
 
@@ -265,6 +268,9 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         "filled_area_mm2": areas,
         "plane_issues": plane_issues,
         "return_paths": screen(loaded, rules),
+        "copper_issues": copper_issues(loaded),
+        "coupling_issues": coupling_issues(loaded),
+        "measurement_issues": measurement_issues(loaded),
         "vias": len(board.vias),
         "via_land_conflicts": via_land_conflicts(loaded),
         "copper_mm": {k: round(v, 6) for k, v in lengths.items()},
@@ -387,6 +393,9 @@ def main() -> int:
                 "plane_issues",
                 "missing_source_tracks_or_vias",
                 "via_land_conflicts",
+                "measurement_issues",
+                "coupling_issues",
+                "copper_issues",
             )
         )
     )

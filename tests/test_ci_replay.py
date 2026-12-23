@@ -11,13 +11,14 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 
+from boards.ci.measurement import measurement_issues  # noqa: E402
 from boards.ci.replay import replay  # noqa: E402
 from boards.ci.score import RouteError, _kicad_env  # noqa: E402
-from boards.ci.stitch import _sites, _supplement  # noqa: E402
+from boards.ci.stitch import _anchor_lobes, _sites, _supplement  # noqa: E402
 
 _ROOT = Path(__file__).parents[1]
 _CI = _ROOT / "boards/ci"
-_INPUT = "2b84b623c0e8725340f41cc078fea0d7766f0803577d31c5e5f2a32b6c7d47be"
+_INPUT = "83114df6f31f379e5133c8d5afe1f7c20e83b4c88f0c5edd9fffe31643a5a4a7"
 
 
 def test_stale_source_and_dropped_route(tmp_path: Path) -> None:
@@ -56,6 +57,9 @@ def test_filled_review_candidate(tmp_path: Path) -> None:
         "drc_unconnected_items",
         "violations",
         "layout_issues",
+        "measurement_issues",
+        "copper_issues",
+        "coupling_issues",
         "plane_issues",
         "via_land_conflicts",
         "missing_source_tracks_or_vias",
@@ -64,7 +68,11 @@ def test_filled_review_candidate(tmp_path: Path) -> None:
     # A single pass grounds a 61 mm B.Cu finger near (67.5, 67.9).
     # Recheck the CLI refill independently of the generator's cached sites.
     _check_stitches(output / "oparroy-ci.kicad_pcb")
+    _challenge_measurement(output / "oparroy-ci.kicad_pcb")
     returns = report["return_paths"]
+    adc = {"T6/F8_cs", "T6/F8_sclk", "T6/F8_sdata"}
+    assert {t["net"] for t in returns["transfers"] if t["net"] in adc} == adc
+    assert not [t for t in returns["transfers"] if t["net"] in adc and t["too_far"]]
     assert not returns["incomplete"]
     assert not returns["plane_crossings"]
     # Keep the actual failure visible until routing closes the transfer budget.
@@ -99,4 +107,30 @@ def _check_stitches(path: Path) -> None:
     outer = [z for z in board.Zones() if z.GetZoneName().startswith("outer-ground-")]
     assert {z.GetLayer() for z in outer} == {pcbnew.F_Cu, pcbnew.B_Cu}
     assert all(z.GetFilledPolysList(z.GetLayer()).Area() for z in outer)
-    assert not _supplement(outer, *_sites(board, outer))
+    sites, seeds = _sites(board, outer)
+    assert not _supplement(outer, sites, seeds)
+    assert not _anchor_lobes(board, sites, seeds)
+
+
+def _challenge_measurement(path: Path) -> None:
+    board = pcbnew.LoadBoard(str(path))
+    shunt = board.FindFootprintByReference("R234")
+    for number in ("1", "2"):
+        force, sense = [p for p in shunt.Pads() if p.GetNumber() == number]
+        # KiCad allows a same-net bridge. The bare-board test must catch it.
+        bridge = pcbnew.PCB_TRACK(board)
+        bridge.SetStart(force.GetPosition())
+        bridge.SetEnd(sense.GetPosition())
+        bridge.SetLayer(pcbnew.F_Cu)
+        bridge.SetWidth(pcbnew.FromMM(0.2))
+        bridge.SetNet(force.GetNet())
+        board.Add(bridge)
+        assert any(
+            f"R234.{number} needs an isolated pickup" in issue
+            for issue in measurement_issues(board)
+        )
+        assert shunt.GetDuplicatePadNumbersAreJumpers()
+        board.Remove(bridge)
+    assert not measurement_issues(board)
+    board.FindFootprintByReference("C61").SetPosition(pcbnew.VECTOR2I_MM(72, 138))
+    assert any("C61.1" in issue for issue in measurement_issues(board))
