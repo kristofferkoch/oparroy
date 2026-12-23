@@ -901,12 +901,27 @@ the whole crystal pad group and the pair of RP2040 oscillator pads.
 Expand each box by 0.5 mm and check the same clearance against the
 copper shapes of XIN, XOUT and the crystal feedback route.
 
-On board `6e1a4a753f11`, rotating Y1 and moving both load capacitors
-takes T3/POT_PWM out of the local screen. Local hits fall from two to
-zero. Broad hits rise from 15 to 30. XIN grows from 6.08 to 8.77 mm,
-the feedback route falls from 6.48 to 4.42 mm and XOUT stays at
-2.01 mm. Review the broad hits and check startup and coupling on
-hardware. The geometry test cannot establish oscillator margin.
+Also check `nearby_pads` for foreign lands inside the local margin.
+This includes disconnected GPIO pads. The screen omits mechanical
+holes and the same power and oscillator nets as the route check.
+
+On board `ce30d0f5190b`, Y1 faces the RP2040 with its input pad.
+The load capacitors sit on opposite sides of Y1. XIN runs 5.63 mm,
+XOUT 1.87 mm and the feedback trace 6.62 mm. Compare 8.77, 2.01
+and 4.42 mm on `71deca765611`. The feedback trace passes between the
+crystal lands. The rear OE branch steps around the load capacitor
+and adds 0.497 mm to U22.13 and U23.13. The other 16 scan trees
+retain their extracted paths.
+
+The broad count falls from 39 to 17. Thirteen hits are the RP2040
+escapes for debug RX, SWCLK, two PWM outputs and the tile 0 analog
+input. Three are rear OE segments at the left edge. One is the
+supervisor injection switch trace at the lower left. No signal via,
+track or foreign pad enters the 0.5 mm local margin. Keep the broad
+flag visible. Compare startup and frequency through cold plug, RUN
+release and tile restart with PWM, scan and probe traffic idle and
+active. Check a buffered clock output to avoid loading XIN.
+Geometry alone cannot establish startup or coupling margin.
 
 The [placement generator](../design/x035_full.py) packs 1 mm high
 front references with 0.15 mm strokes around the parts and probe pads.
