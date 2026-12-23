@@ -27,6 +27,14 @@ X035 reference manual and check the results on a stock board.
 
 ## Link and entry
 
+The QingKe V4C supports RV32IMAC (DS0 p. 1 and §1.4.1).
+The [WCH dual UART project](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/USART/USART_DMA/.cproject)
+selects RV32I, integer ILP32, multiply and compressed instructions.
+The [SDK interrupt numbers](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035.h)
+end at TIM3 (54). The reset assembly below uses CSR instructions,
+a jump at zero and a separate table of 55 words starting with the
+entry address. It leaves slots 1, 4, 6, 7, 10, 11, 13, 15 and 19 zero.
+
 DS0 Fig. 1-2 and §1.4.3 give the following half-open ranges. The
 [SDK linker script](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Ld/Link.ld) uses the zero alias for code.
 The [device header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035.h) gives the

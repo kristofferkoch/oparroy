@@ -390,7 +390,7 @@ jobs:
           nix develop -c meson setup build/host --native-file meson/native/clang.ini
           nix develop -c ninja -C build/host sim-${{ matrix.bench }}
 
-  # Firmware rv32ec cross build.
+  # G8R6 link smoke and V003 cross-build regression. Keep the existing job key.
   rv32ec:
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.rv32ec == 'true'
@@ -428,6 +428,8 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - run: |
+          nix develop -c meson setup build/x035 --cross-file meson/cross/rv32imac.ini
+          nix develop -c ninja -C build/x035
           nix develop -c meson setup build/rv32ec --cross-file meson/cross/rv32ec.ini
           nix develop -c ninja -C build/rv32ec
 
