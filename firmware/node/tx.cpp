@@ -145,8 +145,8 @@ void tx_init() {
     tim.ctlr1 = tim1_ctlr1_cen;
 }
 
-void tx_push(oparroy::TxAction action) {
-    cut_through.push(action);
+void tx_push(oparroy::TxAction action, uint16_t decoded_bits) {
+    cut_through.push_enum(action, decoded_bits);
 }
 
 void tx_break() {
