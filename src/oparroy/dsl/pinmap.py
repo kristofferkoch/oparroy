@@ -114,7 +114,7 @@ class Chip:
 
     @property
     def gpio_pads(self) -> tuple[Pad, ...]:
-        """The requestable pads, in package-pin order."""
+        """All GPIO names, including aliases that share a package pin."""
         return tuple(pad for pad in self._pads if pad.is_gpio)
 
     @property
@@ -124,7 +124,7 @@ class Chip:
         >>> CH32V003F4P6.gpio_count
         18
         """
-        return len(self.gpio_pads)
+        return len({pad.pin for pad in self.gpio_pads})
 
     @property
     def port_bases(self) -> dict[str, int]:
@@ -346,6 +346,13 @@ class PinMap:
             raise DefinitionError(msg)
         self._requests[name] = PinRequest(name, tuple(uses), const, doc)
 
+    @property
+    def reserved_pins(self) -> dict[int, str]:
+        """Map physical package pins to reasons across GPIO aliases."""
+        return {
+            self.chip.pad(name).pin: why for name, why in self._reservations.items()
+        }
+
     def reserve(self, pad: str, *, reason: str) -> None:
         """Take a pad off the table without a firmware function (SWIO).
 
@@ -357,7 +364,7 @@ class PinMap:
         if not resolved.is_gpio:
             msg = f"{resolved.name} is a power pad, not reservable GPIO"
             raise DefinitionError(msg)
-        if resolved.name in self._reservations:
+        if resolved.pin in self.reserved_pins:
             msg = f"pad {resolved.name} is already reserved"
             raise DefinitionError(msg)
         self._reservations[resolved.name] = reason
@@ -405,12 +412,12 @@ def check_pin_map(pin_map: PinMap) -> list[Issue]:
                 )
             )
             continue
-        if pad.name in pin_map.reservations:
+        if pad.pin in pin_map.reserved_pins:
             issues.append(
                 Issue(
                     Severity.ERROR,
                     f"{name} is bound to {pad.name}, reserved: "
-                    f"{pin_map.reservations[pad.name]}",
+                    f"{pin_map.reserved_pins[pad.pin]}",
                 )
             )
         issues.extend(
@@ -422,18 +429,22 @@ def check_pin_map(pin_map: PinMap) -> list[Issue]:
             for signal in req.uses
             if signal not in pad.channels
         )
-    occupants: dict[str, str] = {}
+    occupants: dict[int, str] = {}
     for name, pad in pin_map.assignments.items():
-        other = occupants.get(pad.name)
+        other = occupants.get(pad.pin)
         if other is not None:
+            first = pin_map.assignments[other].name
+            target = (
+                pad.name if first == pad.name else f"pin {pad.pin} ({first}/{pad.name})"
+            )
             issues.append(
                 Issue(
                     Severity.ERROR,
-                    f"{other} and {name} are both bound to {pad.name}",
+                    f"{other} and {name} are both bound to {target}",
                 )
             )
         else:
-            occupants[pad.name] = name
+            occupants[pad.pin] = name
     used = len(pin_map.requests) + len(pin_map.reservations)
     budget = pin_map.chip.gpio_count
     if used > budget:
@@ -445,6 +456,20 @@ def check_pin_map(pin_map: PinMap) -> list[Issue]:
             )
         )
     return issues
+
+
+def _budget(pin_map: PinMap) -> str:
+    """List each free package pin once, under its first GPIO name."""
+    chip = pin_map.chip
+    taken = {pad.pin for pad in pin_map.assignments.values()} | set(
+        pin_map.reserved_pins
+    )
+    spare: dict[int, str] = {}
+    for pad in chip.gpio_pads:
+        if pad.pin not in taken:
+            spare.setdefault(pad.pin, f"{pad.name} (pin {pad.pin})")
+    suffix = "spare: " + ", ".join(spare.values()) if spare else "no spare pads"
+    return f"{len(taken)} of {chip.gpio_count} GPIO assigned; {suffix}."
 
 
 def emit_pin_header(
@@ -472,18 +497,7 @@ def emit_pin_header(
         msg = f"unbound pin functions: {', '.join(unbound)}"
         raise DefinitionError(msg)
     chip = pin_map.chip
-    bound = {pad.name for pad in pin_map.assignments.values()}
-    spare = [
-        pad
-        for pad in chip.gpio_pads
-        if pad.name not in bound and pad.name not in pin_map.reservations
-    ]
-    used = len(pin_map.requests) + len(pin_map.reservations)
-    if spare:
-        pads = ", ".join(f"{pad.name} (pin {pad.pin})" for pad in spare)
-        budget = f"{used} of {chip.gpio_count} GPIO assigned; spare: {pads}."
-    else:
-        budget = f"{used} of {chip.gpio_count} GPIO assigned; no spare pads."
+    budget = _budget(pin_map)
     ports = sorted(
         {pad.port for pad in pin_map.assignments.values() if pad.port is not None}
     )
@@ -573,18 +587,7 @@ def emit_pin_module(
         msg = f"unbound pin functions: {', '.join(unbound)}"
         raise DefinitionError(msg)
     chip = pin_map.chip
-    bound = {pad.name for pad in pin_map.assignments.values()}
-    spare = [
-        pad
-        for pad in chip.gpio_pads
-        if pad.name not in bound and pad.name not in pin_map.reservations
-    ]
-    used = len(pin_map.requests) + len(pin_map.reservations)
-    if spare:
-        pads = ", ".join(f"{pad.name} (pin {pad.pin})" for pad in spare)
-        budget = f"{used} of {chip.gpio_count} GPIO assigned; spare: {pads}."
-    else:
-        budget = f"{used} of {chip.gpio_count} GPIO assigned; no spare pads."
+    budget = _budget(pin_map)
     lines = [
         f"# Generated by oparroy-dsl from {source} — do not edit.",
         f"# Regenerate: {regenerate}",

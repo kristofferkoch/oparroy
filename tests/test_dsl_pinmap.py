@@ -291,3 +291,41 @@ def test_ch32v003_pad_table_is_sorted_by_package_pin() -> None:
     pins = [pad.pin for pad in CH32V003F4P6.gpio_pads]
     assert pins == sorted(pins)
     assert len(pins) == 20 - 2  # TSSOP-20 minus VSS/VDD
+
+
+def alias_map() -> PinMap:
+    return PinMap(
+        Chip(
+            "JOINED",
+            (Pad("PA0", 1, "A", 0), Pad("PB1", 1, "B", 1), Pad("PA2", 2, "A", 2)),
+            {"A": 0, "B": 1},
+        )
+    )
+
+
+def test_alias_budget_and_spares() -> None:
+    gpio = alias_map()
+    gpio.request("out")
+    gpio.bind(out="PB1")
+    for render in (emit, emit_module):
+        assert "1 of 2 GPIO assigned; spare: PA2 (pin 2)." in render(gpio)
+
+
+def test_alias_assignment_conflict() -> None:
+    gpio = alias_map()
+    gpio.request("out")
+    gpio.request("sense")
+    gpio.bind(out="PB1", sense="PA0")
+    with pytest.raises(CheckError, match="both bound"):
+        emit(gpio)
+
+
+def test_alias_reservation_conflicts() -> None:
+    gpio = alias_map()
+    gpio.reserve("PB1", reason="BOOT")
+    gpio.request("out")
+    gpio.bind(out="PA0")
+    with pytest.raises(CheckError, match="reserved: BOOT"):
+        emit(gpio)
+    with pytest.raises(DefinitionError, match="already reserved"):
+        gpio.reserve("PA0", reason="other")
