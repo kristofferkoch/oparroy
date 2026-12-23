@@ -150,6 +150,8 @@ case $gate in
     rv32ec)
         (
             cd "$wt"
+            nix develop -c meson setup build/x035 --cross-file meson/cross/rv32imac.ini
+            nix develop -c ninja -C build/x035
             nix develop -c meson setup build/rv32ec --cross-file meson/cross/rv32ec.ini
             nix develop -c ninja -C build/rv32ec
         )

@@ -43,5 +43,6 @@ check_config() {
 
 status=0
 check_config host --native-file "$root/meson/native/clang.ini" || status=1
+check_config x035 --cross-file "$root/meson/cross/rv32imac.ini" || status=1
 check_config rv32ec --cross-file "$root/meson/cross/rv32ec.ini" || status=1
 exit "$status"

@@ -77,10 +77,14 @@ if not meson.is_cross_build()
   klee_proofs = []
 endif
 
-subdir('firmware/lib')
-subdir('firmware/protocol')
-subdir('firmware/node')
-subdir('circuits')
+if meson.is_cross_build() and host_machine.cpu() == 'rv32imac'
+  subdir('firmware/x035')
+else
+  subdir('firmware/lib')
+  subdir('firmware/protocol')
+  subdir('firmware/node')
+  subdir('circuits')
+endif
 
 if not meson.is_cross_build()
   # ninja klee-proofs: run every KLEE proof (protocol core, node
