@@ -1,7 +1,8 @@
 # Toshiba TLP2362
 
 [Datasheet rev 10.0](../TLP2362-v10.0.pdf) from
-[Toshiba](https://toshiba.semicon-storage.com/info/TLP2362_datasheet_en_20260402.pdf?did=7706&prodName=TLP2362).
+Toshiba, archived from
+`https://toshiba.semicon-storage.com/info/TLP2362_datasheet_en_20260402.pdf?did=7706&prodName=TLP2362`.
 This inverting SO6 photocoupler has an open-collector output and no
 SDK or registers (DS §3). See [limitations](quirks.md).
 
