@@ -155,6 +155,7 @@ _OSC_PADS = {
 }
 _OSC_NETS = {"SUP/xin", "SUP/xosc", "SUP/xout"}
 _OSC_MARGIN_MM = 0.5
+_OSC_EXEMPT = _OSC_NETS | {"GND", "3V3", "SUP/dvdd"}
 
 
 def _oscillator_boxes(
@@ -190,6 +191,30 @@ def _oscillator_area(board: pcbnew.BOARD, boxes: list[pcbnew.BOX2I]) -> pcbnew.B
     return area
 
 
+def _nearby_pads(
+    board: pcbnew.BOARD,
+    area: pcbnew.BOX2I,
+    boxes: list[pcbnew.BOX2I],
+    routes: list[pcbnew.SHAPE],
+) -> list[str]:
+    """Include isolated and unconnected lands even when no trace enters the gap."""
+    margin = pcbnew.FromMM(_OSC_MARGIN_MM)
+    hits = []
+    for pad in board.GetPads():
+        if (
+            pad.GetNetname() in _OSC_EXEMPT
+            or pad.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH
+            or not pad.GetBoundingBox().Intersects(area)
+        ):
+            continue
+        if any(pad.HitTest(box, False) for box in boxes) or any(  # noqa: FBT003
+            route.Collide(pad.GetEffectiveShape(pad.GetLayer()), margin)
+            for route in routes
+        ):
+            hits.append(f"{pad.GetParentFootprint().GetReference()}.{pad.GetNumber()}")
+    return sorted(hits)
+
+
 def oscillator_screen(
     board: pcbnew.BOARD, mapping: dict[str, str]
 ) -> dict[str, object]:
@@ -204,7 +229,7 @@ def oscillator_screen(
     ]
     hits = []
     for track in board.GetTracks():
-        if track.GetNetname() in _OSC_NETS | {"GND", "3V3", "SUP/dvdd"}:
+        if track.GetNetname() in _OSC_EXEMPT:
             continue
         if track.HitTest(area, False):  # noqa: FBT003 — include partial overlaps
             via = isinstance(track, pcbnew.PCB_VIA)
@@ -225,6 +250,7 @@ def oscillator_screen(
         "max_mm": _mm(area.GetEnd()),
         "margin_mm": _OSC_MARGIN_MM,
         "intrusions": hits,
+        "nearby_pads": _nearby_pads(board, area, boxes, routes),
     }
 
 
@@ -237,6 +263,8 @@ def _check_oscillator(
         oscillator = {"status": "not checked"}
         issues.append(str(exc))
     else:
+        if oscillator["nearby_pads"]:
+            issues.append("signal pad near oscillator pads or traces")
         if oscillator["intrusions"]:
             issues.append("signal copper enters the oscillator review area")
     return oscillator
