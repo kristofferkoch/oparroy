@@ -7,6 +7,7 @@ import pytest
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import oe_release as oe  # noqa: E402
 from boards.ci.scan_paths import measure  # noqa: E402
+from boards.ci.scan_si import ladder  # noqa: E402
 
 
 def test_supply_and_population() -> None:
@@ -50,3 +51,15 @@ def test_remote_pull_and_probe_loading() -> None:
     assert light["last_high_ns"] > 3 * light["last_low_ns"]
     with pytest.raises(ValueError, match="595 OE"):
         oe.simulate(route, "pull", "reg.13", oe.Case(50, 5, 8, 1))
+
+
+def test_series_loss_scales_with_copper_length() -> None:
+    a = (0, 0, pcbnew.F_Cu)
+    b = (pcbnew.FromMM(25), 0, pcbnew.F_Cu)
+    c = (b[0], 0, pcbnew.B_Cu)
+    route = measure("start", {"start": a, "end": c}, [(a, b)], [(b, c)])
+    ideal, _ = ladder(route)
+    lossy, _ = ladder(route, ohm_per_mm=0.0033)
+    assert not any(row.startswith("Rline") for row in ideal)
+    resistance = sum(float(row.split()[-1]) for row in lossy if row.startswith("Rline"))
+    assert resistance == pytest.approx(0.0825)
