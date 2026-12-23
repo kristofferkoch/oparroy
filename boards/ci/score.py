@@ -12,9 +12,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections import Counter, defaultdict
 from dataclasses import asdict
 from pathlib import Path
@@ -65,47 +67,72 @@ def _copy_library(reference: Path, directory: Path) -> None:
     (directory / table.name).write_text(content)
 
 
+def _kicad_env(config_home: Path) -> dict[str, str]:
+    """Isolate kicad-cli from the host's global footprint library table."""
+    root = os.environ.get("OPARROY_KICAD_FOOTPRINT_DIR") or os.environ.get(
+        "KICAD10_FOOTPRINT_DIR"
+    )
+    if not root or not Path(root).is_dir():
+        raise RouteError("OPARROY_KICAD_FOOTPRINT_DIR not set to a directory")
+    version = ".".join(pcbnew.GetBuildVersion().split(".")[:2])
+    table_dir = config_home / version
+    table_dir.mkdir(parents=True)
+    lines = ["(fp_lib_table", "  (version 7)"]
+    for library in sorted(Path(root).glob("*.pretty")):
+        name = library.name[: -len(".pretty")]
+        lines.append(
+            f'  (lib (name "{name}") (type "KiCad") '
+            f'(uri "{library}") (options "") (descr ""))'
+        )
+    (table_dir / "fp-lib-table").write_text("\n".join((*lines, ")")) + "\n")
+    return dict(os.environ, KICAD_CONFIG_HOME=str(config_home))
+
+
 def _render_and_check(output: Path) -> None:
     cli = shutil.which("kicad-cli")
     if not cli:
         raise RouteError("kicad-cli not found")
-    subprocess.run(  # noqa: S603 — resolved KiCad executable
-        [
-            cli,
-            "pcb",
-            "drc",
-            "--refill-zones",
-            "--save-board",
-            "--severity-all",
-            "--format",
-            "json",
-            "--output",
-            str(output.parent / "drc.json"),
-            str(output),
-        ],
-        check=True,
-    )
-    for layer in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu"):
-        svg = output.with_name(f"{layer}.svg")
+    with tempfile.TemporaryDirectory() as config_home:
+        env = _kicad_env(Path(config_home))
         subprocess.run(  # noqa: S603 — resolved KiCad executable
             [
                 cli,
                 "pcb",
-                "export",
-                "svg",
-                "--mode-single",
-                "--page-size-mode",
-                "2",
-                "--layers",
-                f"{layer},Edge.Cuts",
+                "drc",
+                "--refill-zones",
+                "--save-board",
+                "--severity-all",
+                "--format",
+                "json",
                 "--output",
-                str(svg),
+                str(output.parent / "drc.json"),
                 str(output),
             ],
             check=True,
+            env=env,
         )
-        if svg.stat().st_size == 0:
-            raise RouteError(f"empty plot: {svg}")
+        for layer in ("F.Cu", "In1.Cu", "In2.Cu", "B.Cu"):
+            svg = output.with_name(f"{layer}.svg")
+            subprocess.run(  # noqa: S603 — resolved KiCad executable
+                [
+                    cli,
+                    "pcb",
+                    "export",
+                    "svg",
+                    "--mode-single",
+                    "--page-size-mode",
+                    "2",
+                    "--layers",
+                    f"{layer},Edge.Cuts",
+                    "--output",
+                    str(svg),
+                    str(output),
+                ],
+                check=True,
+                env=env,
+            )
+            if svg.stat().st_size == 0:
+                raise RouteError(f"empty plot: {svg}")
 
 
 def via_land_conflicts(board: pcbnew.BOARD) -> list[str]:
