@@ -179,7 +179,7 @@ def ci_rules(mapping: dict[str, str]) -> LayoutRules:
             short("boundary RX tap stub", "T0/opa_p", "T0/U1", "SUP/U1", 20),
             short("boundary TX tap stub", "SEG1_A", "T0/FI1/SWAB", "SUP/U1", 20),
             short("boundary comparator tap stub", "T0/opo", "T0/U1", "SUP/U1", 20),
-            short("boundary LED tap stub", "T0/led_work", "T0/U1", "SUP/U1", 20),
+            short("boundary RX B tap stub", "T0/opa_p_b", "T0/U1", "SUP/U1", 20),
             short("USB input capacitor", "5V", "PWR/J1", "PWR/Cin", 21),
             short("regulator input", "5V", "PWR/Cin", "PWR/U1", 15),
             short("regulator output", "3V3", "PWR/U1", "PWR/Cout", 15),

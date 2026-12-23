@@ -804,7 +804,7 @@ reset-state equivalence proof's inputs. Human-I/O overrides: the pot
 wiper through a 3157 substitution mux (supervisor drives filtered
 PWM), buttons paralleled by 2N7002-class N-FETs (optocoupler
 rejected — the board is common-ground). The boundary node's four
-taps (`opa_p`, `TX_A#b` post-injector, comparator-out, working-LED) carry **no series
+taps (`opa_p`, `TX_A#b` post-injector, comparator-out, RX_B after Rbr) carry **no series
 resistors** — stimulus drives against the segment's existing 470 Ω —
 and the watchdog-defeat bit is a 3157 shunt forcing `sel` high. The
 doc also carries the residual register (every reset-state difference
@@ -886,10 +886,10 @@ cell), DMA'd into the RP2040's 264 KB SRAM for deep captures. The
 supervisor sees exactly what the node saw vs what it re-emitted —
 per-hop latency, re-timing fidelity, decode errors under fault
 injection — which is the measurement half of its golden-reference role
-(§5). The same PIO pins can drive crafted/glitch waveforms back as
-stimulus. Two further taps: the node's comparator-output GPIO and its
-working-LED line (§4.1), so observation stays truthful even when the
-node's MCU misbehaves. Taps must be short stubs — probing must not
+(§5). GPIO8 also provides glitch stimulus. GPIO10 observes comparator
+output and GPIO11 observes ring B after Rbr. Keep GPIO11 input-only
+with pulls disabled, including during power cuts. The working LED
+stays local. Taps must be short stubs — probing must not
 deform the segment under observation (a §7 layout-checker contract).
 The §1 cost driver doesn't apply: this is test infrastructure.
 

@@ -146,8 +146,8 @@ def spec() -> PcbSpec:
                 trace_width_mm=0.2,
                 via_dia_mm=0.45,
                 via_drill_mm=0.2,
-                nets=("T0/opa_p", "T0/opo", "T0/led_work", "SEG1_A"),
-                description="short instrumentation taps — dense 0.45/0.20 mm escapes",
+                nets=("T0/opa_p", "T0/opo", "T0/opa_p_b", "T0/led_work", "SEG1_A"),
+                description="T0 taps and heartbeat — 0.45/0.20 mm vias",
             ),
             NetClassSpec(
                 name="USB",

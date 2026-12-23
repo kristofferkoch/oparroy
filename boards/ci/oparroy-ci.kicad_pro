@@ -399,6 +399,9 @@
       "T0/led_work": [
         "Tap"
       ],
+      "T0/opa_p_b": [
+        "Tap"
+      ],
       "T0/opa_p": [
         "Tap"
       ],

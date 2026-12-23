@@ -74,7 +74,7 @@ SUPERVISOR_TIE_OFF_PORTS = (
     "tap_rx",
     "tap_tx",
     "tap_comp",
-    "tap_led",
+    "tap_rx_b",
     "srclk",
     "sdo",
     "sdi",
@@ -212,7 +212,7 @@ def test_plan_applies_to_a_single_tile(kicad_libs: KiCadLibraries) -> None:
     ):
         assert handles[TileNet(("T0",), bit)].name == f"T0/{bit}"
     # B1-B4 taps escaped; B5's defeat shunt hangs on sel.
-    for tap in ("opa_p", "opo", "led_work"):
+    for tap in ("opa_p", "opo", "opa_p_b"):
         assert handles[TileNet(("T0",), tap)].name == f"T0/{tap}"
     assert handles[TileNet(("T0",), "TX_A#b")] is board.nets["SEG1_A"]
     assert net_pins(tile, "sel") >= {"FI1/SWWD.4"}
@@ -399,7 +399,7 @@ def test_reset_state_equivalence(kicad_libs: KiCadLibraries) -> None:
         "T0/opa_p",
         "SEG1_A",
         "T0/opo",
-        "T0/led_work",
+        "T0/opa_p_b",
         "T0/sel",
         "T0/swio",
         "T0/debug_tx",
@@ -453,7 +453,7 @@ def test_plan_records_are_data() -> None:
     assert faults[7].name == "3V3N"
     boundary = boundary_taps()
     assert [t.label for t in boundary] == ["B1", "B2", "B3", "B4", "B5"]
-    assert [t.net for t in boundary[:4]] == ["opa_p", "TX_A#b", "opo", "led_work"]
+    assert [t.net for t in boundary[:4]] == ["opa_p", "TX_A#b", "opo", "opa_p_b"]
     # The boundary taps feed the supervisor's bidirectional GPIOs.
     taps = [t for t in boundary if isinstance(t, AddTap)]
     assert all(t.non_input_consumers for t in taps)

@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from design.ci_jumpers import cable_byte, contacts
 from design.ci_layout import audit, ci_rules
 from design.ci_pcb import spec
 from oparroy.dsl import (
@@ -67,16 +68,49 @@ def test_ci_net_classes_match_the_committed_project() -> None:
         assert actual.trace_width_mm == pytest.approx(expected.trace_width_mm)
 
 
-def test_tap_guard_is_not_vacuous() -> None:
+def test_jumper_fixture() -> None:
+    board, _ = _board_and_rules()
+    mapping = json.loads(MAP.read_text())
+    pins = {row.role: row.pin for row in contacts(board, mapping)}
+    assert [pins[k] for k in ("T0 A out", "T1 A in", "T1 B out", "T0 B in")] == [
+        "U37.4",
+        "U37.3",
+        "U40.3",
+        "U40.4",
+    ]
+    expected_byte = 0x09
+    assert cable_byte() == expected_byte
+
+
+@pytest.mark.parametrize("change", [{"net": "GND"}, {"layers": ("F.Cu",)}])
+def test_jumper_rejects_unusable_contact(change: dict[str, object]) -> None:
+    board, _ = _board_and_rules()
+    mapping = json.loads(MAP.read_text())
+    switch = next(fp for fp in board.footprints if fp.ref == "U40")
+    pads = tuple(
+        dataclasses.replace(pad, **change) if pad.number == "3" else pad
+        for pad in switch.pads
+    )
+    fps = tuple(
+        dataclasses.replace(fp, pads=pads) if fp is switch else fp
+        for fp in board.footprints
+    )
+    with pytest.raises(ValueError, match=r"T1 B out at U40[.]3"):
+        contacts(dataclasses.replace(board, footprints=fps), mapping)
+
+
+@pytest.mark.parametrize(
+    ("label", "net"),
+    [("boundary RX tap stub", "T0/opa_p"), ("boundary RX B tap stub", "T0/opa_p_b")],
+)
+def test_tap_guard_is_not_vacuous(label: str, net: str) -> None:
     board, rules = _board_and_rules()
     broken = dataclasses.replace(
         board,
-        segments=tuple(s for s in board.segments if s.net != "T0/opa_p"),
+        segments=tuple(s for s in board.segments if s.net != net),
     )
     messages = [i.message for i in check_layout(broken, rules)]
-    assert (
-        "boundary RX tap stub: T0/opa_p has no copper path from U47 to U28" in messages
-    )
+    assert f"{label}: {net} has no copper path from U47 to U28" in messages
 
 
 def test_return_zone_guard_is_not_vacuous() -> None:

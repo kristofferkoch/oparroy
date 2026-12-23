@@ -684,7 +684,7 @@ def _segment_distance(a: _Point, b: _Point, c: _Point, d: _Point) -> float:
 
 
 def _escape_offsets(
-    net: str, point: _Point, end: _Point, offsets: tuple[tuple[float, float], ...]
+    net: str, point: _Point, offsets: tuple[tuple[float, float], ...]
 ) -> tuple[tuple[float, float], ...]:
     # Shift U14.10's 3V3 via south to clear SRCLK and ADC select on B.Cu.
     if (
@@ -692,8 +692,6 @@ def _escape_offsets(
         and point.distance(_Point(74.475, 64.175)) < _COORDINATE_TOLERANCE_MM
     ):
         return ((-1.4, 0.65),)
-    if net == "T0/led_work" and point == end:
-        return ((-0.525, 0.0), *offsets)
     return offsets
 
 
@@ -1162,8 +1160,7 @@ class _Routing:
         )
 
         def via_site(point: _Point, escape_width: float) -> _Point:
-            # Leave a northbound channel for the four pins beside the oscillator.
-            choices = _escape_offsets(net, point, end, offsets)
+            choices = _escape_offsets(net, point, offsets)
             for dx, dy in choices:
                 candidate = _Point(point.x + dx, point.y + dy)
                 via_width, _ = _via_dimensions(net)
@@ -1561,9 +1558,46 @@ def _add_tap_routes(routing: _Routing) -> None:
         ("T0/opo", "T0/U1"),
         ("T0/opa_p", "T0/U1"),
         ("SEG1_A", "T0/FI1/SWAB"),
-        ("T0/led_work", "T0/U1"),
     ):
         routing.back_direct(net, source, "SUP/U1")
+
+    # Keep the heartbeat escape clear of the adjacent 3V3N route.
+    led = "T0/led_work"
+    (pin,) = routing.pads("T0/U1", led)
+    escape = _Point(33.2375, 43.625)
+    routing.segment(led, pin, escape)
+    routing.via(escape, led)
+
+    # Approach GPIO11 from the west, clear of the SWIO/debug corridor.
+    rx_b = "T0/opa_p_b"
+    (end,) = routing.pads("SUP/U1", rx_b)
+    routing.via(_RX_B_ENTRY, rx_b)
+    routing.via(_RX_B_EXIT, rx_b)
+    routing.segment(rx_b, _RX_B_EXIT, end)
+
+
+_RX_B_ENTRY = _Point(35.75, 43.25)
+_RX_B_EXIT = _Point(41.875, 49.0625)
+
+
+def _finish_rx_b_tap(routing: _Routing) -> None:
+    # Append the extra PD7 escape tracks after the existing routes so
+    # unrelated fixed copper keeps its UUIDs.
+    rx_b = "T0/opa_p_b"
+    (start,) = routing.pads("T0/U1", rx_b)
+    routing.polyline(
+        rx_b,
+        [
+            start,
+            _Point(35.3, 41.025),
+            _Point(35.65, 41.375),
+            _Point(35.65, 43.15),
+            _RX_B_ENTRY,
+        ],
+    )
+    routing.polyline(
+        rx_b, [_RX_B_ENTRY, _Point(36.0625, 43.25), _RX_B_EXIT], layer=pcbnew.B_Cu
+    )
 
 
 def _add_usb_routes(routing: _Routing) -> None:
@@ -1973,6 +2007,7 @@ def _add_critical_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
             rectangle,
             keepout="pours",
         )
+    _finish_rx_b_tap(routing)
 
 
 def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
