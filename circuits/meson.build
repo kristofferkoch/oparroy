@@ -68,7 +68,7 @@ if not meson.is_cross_build()
     )
   endforeach
 
-  foreach tb : ['tb_reach', 'tb_redriver', 'tb_reach_noise']
+  foreach tb : ['tb_reach', 'tb_redriver', 'tb_reach_noise', 'tb_uart_bias']
     sim_runs += run_target('sim-cable-reach-' + tb,
       command: [
         files('..' / 'scripts' / 'sim-run'),

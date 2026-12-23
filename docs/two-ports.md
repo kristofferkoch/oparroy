@@ -185,6 +185,10 @@ bias and hysteresis before choosing parts.
 | V003 without pump, switch or bridge               |           22 |                                  −19 |
 | Bare G8R6 UART, electrically unqualified          |           20 |                                  −15 |
 | G8R6 with six-pin buffer, capacitor and two pulls |           24 |                                   −3 |
+| Same buffer with two additional RX pull-downs     |           26 |                                   +1 |
+
+The [four-pull simulation](x035-bias.md) adds a discharge path at each
+MCU input. It still fails the negative-offset screen.
 
 Counts use the [plain netlist](../tests/golden/oparroy-node.net), unchanged
 protection, indicators and supply capacitors. The dual buffer introduces
