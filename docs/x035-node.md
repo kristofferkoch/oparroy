@@ -82,8 +82,18 @@ measurements require them.
 Try [USART2 and USART3 with four DMA channels](../datasheets/CH32X035/notes/ports.md).
 On the left connector, RX_A goes to PA3 and TX_B comes from PA2.
 On the right, RX_B goes to PB4 and TX_A comes from PB3. The same
-cable joins A to A and B to B. Keep PC18/19 for debug. Verify the
-remaining payload map and two-wire programming fixture separately.
+cable joins A to A and B to B. Keep PC18/19 for debug. The [pin allocation](../design/x035_pins.py)
+uses 15 of 26 physical GPIO including reset, BOOT and both debug wires.
+It carries the V003 demonstrator functions, including USART1 debug TX
+and two LED outputs. PA3 trains with TIM2 CH4 before USART2 reception.
+Use CPU reads for training and the potentiometer. Reserve DMA1 channels
+2, 3, 6 and 7 for the two links. Run `uv run pytest tests/test_x035_pins.py`
+to check the emitted channels and [package aliases](../datasheets/CH32X035/notes/quirks.md).
+
+Use local 3.3 V buttons only. The allocation makes no 5 V terminal
+claim. Verify the stock board wiring before enabling outputs. The CI
+SWIO mux alone cannot supply the second debug wire. Leave the V003
+tree intact and use a separate two-wire probe for this experiment.
 
 At 1 Mbaud 8N1, each direction carries 800 kbit/s before headers and
 CRC. Four continuously busy streams move 400,000 bytes/s with byte

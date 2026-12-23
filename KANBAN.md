@@ -79,9 +79,8 @@ the eventual choice in DESIGN.md before replacing any board baseline.
 - **T70 — Boot and recover one G8R6.** Bring up a stock board with
   the project toolchain. Prove reset, link map, RAM bounds, two-wire
   flash, independent watchdog restart, identity read and recovery from
-  a bad image. Check USART2/3, capture timer, DMA, debug, LEDs and
-  payload together in the pin allocator, including physical aliases.
-  Record any change to the CI programming tree.
+  a bad image. Check the [pin allocation](design/x035_pins.py) against
+  the stock board wiring. Record any change to the CI programming tree.
   **Blocked by:** — · **Unblocks:** T72
 - **T62b — Bound ring recovery and convergence.** *Shape: verification.*
   Build a deterministic event model of the
