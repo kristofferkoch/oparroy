@@ -255,51 +255,50 @@ uv run python -m boards.ci.emc --x035 "$pcb" > "$out/returns.json"
 ```
 
 The [centre-band placement](../design/x035_full.py) keeps ViaC28 at
-the flash and places 29 other 100 nF parts at layer changes. Each uses
+the flash and places 37 other 100 nF parts at layer changes. Each uses
 a 1 mm trace from each pad to its own plane via. An eligible bypass has
 both 3V3 and GND pads and is fitted. Measure to the **farther** pad
 centre from the signal via. Keep the 5 mm placement target separate
 from actual plane connectivity and loop impedance.
 
-Compare three stitched boards across the same 71 monitored nets.
-The [cleanup baseline](#automatic-route-cleanup) is `8a5243a4d1b8`.
-Rerouting with fixed capacitors gives `80c70c773f24`. Prefer layer
-changes inside both 5 mm pad circles. Reject any route that introduces
-a plane gap or a [local oscillator hit](#x035-oscillator-and-front-references).
+Board `0aeb7c394996` covers all 233 layer changes on the 71 monitored
+nets. The farthest is T2/swio at (119.75, 88.75) mm, 4.998 mm from
+the farther C94 pad. This is nominal layout geometry. Verify return
+current on hardware.
 
-On `2fa58e539f98`, share nearby bypasses along three SRCLK branches.
-Keep the flash and local supply bypasses fixed. Move ViaC26 to T0 and
-ViaC19 to T4 for debug clock and data. ViaC27 serves the T0 and T1 SWIO
-crossings as well as T2 debug. ViaC29 covers swio_a2. Route the T5
-serial link near ViaC14 so it shares the part with the OBS1 and T6
-links. Move ViaC17 to the OE bridge and route the adjacent front trace
-around its plane drops.
+| Transitions beyond 5 mm | Baseline | Rerouted | Six caps moved | Eight caps added |
+| ----------------------- | -------: | -------: | -------------: | ---------------: |
+| Debug data and selects  |       55 |       16 |             11 |                0 |
+| Debug clocks            |       23 |       12 |             10 |                0 |
+| Serial scan             |       21 |        7 |              4 |                0 |
+| Output enable           |        4 |        2 |              0 |                0 |
+| SRCLK, COMMIT and ADC   |        0 |        0 |              0 |                0 |
+| Total                   |      103 |       37 |             25 |                0 |
 
-| Transitions beyond 5 mm | Baseline | Rerouted | Six caps moved |
-| ----------------------- | -------: | -------: | -------------: |
-| Debug data and selects  |       55 |       16 |             11 |
-| Debug clocks            |       23 |       12 |             10 |
-| Serial scan             |       21 |        7 |              4 |
-| Output enable           |        4 |        2 |              0 |
-| SRCLK, COMMIT and ADC   |        0 |        0 |              0 |
-| Total                   |      103 |       37 |             25 |
+Compare the [cleanup baseline](#automatic-route-cleanup) `8a5243a4d1b8`,
+fixed-capacitor reroute `80c70c773f24` and six moves `2fa58e539f98`.
+For the last pass, move C101 to SWIO, C103 to the AUX1 link and C107
+to T1. Keep the dedicated bypasses fixed. Route the debug pairs toward
+their probe pads and share the new 100 nF parts as follows.
 
-The six moves and revised routes cut 37 misses in 221 transitions to
-25 in 220. No net gains misses. Of the 21 beyond 10 mm, T1/swio at
-(99.65, 30.15) mm is farthest, 32.58 mm from the farther C16 pad.
-Use the `too_far` rows in `returns.json` to locate the remaining vias.
-This screen measures proximity only. Check return current on hardware.
+| References          | Nearest transitions                            |
+| ------------------- | ---------------------------------------------- |
+| C109                | 11 on the T1 serial link and T1/T2 debug pairs |
+| C110                | 1 on swio_a0                                   |
+| C111                | 2 on T2 debug                                  |
+| C112 and C113       | 5 on T3 debug                                  |
+| C114, C115 and C116 | 2 each on T5, T6 and T7 debug                  |
 
-Planar copper grows 2.18 mm compared with the fixed-capacitor reroute.
-Include 480.93 mm and 12 transitions on OE in the
-[reset review](ci-reset.md#release-corners). The SRCLK receiver path
-spread grows from 102.4 to 106.4 mm. COMMIT stays at 118.3 mm.
+Compared with `2fa58e539f98`, the board adds 318.67 mm of planar
+copper and 19 vias before ground stitching. The T0 serial link grows
+from 61.43 to 100.98 mm and T3 from 80.08 to 94.05 mm. Keep 480.93 mm
+and 12 transitions on OE in the [reset review](ci-reset.md#release-corners).
 
-In the [edge screen](scan-plane.md#routed-edge-screen) at 4 MHz with
-zero added series resistance, the tightest interstage setup budget
-falls from 236.89 to 236.59 ns. The largest required delay minus hold
-rises from 9.04 to 9.21 ns. Sampled SRCLK reversals fall from 368 to
-328\. COMMIT stays at 336. Both clear at the 5 ns supervisor ramp.
+The [edge screen](scan-plane.md#routed-edge-screen) at 4 MHz with zero
+added series resistance gives 236.46 ns minimum setup budget, down from
+236.59 ns. The largest required delay minus hold stays at 9.21 ns.
+SRCLK and COMMIT retain their trees and 328 and 336 sampled reversals
+respectively. Both clear at the 5 ns supervisor ramp.
 Check the [supervisor pad configuration](scan-plane.md#6-rp2040-interface)
 and measure both edges on hardware before release.
 
