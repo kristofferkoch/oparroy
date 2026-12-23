@@ -33,6 +33,13 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
+    T69[T69 Power-off interface] --> T72[T72 Two-link fixture]
+    T70[T70 G8R6 boot and debug] --> T72
+    T71[T71 Reassignment and retries] --> T75[T75 Platform decision]
+    T72 --> T73[T73 Clock training and cable]
+    T72 --> T74[T74 Failure containment]
+    T73 --> T75
+    T74 --> T75
     T45b[T45b Scan returns] --> T45[T45 Final CI layout]
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
@@ -59,6 +66,31 @@ ______________________________________________________________________
 
 ## Next
 
+Prioritize the [two-port experiments](docs/two-ports.md) for the
+platform decision. Keep the V003 cards as the comparison path. Track
+the eventual choice in DESIGN.md before replacing any board baseline.
+
+- **T69 — Close power-off limits for one X035 cable.** *Shape: simulation.*
+  Capture the [receiver candidate](docs/two-ports.md#electrical-veto)
+  and compare direct pins. Include both TX and RX, disconnected inputs,
+  remote idle high, leakage, shared ground offset, ramp and lost ground.
+  Derive pull bounds and the 3 m eye from part limits. Reject any
+  unbounded pad voltage. Publish fitted count and recurring cost including
+  protection and supply parts. **Blocked by:** — · **Unblocks:** T72
+- **T70 — Boot and recover one G8R6.** Bring up a stock board with
+  the project toolchain. Prove reset, link map, RAM bounds, two-wire
+  flash, independent watchdog restart, identity read and recovery from
+  a bad image. Check USART2/3, capture timer, DMA, debug, LEDs and
+  payload together in the pin allocator, including physical aliases.
+  Record any change to the CI programming tree.
+  **Blocked by:** — · **Unblocks:** T72
+- **T71 — Break a write during branch reassignment.** *Shape: verification.*
+  Extend the [two-port model](tests/test_two_ports.py) to drop each byte
+  of a write and reply. Reconnect during staged map changes and reset a
+  node after apply. Require fresh inventory, one parent, no wrong-ID
+  writes and no partial commits. Demonstrate the lost-acknowledgement
+  counterexample, bound expiry and define safe retry semantics for
+  non-idempotent actions. **Blocked by:** — · **Unblocks:** T75
 - **T62 — Model read and write paths across the ring.** *Shape: verification.*
   Build a deterministic event model of the
   [dual ring](DESIGN.md#3-ring-topology-and-bypass) with independent clocks,
@@ -253,6 +285,36 @@ ______________________________________________________________________
 
 ## Backlog
 
+- **T72 — Run two independent links through one G8R6.** Use the
+  qualified interface between independently clocked endpoints and
+  a middle node. Reuse supervisor tooling for capture. Stream different
+  sequences on all four DMA channels simultaneously and check every
+  byte. Measure queue high water, relay delay, payload headroom and
+  current. Retain a digital PWM comparison path.
+  **Blocked by:** T69, T70 · **Unblocks:** T73, T74
+- **T73 — Measure link training and latch skew.** Train PA3 in
+  parallel on each span, verify the [timing assumptions](docs/two-ports.md#timing-screen)
+  at 48 and 36 ticks per bit and sweep drift, supply, 3 m wiring and
+  neighbour activity. Remove training as a control. Measure errors,
+  worst forwarding delay, settle time and retraining interval. Feed
+  measured bounds into the eight-node model. Compare PWM if margins fail.
+  **Blocked by:** T72 · **Unblocks:** T75
+- **T74 — Bound a failed neighbour's impact.** Inject a silent or
+  stuck transmitter, continuous garbage and valid-looking oversized
+  trains while servicing the opposite port. Verify quarantine, clamp
+  limits, watchdog recovery and bounded CPU use. Compare with a
+  V003 scanning relay and the independent bypass where available.
+  **Blocked by:** T72 · **Unblocks:** T75
+- **T75 — Select node architecture and replan CI.** *Shape: decision.*
+  Decide bypass removal, always-active ports and coding separately.
+  Compare assembled area, cost, surviving service and reset behaviour.
+  Specify normal and degraded deadlines, permitted sample skew and
+  power-fault coverage. Record the choice in DESIGN.md. If changing MCU,
+  replace superseded V003 cards here with slices for startup, drivers,
+  node capture, physical verification, dual-wire debug fan-out,
+  supervisor harness, layout and fault acceptance. Retain reusable
+  [verification work](docs/two-ports.md#what-carries-over).
+  **Blocked by:** T71, T73, T74 · **Unblocks:** platform-specific rollout
 - **T7bd — DSL connection sugar.** Split out of T7b; added only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
