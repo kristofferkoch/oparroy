@@ -31,15 +31,41 @@ positions preserve round trips to every survivor. Each of 36 pairs of
 cable cuts isolates the intervening island. A failed node that also
 takes down a shared rail is outside this result.
 
-On loss of closure, expire pending work. On repair, keep the existing
-assignments until both ports can go quiet, drain old traffic, rediscover,
-stage a fresh map and receive acknowledgements. The model assumes that
-handover completes. It checks rejection of the old generation, wrong
-ingress and repeated sequence at the receiving node. It also exhibits
-a lost-reply counterexample. An operation can pass both the old and
-new assignment filters. Retry absolute setpoints only. Non-idempotent
-actions need stable operation IDs and a defined persistence policy.
-A rebooted node starts unassigned.
+## Write safety during handover
+
+Stop service on a failed round trip. Drain both ports, inventory both
+directions, then stage a fresh generation with one parent per ID.
+Before sending writes, require every ID to acknowledge its generation
+and parent. Probe both full lists again and restart discovery if either
+changed. A repair at the middle cable changes reachability even when
+the chosen prefixes stay 4+4. The model reconnects each of nine cuts
+after zero through eight stage acknowledgements. It assumes quiet
+staging and stable links during the final probes. Another break during
+service can still interrupt a write.
+
+For fault injection use four header bytes (kind, generation, sequence,
+count), four bytes per slot (symbolic ID, action, 16-bit argument)
+and CRC32. IDs stand for a verified binding to the full factory ID.
+Assume delimited transfers with no generation or sequence reuse during
+the experiment. Drop each byte in turn at depths one through eight.
+A receiver needs the complete, intact train and its own ID in its slot
+before it consumes the sequence or applies the output. A later ACK
+echoes the validated command under a separate kind and checksum. A
+missing reply byte leaves the outcome unknown. Expire a partial transfer
+at 1,250 µs from launch, including a last byte arriving at the deadline.
+This illustrative two-period bound covers the modeled 1 Mbaud streaming
+round trip. Give a later ACK its own transfer window.
+
+A reset clears the assignment. An external effect can survive it.
+If node 1 toggles, loses its reply and boots on the opposite branch,
+a retry with fresh routing metadata toggles it back. Reassert only
+the latest absolute setpoint after checking identity. For a missing
+non-idempotent result, report **unknown**, inhibit automatic retries
+across resets and reassignment, and require reconciliation before
+issuing another action. Safe automatic replay would require a stable
+operation ID with a durable result committed atomically with the effect.
+The model checks per-node integrity. Other nodes may have received a
+complete train before a downstream cut.
 
 Cut-through moves unverified bytes. Keep an end-to-end command integrity
 check independent of slot rewriting. Never apply a command until the
