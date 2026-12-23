@@ -99,10 +99,10 @@ def _power(r: _Routes) -> None:
         r.line("GND", [ground, at], 0.5)
         r.via(at, "GND")
     for path, number, at in (
-        ("SUP/X1", "2", (52, 87.5)),
-        ("SUP/X1", "4", (54.2, 91.5)),
-        ("SUP/C2", "2", (56.35, 88.2)),
-        ("SUP/C3", "2", (49.9, 88.8)),
+        ("SUP/X1", "2", (50, 93.8)),
+        ("SUP/X1", "4", (54, 91.6)),
+        ("SUP/C2", "2", (55, 88.425)),
+        ("SUP/C3", "2", (50.25, 95.55)),
     ):
         r.escape(path, number, at)
     r.escape("SUP/R2", "2", (78.825, 86.42), "3V3")
@@ -146,16 +146,17 @@ def _core(r: _Routes) -> None:
 
 
 def _signals(r: _Routes) -> None:
-    """Keep the legacy oscillator and flash paths on the front."""
+    """Keep the oscillator and flash paths on the front."""
     r.line(
         "SUP/xin",
         [
             r.pin("SUP/U1", "20", "SUP/xin"),
-            (57.475, 91.9),
+            (57.55, 91.9),
+            (56.675, 91.025),
             r.pin("SUP/C2", "1", "SUP/xin"),
-            (55.9, 90.775),
-            (55.9, 90.15),
-            (54.4, 88.65),
+            (54.475, 90.5),
+            (51.7, 90.5),
+            (51.15, 91.05),
             r.pin("SUP/X1", "1", "SUP/xin"),
         ],
     )
@@ -171,10 +172,8 @@ def _signals(r: _Routes) -> None:
         "SUP/xosc",
         [
             r.pin("SUP/R5", "2", "SUP/xosc"),
-            (54.25, 92.6),
+            (54.05, 92.6),
             r.pin("SUP/X1", "3", "SUP/xosc"),
-            (51.8, 90.35),
-            (50.775, 91.375),
             r.pin("SUP/C3", "1", "SUP/xosc"),
         ],
     )

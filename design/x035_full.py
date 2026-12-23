@@ -6,6 +6,7 @@ import argparse
 import json
 import shutil
 from dataclasses import replace
+from importlib import import_module
 from pathlib import Path
 
 import pcbnew
@@ -67,6 +68,9 @@ _MOUNTS = {
 # Keep the stitching pool clear of the moved timer, buzzer, injection and
 # measurement parts. Re-evaluate return transitions after routing.
 _MOVES: dict[str, Pose] = {
+    "SUP/X1": (52, 92.7, 270),
+    "SUP/C2": (55, 90.25, 90),
+    "SUP/C3": (52.075, 95.55, 180),
     "ViaC4": (178, 151, 90),
     "ViaC9": (82, 139, 90),
     "ViaC10": (70, 44, 0),
@@ -323,6 +327,11 @@ def emit(directory: Path, full: Circuit, sites: dict[str, Pose]) -> Path:
     _mount_keepouts(board)
     _guides(board, full.name)
     x035_array.populate(board, full, refs.refs, sites)
+    for fp in board.GetFootprints():
+        if not fp.GetFPIDAsString().startswith("MountingHole:"):
+            fp.Reference().SetLayer(pcbnew.F_SilkS)
+            fp.Reference().SetVisible(True)  # noqa: FBT003 — pcbnew positional API
+    import_module("boards.ci.grid-layout").place_references(board)
     if not pcbnew.SaveBoard(str(path), board):
         raise OSError(path)
     embed_models(path)

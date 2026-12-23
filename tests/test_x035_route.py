@@ -86,6 +86,24 @@ def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
         assert max(lengths) - min(lengths) < 120  # noqa: PLR2004 — mm
 
     _check_returns(board, refs)
+    _check_oscillator(board, refs)
+
+
+def _check_oscillator(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
+    mapping = {ref: path for path, ref in refs.items()}
+
+    def nearby() -> set[str]:
+        hits = bypass.oscillator_screen(board, mapping)["intrusions"]
+        assert isinstance(hits, list)
+        return {hit["net"] for hit in hits if hit["near_pad_group_or_trace"]}
+
+    assert not nearby()
+    via = pcbnew.PCB_VIA(board)
+    via.SetNet(board.FindNet("swio"))
+    via.SetWidth(pcbnew.FromMM(0.45))
+    via.SetPosition(board.FindFootprintByReference(refs["SUP/X1"]).GetPosition())
+    board.Add(via)
+    assert nearby() == {"swio"}
 
 
 def _check_returns(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
