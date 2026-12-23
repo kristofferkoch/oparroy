@@ -7,9 +7,14 @@ stay in [scan-plane.md](scan-plane.md); assembly pricing stays in
 
 ## 3D assembly
 
-Open the board in the pinned KiCad environment. The stock models use
-KiCad's compressed STEP files. Keep [models](../boards/ci/models) beside
-the board when copying it. The bare test pads have no component body.
+The [X035 CI generator](../design/x035_full.py) embeds the STEP models
+in the PCB. Copy the `.kicad_pcb` alone for 3D review. Keep its matching
+project for layout work and DRC. The stock library calls the X035
+3.9 × 9.9 mm, 0.635 mm pitch body SSOP-28. The footprint calls it QSOP-28.
+Bare test pads and mounting holes have no component body.
+
+The legacy V003 board uses KiCad's compressed STEP library in the pinned
+environment. Keep [models](../boards/ci/models) beside that board.
 
 Run `scripts/ci-models` to rebuild the four local models with uv. The script
 uses the drawings indexed in the [USB-C](../datasheets/HC-TYPE-C-16P-01A/notes/facts.md),
