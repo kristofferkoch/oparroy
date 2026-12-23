@@ -213,6 +213,32 @@ delay minus hold falls from 11.04 to 8.99 ns. Probe U22.11 and U23.11
 on SRCLK and U23.12 on COMMIT. Verify actual slew, hold and return paths
 before release. A slower shift rate alone cannot fix a double clock.
 
+### X035 return paths
+
+After [generating copper](#x035-scan-and-flash-copper), screen the saved
+fills. The command writes the board hash and returns nonzero on missing
+connections, plane gaps or distant transfers.
+
+```sh
+uv run python -m boards.ci.emc --x035 "$pcb" > "$out/returns.json"
+```
+
+The [centre-band placement](../design/x035_full.py) keeps ViaC28 at
+the flash and places 29 other 100 nF parts at layer changes. Each uses
+a 1 mm trace from each pad to its own plane via. An eligible bypass has
+both 3V3 and GND pads and is fitted. Measure to the **farther** pad
+centre from the signal via. Keep the 5 mm placement target separate
+from actual plane connectivity and loop impedance.
+
+On board `cdd328975434` the screen covers 71 nets. It finds no plane
+crossings or incomplete nets. All 34 SRCLK, 11 COMMIT and 12 ADC
+transitions meet the target. The remaining 103 of 242 transitions
+outside it include 55 debug signals or selects, 23 debug clocks,
+21 serial scan links or endpoints and four output-enable transitions.
+These counts refer to vias. A signal can change layers several times.
+Check the [supervisor pad configuration](scan-plane.md#6-rp2040-interface)
+and measure both edges on hardware before release.
+
 ## X035 local placement
 
 Run `uv run python -m design.x035_array build/x035-placement` in the dev
