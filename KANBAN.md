@@ -213,13 +213,6 @@ Reapply every release check to the X035 capture before selecting a layout.
   target reference. Check orientation and mechanical tolerances before
   ordering the jig. Use the V003 strip as a pitch mismatch control.
   **Blocked by:** — · **Unblocks:** —
-- **T63b — Route nested instrumentation through parent ports.**
-  *Shape: implementation.* For a tile at `GRP/T0`, `apply_transforms`
-  binds escaped controls and taps directly to top-level nets. Reproduce
-  the `flatten()` lookup failure. Bind through each enclosing circuit
-  and verify that the returned board handles connect to the intended
-  pins after flattening. Include siblings and the existing depth-one case.
-  **Blocked by:** — · **Unblocks:** —
 - **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
   rerouting and automatic bypass both need a rule for brief outages.
   Model two independent receivers. Specify the evidence that latches
