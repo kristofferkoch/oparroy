@@ -97,8 +97,7 @@ def route(path: Path) -> None:
         offset = {0.0: (0, 1), 90.0: (1, 0), 180.0: (0, -1), 270.0: (-1, 0)}[angle]
         a, b = {
             "ViaC20": ((0, 1), (1, 0)),
-            "ViaC27": ((-1, 0), (1, 0)),
-            "ViaC29": ((1, 0), (-1, 0)),
+            "ViaC27": ((1, 0), (-1, 0)),
             "ViaC30": ((-1, 0), (0, -1)),
         }.get(key, (offset, offset))
         _escape(board, pin(key, "1", "3V3"), mm(*a))
