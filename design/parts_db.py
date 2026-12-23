@@ -758,10 +758,10 @@ PARTS = PartsDb(
                 "kicad-jlcpcb-tools feed snapshot 2026-12-21",
             ),
             area_mm2=38.61,
-            datasheet="datasheets/SN74HC595",
+            datasheet="datasheets/74HC595",
             note=(
                 "Nexperia 74HC595D,118, $0.1124 @5 — the scan-plane "
-                "control register, 10 per CI board (docs/scan-plane.md "
+                "control register, 11 per CI board (docs/scan-plane.md "
                 "§1); the pick is settled in scan-plane.md §7: the sole "
                 "Basic-tier 74HC595 listing in any package. Pin mapping "
                 "per SCLS041J §3, cross-checked against the KiCad "

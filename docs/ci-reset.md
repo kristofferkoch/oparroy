@@ -14,7 +14,7 @@ The [ngspice screen](../design/ci_reset.py) reads the annotated pull-ups
 and checks the RP2040 GPIO and receiver count on each net. R1 drives
 eleven 595 enable inputs and R231 holds the measurement ADC deselected.
 Both GPIOs [reset with pull-downs](../datasheets/RP2040/notes/pinout.md).
-Use the [595 high-level estimate](../datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
+Use the [595 high-level estimate](../datasheets/74HC595/notes/facts.md#input-limits)
 of 0.7 times the rail and the [ADC high target](../datasheets/ADCS7476/notes/facts.md)
 of 2.4 V.
 
@@ -55,18 +55,21 @@ The [parts database](../design/parts_db.py) specifies ±1% for C21190
 and C23162. At a settled 3.2 V, use the highest pull-up resistance
 and the [strongest reset pull-down](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
 of 50 kΩ. Allow 1 µA per receiver plus 1 µA for the pad. The
-[595](../datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
+[595](../datasheets/74HC595/notes/facts.md#input-limits)
 and [ADC](../datasheets/ADCS7476/notes/facts.md) specify input current
 at the rails. Extending those values across the transition is a model
 assumption. Multiply the parallel resistance by the net charging
 current at zero volts to get the final level. Use that level and the
 parallel RC time constant for threshold crossings.
 
-Use 200 pF on each line as a stress case. The eleven enable inputs
-alone can contribute 110 pF. Screen the enable against a 500 ns
-10–90% rail rise using the 4.5 V HC table entry as a design target.
-At 210 pF it fails. The 3.3 V HC thresholds and timing need separate
-confirmation. ADC rise time is diagnostic only. During transfers the
+Use 200 pF on each line as a stress case. The eleven Nexperia
+inputs contribute 38.5 pF typical with no specified maximum.
+Screen the enable against a provisional 500 ns rise from 10% to
+90% of the rail. At 210 pF it fails. The fitted 595 specifies
+139 ns/V at 4.5 V, equivalent to 500.4 ns across 80% of that rail.
+At 3.2 V the model gives 189 ns/V averaged over that span. Confirm
+the allowable rate and thresholds at the actual rail before
+release. ADC rise time is diagnostic only. During transfers the
 supervisor actively drives CS.
 
 For driven low, divide a 3.6 V stress rail by the lowest pull-up
