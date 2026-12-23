@@ -12,6 +12,10 @@ if not meson.is_cross_build()
     ['test_dual_rx.cpp', '../lib/test_main.cpp'],
   ), suite: 'firmware')
 
+  test('enum-wire', executable('enum-wire-test',
+    ['test_enum_wire.cpp', '../lib/test_main.cpp'],
+  ), suite: 'firmware')
+
   foreach proof : ['cell', 'cut_through', 'dual_rx', 'echo', 'enum', 'garbage', 'rx', 'tx']
     bc = custom_target('klee-' + proof + '-bc',
       input: 'klee' / (proof + '.cpp'),
@@ -20,7 +24,7 @@ if not meson.is_cross_build()
       # hand or a header edit would rerun klee on stale bitcode.
       depend_files: [
         'dual_rx.hpp',
-        'bits.hpp', 'cell.hpp', 'node.hpp', 'rx.hpp', 'tx.hpp',
+        'bits.hpp', 'cell.hpp', 'enum.hpp', 'node.hpp', 'rx.hpp', 'tx.hpp',
         '..' / 'lib' / 'array.hpp',
         '..' / 'lib' / 'klee.hpp',
         '..' / 'lib' / 'range.hpp',

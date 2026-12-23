@@ -178,7 +178,7 @@ void rx_poll() {
     // — the decoder contains (drops to Hunt) and the streams restart
     // aligned.
     if ((tim.intfr.read() & (tim2_intfr_cc1of | tim2_intfr_cc2of)) != 0) {
-        tx_push(decoder.on_overrun());
+        tx_push(decoder.on_overrun(), 0);
         dma_resync();
         return;
     }
@@ -209,7 +209,8 @@ void rx_poll() {
                 (void)decoder.on_period(period);
                 tx_break();
             } else {
-                tx_push(decoder.on_period(period));
+                const auto action = decoder.on_period(period);
+                tx_push(action, node.bit_count());
             }
             // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-constant-array-index)
             (void)decoder.on_high(high_ring[poll_state.read_idx]);
