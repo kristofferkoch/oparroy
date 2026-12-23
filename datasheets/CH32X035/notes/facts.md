@@ -8,4 +8,5 @@ and three comparators (DS0 selection table, second sheet). The package body
 measures 3.9 × 9.9 mm with 0.635 mm pitch (DS0 ch. 4, §4.4).
 
 - [Port map and clock limits](ports.md)
-- [Package constraints](quirks.md)
+- [Reset, link map, clocks and watchdog](startup.md)
+- [Package constraints and SDK quirks](quirks.md)
