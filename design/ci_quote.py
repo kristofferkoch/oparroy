@@ -16,6 +16,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pcbnew
 
+from design.ci_dfm import fabrication_review
 from design.parts_db import PARTS
 from oparroy.dsl import PartRecord, Tier, ValueSource
 from oparroy.dsl.ir import natural_key
@@ -245,6 +246,7 @@ def quote(source: Path, output: Path) -> None:
         _export(board, "pos", pos, "--units", "mm", "--format", "csv", "--exclude-dnp")
         _assembly(pos, out, fitted, review)
         _plots(board, out)
+        review.extend(fabrication_review(board, root / "plots"))
         (out / "review.txt").write_text("\n".join(review) + "\n")
         out.rename(output)
 

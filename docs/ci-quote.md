@@ -59,6 +59,34 @@ On the first assembly check continuity to both pickups and measure gain
 with a known current in both directions. The end-cap geometry and solder
 joints can shift the effective resistance.
 
+## Stencil and plated slot screen
+
+The quote export compares the plotted flash count per component and
+side with the staged paste pads after assembly exclusions. It reads
+KiCad's metric rectangular and rounded rectangular aperture flashes.
+A missing flash, unsupported plotting operation or unexpected component
+stops the export. Check registration and the final stencil artwork
+separately.
+
+`review.txt` compares 100, 120 and 150 µm foil using the
+[JLCPCB stencil guide](https://jlcpcb.com/blog/stencil-aperture-design-geometry-area-ratio-tips).
+The area ratio divides the opening area by perimeter times thickness.
+The aspect ratio divides the short dimension by thickness. Review
+each opening with area ratio below 0.66 or aspect ratio at most 1.5.
+
+On the submitted design, U28's 56 perimeter apertures measure
+0.200 × 0.875 mm with 0.05 mm corner radii. At 120 µm foil, their
+ratios are 0.698 and 1.667. At 150 µm both miss the targets. R234's
+four apertures clear both targets on all three trial foils. Confirm
+the actual foil, edited openings, paste volume and print quality with
+the assembler. These trials do not establish assembly yield.
+
+The report groups plated slots by nominal drill size on the staged PCB.
+It flags widths below the [multilayer table](https://jlcpcb.com/capabilities/Capabilities)
+entry of 0.35 mm or lengths below twice the width. The same table's
+description mentions 0.50 mm, so confirm any narrower slots with the fab.
+Verify the drill plots and mechanical fit separately.
+
 ## Fabrication and assembly review
 
 - Run the [routing score](ci-layout.md#autorouted-baseline-and-score) and open the exported

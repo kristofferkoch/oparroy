@@ -1,0 +1,161 @@
+"""Screen CI quote paste artwork and plated slots against JLCPCB guidance."""
+
+from __future__ import annotations
+
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import pcbnew
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
+
+# docs/ci-quote.md#stencil-and-plated-slot-screen
+_MIN_AREA = 0.66
+_MIN_ASPECT = 1.5
+_MIN_SLOT_MM = 0.35
+_MIN_SLOT_RATIO = 2
+
+
+@dataclass(frozen=True, order=True)
+class Aperture:
+    """Rectangular opening with four equal corner radii, in mm."""
+
+    width: float
+    length: float
+    radius: float
+
+    def ratios(self, foil_mm: float) -> tuple[float, float]:
+        """Compute opening area / wall area and short side / foil thickness."""
+        area = self.width * self.length - (4 - math.pi) * self.radius**2
+        perimeter = 2 * (self.width + self.length) - (8 - 2 * math.pi) * self.radius
+        return area / (perimeter * foil_mm), self.width / foil_mm
+
+
+def aperture(definition: str) -> Aperture:
+    """Decode KiCad's R and RoundRect flashes, including rotated footprints."""
+    kind, params = definition.split(",")
+    match kind, [float(v) for v in params.split("X")]:
+        case "R", [a, b]:
+            radius = 0.0
+        # KiCad encodes the four arc centres in order around the opening.
+        case "RoundRect", [radius, x, y, u, v, _, _, w, z, 0]:
+            a = math.hypot(u - x, v - y) + 2 * radius
+            b = math.hypot(w - x, z - y) + 2 * radius
+        case _:
+            raise ValueError(f"Unsupported paste aperture {definition}")
+    if (
+        not all(math.isfinite(v) for v in (a, b, radius))
+        or min(a, b) <= 0
+        or radius < 0
+    ):
+        raise ValueError(f"Invalid paste dimensions {definition}")
+    return Aperture(min(a, b), max(a, b), radius)
+
+
+def flashes(artwork: str) -> Iterator[tuple[str, Aperture]]:
+    """Read only KiCad's metric flash-only paste plots with component tags."""
+    header, marker, data = artwork.partition("G04 APERTURE END LIST*")
+    if not marker or "%MOMM*%" not in header or not data.rstrip().endswith("M02*"):
+        raise ValueError("Incomplete or nonmetric paste plot")
+    tools = {
+        number: aperture(spec)
+        for number, spec in re.findall(r"%ADD(\d+)([^*]+)\*%", header)
+    }
+    ref = ""
+    tool = ""
+    for line in data.strip().splitlines():
+        if select := re.fullmatch(r"D(\d+)\*", line):
+            tool = select[1]
+        elif component := re.fullmatch(r"G04 #@! TO\.C,([^*]+)\*", line):
+            ref = component[1]
+        elif line == "G04 #@! TD*":
+            ref = ""
+        elif ref and tool in tools and re.fullmatch(r"X-?\d+Y-?\d+D03\*", line):
+            yield ref, tools[tool]
+        elif line != "M02*":
+            raise ValueError(f"Unsupported paste operation {line}")
+
+
+def stencil_review(artwork: str, expected: Counter[str]) -> list[str]:
+    """Check staged counts and report release risks on three trial foils."""
+    counts = Counter(flashes(artwork))
+    observed: Counter[str] = Counter()
+    for (ref, _), count in counts.items():
+        observed[ref] += count
+    if observed != expected:
+        raise ValueError(
+            f"Paste count mismatch. Missing {expected - observed}, "
+            f"extra {observed - expected}"
+        )
+    lines = [
+        (
+            f"Stencil trial on {counts.total()} plotted openings. "
+            f"Review area < {_MIN_AREA} or aspect <= {_MIN_ASPECT}."
+        )
+    ]
+    for um in (100, 120, 150):
+        flagged = 0
+        details = []
+        for (ref, shape), count in sorted(counts.items()):
+            area, aspect = shape.ratios(um / 1000)
+            issue = area < _MIN_AREA or aspect <= _MIN_ASPECT
+            if issue:
+                flagged += count
+            if issue or ref in {"U28", "R234"}:
+                details.append(
+                    f"  {'CHECK ' if issue else ''}{ref} {count} x "
+                    f"{shape.width:.3f} by {shape.length:.3f} mm R{shape.radius:g} "
+                    f"area {area:.3f} aspect {aspect:.3f}"
+                )
+        lines.append(f"Trial foil {um} um, {flagged} openings for review")
+        lines.extend(details)
+    return lines
+
+
+def slot_review(board: pcbnew.BOARD) -> list[str]:
+    """Group plated slots by footprint and finished nominal drill geometry."""
+    slots = Counter(
+        (fp.GetReference(), *sorted(pcbnew.ToMM(p.GetDrillSize())))
+        for fp in board.GetFootprints()
+        for p in fp.Pads()
+        if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH
+        and p.GetDrillSize().x != p.GetDrillSize().y
+    )
+    lines = [
+        (
+            f"Plated slots on staged PCB, {slots.total()} total. "
+            f"Review width < {_MIN_SLOT_MM} mm or length < {_MIN_SLOT_RATIO}x width."
+        )
+    ]
+    for (ref, width, length), count in sorted(slots.items()):
+        issue = width < _MIN_SLOT_MM or length < _MIN_SLOT_RATIO * width
+        lines.append(
+            f"  {'CHECK ' if issue else ''}{ref} {count} x "
+            f"{width:.2f} by {length:.2f} mm"
+        )
+    return lines
+
+
+def fabrication_review(board: Path, plots: Path) -> list[str]:
+    """Compare both paste layers with the board after assembly exclusions."""
+    staged = pcbnew.LoadBoard(str(board))
+    report = slot_review(staged)
+    for layer, name in (
+        (pcbnew.F_Paste, "ci-F_Paste.gtp"),
+        (pcbnew.B_Paste, "ci-B_Paste.gbp"),
+    ):
+        expected = Counter(
+            fp.GetReference()
+            for fp in staged.GetFootprints()
+            for pad in fp.Pads()
+            if pad.IsOnLayer(layer)
+        )
+        lines = stencil_review((plots / name).read_text(), expected)
+        if expected:
+            report.extend([name, *lines])
+    return report
