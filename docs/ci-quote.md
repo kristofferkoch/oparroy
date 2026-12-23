@@ -98,8 +98,11 @@ Verify the drill plots and mechanical fit separately.
   color. JLCPCB specifies 0.09 mm from a mask opening to a neighboring trace,
   and lists 1.0 mm text height, 0.15 mm stroke and 0.15 mm pad clearance for
   legend. Verify especially connector names, polarity marks and test-point
-  labels in the plotted layers. Review the 0.90 mm × 0.14 mm reference text
-  produced by the placement generator.
+  labels in the plotted layers. The [placement generator](ci-layout.md) packs
+  visible front fields at 1.0 mm height and 0.15 mm stroke. The quote
+  review checks both silk layers for undersized visible footprint fields
+  before plotting. Inspect clipped strokes, pad clearance and graphics
+  in the Gerbers separately.
   [JLCPCB fabrication capabilities](https://jlcpcb.com/capabilities/Capabilities).
 - Check plated shell slots and locator holes at J2 in the drill view and
   confirm the shell soldering process. Inspect the two plated mounting slots

@@ -8,7 +8,7 @@ pytest.importorskip("pcbnew")
 
 import pcbnew
 
-from design.ci_dfm import aperture, slot_review, stencil_review
+from design.ci_dfm import aperture, legend_review, slot_review, stencil_review
 from design.ci_quote import BOARD
 
 _PASTE = """%MOMM*%
@@ -71,3 +71,20 @@ def test_slot_recommendations() -> None:
     )
     pad.SetDrillSize(pcbnew.VECTOR2I(300000, 1200000))
     assert "  CHECK J2 1 x 0.30 by 1.20 mm" in slot_review(board)
+
+
+def test_visible_legend_size() -> None:
+    board = pcbnew.LoadBoard(str(BOARD))
+    assert legend_review(board) == [
+        "Visible silk fields on staged PCB, 603 total, 0 undersized before plotting."
+    ]
+    label = board.FindFootprintByReference("U28").Reference()
+    label.SetTextThickness(pcbnew.FromMM(0.14))
+    assert legend_review(board)[1:] == [
+        "  CHECK U28 Reference height 1 mm stroke 0.14 mm"
+    ]
+    label.SetTextThickness(pcbnew.FromMM(0.15))
+    label.SetTextHeight(pcbnew.FromMM(0.9))
+    assert legend_review(board)[1:] == [
+        "  CHECK U28 Reference height 0.9 mm stroke 0.15 mm"
+    ]

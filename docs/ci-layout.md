@@ -96,8 +96,8 @@ refdes-linked placement order, use [t0-layout.md](t0-layout.md).
   stale maps, checks board containment and footprint overlap, and preserves
   reference designators and pad-net assignments. Only the USB shell and
   courtyard may extend past the left edge. The generator packs visible
-  reference and comment fields around footprint boxes with 0.90 mm letters
-  and 0.14 mm strokes. Review label association in dense areas before release.
+  reference and comment fields around footprint boxes with 1.00 mm letters
+  and 0.15 mm strokes. Review label association in dense areas before release.
 
 The generated sketch uses **240 × 180 mm** tile-grid placement: four 55 × 55 mm
 cells per row around a 50 mm center band. The earlier 320 × 240 mm version was
@@ -393,7 +393,7 @@ uv run --frozen python -m boards.ci.score build/ci-pcba/review \
 ```
 
 The [score](#autorouted-baseline-and-score) exits 0 for the filled
-KiCad 10.0.9 candidate with SHA-256 prefix `597240bd0650` and 2,088 vias.
+KiCad 10.0.9 candidate with SHA-256 prefix `f4b5160f0bf9` and 2,088 vias.
 All 71 scan and 17 ADC reference changes meet the 5 mm budget. This
 includes the eight previously distant `oe_n` changes. The dense channels
 at U8, U10 and U14 require local track or via moves to fit C94, C95 and
