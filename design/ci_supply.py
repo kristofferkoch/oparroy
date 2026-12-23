@@ -11,7 +11,8 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from design.ci_board import capture
+from design.ci_board import TILE_COUNT, capture
+from design.ci_tiles import MEASUREMENT_TILE
 from oparroy.dsl import Interval, KiCadLibraries, emit_netlist, raise_on_errors, solve
 
 if TYPE_CHECKING:
@@ -69,6 +70,19 @@ class Supply:
             "junction_c": _MAX_C - trial.ambient_c - trial.theta_ja * loss,
         }
 
+    def load_ceiling(self, trial: Trial) -> float | None:
+        """Invert the DC margins. None means the trial fails even at no load."""
+        vin = self.input_v.high
+        allowed_w = min(_MAX_W, (_MAX_C - trial.ambient_c) / trial.theta_ja)
+        hot_a = (allowed_w - vin * _IQ_A) / (vin - self.output_v.low)
+        max_a = min(trial.source_a - _IQ_A, _RATED_A, hot_a)
+        drop_v = self.input_v.low - self.output_v.high - max(_DROPOUT_V, _OPERATING_V)
+        if trial.loop_ohm:
+            max_a = min(max_a, drop_v / trial.loop_ohm - _IQ_A)
+        if drop_v < 0 or max_a < 0:
+            return None
+        return max_a
+
     def total(self, draws: Mapping[str, Interval]) -> Interval:
         """Sum explicit load intervals in A. Never treat missing draws as zero."""
         if unknown := set(draws).symmetric_difference(self.loads):
@@ -81,14 +95,8 @@ class Supply:
         )
 
 
-def supply(board: Circuit) -> Supply:
-    """Identify 3V3 consumers and check the assumed single VBUS load."""
-    power = board.instances["PWR"]
-    vin = power.circuit.ports["5V"].sink
-    vout = power.circuit.ports["3V3"].source
-    if vin is None or vout is None:
-        raise ValueError("missing voltage contracts")
-    flat = board.flatten()
+def _check_regulator(flat: Circuit) -> int:
+    """Check the shared DC assumptions on the netlist under review."""
     regulator = flat.parts["PWR/U1"]
     if (
         regulator.value != "AMS1117-3.3"
@@ -102,6 +110,49 @@ def supply(board: Circuit) -> Supply:
     local = {p.part.ref for p in flat.nets["3V3"].pins if p.part.ref.startswith("PWR/")}
     if local != {"PWR/U1", "PWR/Cout"}:
         raise ValueError("unexpected local regulator load")
+    shunts = {
+        p.part
+        for p in flat.nets["3V3"].pins
+        if p.part.ref.endswith(("/FI1/RAV", "/FI1/RBV", "/FI1/RWD"))
+    }
+    if any(r.value != "470" or r.dnp for r in shunts):
+        raise ValueError("recheck high-side fault resistor and tolerance")
+    return len(shunts)
+
+
+def _contracts(board: Circuit) -> tuple[Interval, Interval]:
+    power = board.instances["PWR"]
+    vin = power.circuit.ports["5V"].sink
+    vout = power.circuit.ports["3V3"].source
+    if vin is None or vout is None:
+        raise ValueError("missing voltage contracts")
+    return vin.voltage, vout.voltage
+
+
+def x035_supply(flat: Circuit, fixture: Circuit) -> Supply:
+    """Recover the direct rail attachments after layout flattens the hierarchy.
+
+    Use the source fixture only for its original voltage contracts. Include
+    control inputs on switched rails, even when their IC draws VCC elsewhere.
+    """
+    shunts = _check_regulator(flat)
+    intermediate = f"T{MEASUREMENT_TILE}/F8_sns"
+    rails = ("3V3", intermediate, *(f"T{i}/3V3N" for i in range(TILE_COUNT)))
+    loads = {
+        f"{rail}:{p.part.ref}"
+        for rail in rails
+        for p in flat.nets[rail].pins
+        if not p.part.dnp
+        and p.part.ref != "PWR/U1"
+        and p.part.symbol.ref not in {"Device:C", "Connector:TestPoint"}
+    }
+    return Supply(*_contracts(fixture), tuple(sorted(loads)), shunts)
+
+
+def supply(board: Circuit) -> Supply:
+    """Identify 3V3 consumers and check the assumed single VBUS load."""
+    power = board.instances["PWR"]
+    shunts = _check_regulator(board.flatten())
     rail = board.nets["3V3"]
     loads = {
         f"{child.name}/{port}"
@@ -115,14 +166,7 @@ def supply(board: Circuit) -> Supply:
         for p in rail.pins
         if p.part.ref != "J0" and p.part.symbol.ref != "Device:C"
     )
-    shunts = {
-        p.part
-        for p in flat.nets["3V3"].pins
-        if p.part.ref.endswith(("/FI1/RAV", "/FI1/RBV", "/FI1/RWD"))
-    }
-    if any(r.value != "470" or r.dnp for r in shunts):
-        raise ValueError("recheck high-side fault resistor and tolerance")
-    return Supply(vin.voltage, vout.voltage, tuple(sorted(loads)), len(shunts))
+    return Supply(*_contracts(board), tuple(sorted(loads)), shunts)
 
 
 def _capture_digest(board: Circuit, model: Supply) -> str:
@@ -156,6 +200,9 @@ def _read_draws(path: Path, digest: str, model: Supply) -> Interval:
 def main() -> int:
     """Print trial assumptions and margins. Actual board draws remain open."""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--x035", action="store_true", help="use the routed X035 capture"
+    )
     load = parser.add_mutually_exclusive_group()
     load.add_argument("--load-ma", type=float, default=500)
     load.add_argument(
@@ -175,8 +222,16 @@ def main() -> int:
     parser.add_argument("--ambient-c", type=float, default=40)
     parser.add_argument("--theta-ja", type=float, default=90)
     args = parser.parse_args()
-    board = capture(KiCadLibraries.from_env())
-    model = supply(board)
+    libs = KiCadLibraries.from_env()
+    fixture = capture(libs)
+    if args.x035:
+        from design import x035_full  # noqa: PLC0415 — requires pcbnew
+
+        board = x035_full.capture(libs)
+        model = x035_supply(board, fixture)
+    else:
+        board = fixture
+        model = supply(board)
     digest = _capture_digest(board, model)
     if args.inlet_v is not None:
         window = Interval(*args.inlet_v)
@@ -201,6 +256,7 @@ def main() -> int:
         "capture_sha256": digest,
         "trial": asdict(trial),
         "trial_margins": margins,
+        "dc_load_ceiling_a": model.load_ceiling(trial),
         "trial_draw_a": asdict(draws) if draws else None,
         "input_v": asdict(model.input_v),
         "output_v": asdict(model.output_v),

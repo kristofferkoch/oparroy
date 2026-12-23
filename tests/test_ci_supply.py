@@ -39,6 +39,25 @@ def test_stress_corners(kicad_libs: KiCadLibraries) -> None:
     assert overload["rated_output_a"] < 0
 
 
+def test_allowable_load(kicad_libs: KiCadLibraries) -> None:
+    model = supply(capture(kicad_libs))
+    assert model.load_ceiling(_STRESS) is None
+    narrow = replace(model, input_v=Interval(5, 5.25))
+    assert narrow.load_ceiling(replace(_STRESS, source_a=0.01)) is None
+    for trial, bound in (
+        (_STRESS, "junction_c"),
+        (replace(_STRESS, source_a=0.1), "source_a"),
+        (replace(_STRESS, loop_ohm=0.4), "operating_v"),
+        (replace(_STRESS, theta_ja=55, source_a=1), "dissipation_w"),
+    ):
+        ceiling = narrow.load_ceiling(trial)
+        assert ceiling is not None
+        margins = narrow.margins(replace(trial, load_a=ceiling))
+        assert min(margins.values()) == pytest.approx(0)
+        above = narrow.margins(replace(trial, load_a=ceiling + 0.001))
+        assert above[bound] < 0
+
+
 def test_missing_or_stale_load(kicad_libs: KiCadLibraries) -> None:
     board = capture(kicad_libs)
     model = supply(board)
