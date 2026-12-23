@@ -758,6 +758,25 @@ PARTS = PartsDb(
             ),
         ),
         PartRecord(
+            name="ldo-tlv1117lv-3v3",
+            kind="voltage-regulator",
+            lcsc="C15578",
+            symbol="Regulator_Linear:TLV1117-33",
+            footprint="Package_TO_SOT_SMD:SOT-223-3_TabPin2",
+            value="TLV1117LV33DCYR",
+            tier=Tier.EXTENDED,
+            stock=Stock(
+                9_890,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
+            datasheet="datasheets/TLV1117LV",
+            note=(
+                "TI LV variant only. Reuse the KiCad non-LV symbol for its "
+                "pin map. Order by value and C15578. Standalone trial."
+            ),
+        ),
+        PartRecord(
             name="74hc595-nexperia",
             kind="shift-register",
             lcsc="C5947",

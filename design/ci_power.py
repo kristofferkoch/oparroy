@@ -48,6 +48,7 @@ BAT54S, and this module's behavior is DC bookkeeping, not dynamics —
 Usage (in the nix dev shell):
 
     python -m design.ci_power            # check + netlist
+    python -m design.ci_power --tlv1117lv  # standalone alternate only
     python -m design.ci_power --dot      # Graphviz view
 """
 
@@ -136,14 +137,9 @@ class _UsbCReceptacle16p(TypedPart):
         )
 
 
-class _Ams1117v33(TypedPart):
-    """AMS1117-3.3 fixed LDO (``Regulator_Linear:AMS1117-3.3``, SOT-223).
+class _Sot223Fixed(TypedPart):
+    """GND on 1, VOUT on 2 and tab, VIN on 3. DB supplies the symbol."""
 
-    Pin 1 is GND, pin 2 the 3.3 V output (the tab is VOUT), pin 3 the
-    input. Keyword-only: orientation is the whole point of a regulator.
-    """
-
-    symbol = "Regulator_Linear:AMS1117-3.3"
     pin_map: ClassVar[dict[str, str | tuple[str, ...]]] = {
         "gnd": "1",
         "vout": "2",
@@ -166,11 +162,14 @@ class _Ams1117v33(TypedPart):
 UsbCReceptacle = PARTS.bind(
     "usb-c-receptacle-16p", _UsbCReceptacle16p, class_name="UsbCReceptacle"
 )
-Ams1117v33 = PARTS.bind("ldo-ams1117-3v3", _Ams1117v33, class_name="Ams1117v33")
+Ams1117v33 = PARTS.bind("ldo-ams1117-3v3", _Sot223Fixed, class_name="Ams1117v33")
+Tlv1117lv33 = PARTS.bind("ldo-tlv1117lv-3v3", _Sot223Fixed, class_name="Tlv1117lv33")
 
 
 class CiPower(Subcircuit):
     """The CI board's USB-C inlet and 3.3 V rail, as a reusable subcircuit."""
+
+    regulator: ClassVar[type[_Sot223Fixed]] = Ams1117v33
 
     def capture(self, circuit: Circuit) -> None:
         """Build the power tree; the port list is the module docstring's."""
@@ -213,17 +212,25 @@ class CiPower(Subcircuit):
         # each, no PD negotiation — 5 V only.
         circuit.part("Rcc1", R0603("5k1", a=cc1, b=gnd))
         circuit.part("Rcc2", R0603("5k1", a=cc2, b=gnd))
-        circuit.part("U1", Ams1117v33(gnd=gnd, vout=v3v3, vin=v5))
-        # Per the datasheet's application circuit: 10 µF in, 22 µF out —
-        # ceramics against the tantalum stability spec (quirks.md).
+        circuit.part("U1", self.regulator(gnd=gnd, vout=v3v3, vin=v5))
+        # Both options fit the same X5R parts. See TLV1117LV/notes/facts.md
+        # for the effective capacitance floor and AMS1117/notes/quirks.md
+        # for the baseline tantalum requirement.
         circuit.part("Cin", C0603("10u", a=v5, b=gnd), note="input cap for {U1}")
         circuit.part("Cout", C0603("22u", a=v3v3, b=gnd), note="output cap for {U1}")
 
 
-def capture(symbols: SymbolTable) -> Circuit:
+class TlvPowerTrial(CiPower):
+    """Keep the same port requirements for the stand-alone TI trial."""
+
+    regulator = Tlv1117lv33
+
+
+def capture(symbols: SymbolTable, *, tlv1117lv: bool = False) -> Circuit:
     """Build the standalone CI power-tree IR."""
-    circuit = Circuit("ci-power", symbols)
-    CiPower().capture(circuit)
+    circuit = Circuit("ci-power-tlv1117lv" if tlv1117lv else "ci-power", symbols)
+    power = TlvPowerTrial() if tlv1117lv else CiPower()
+    power.capture(circuit)
     return circuit
 
 
@@ -235,9 +242,14 @@ def main() -> None:
         action="store_true",
         help="emit the Graphviz dot view instead of the KiCad netlist",
     )
+    parser.add_argument(
+        "--tlv1117lv",
+        action="store_true",
+        help="emit the alternate TLV1117LV33DCYR power tree for evaluation",
+    )
     args = parser.parse_args()
     libs = KiCadLibraries.from_env()
-    circuit = capture(libs)
+    circuit = capture(libs, tlv1117lv=args.tlv1117lv)
     report = solve(circuit)
     if resolutions := str(report):
         sys.stderr.write(f"{resolutions}\n")
