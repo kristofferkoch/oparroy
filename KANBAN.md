@@ -219,12 +219,6 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   deliverable with its own schedule risk — budget for it. Promoted to
   Next: the jig targets the landed node board.
   **Blocked by:** — · **Unblocks:** —
-- **T63a — Preserve port limits through annotation.** *Shape: implementation.*
-  `Circuit.renamed()` copies port membership but drops `source` and `sink`
-  in `_add_net`. Preserve both ranges. Check that the same incompatible
-  connection fails validation before and after renaming and a compatible
-  connection passes both times.
-  **Blocked by:** — · **Unblocks:** —
 - **T63b — Route nested instrumentation through parent ports.**
   *Shape: implementation.* For a tile at `GRP/T0`, `apply_transforms`
   binds escaped controls and taps directly to top-level nets. Reproduce

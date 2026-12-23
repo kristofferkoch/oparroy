@@ -2249,7 +2249,9 @@ class Circuit:
         renamed = Circuit(self._name, self._symbols)
         nets: dict[Net, Net] = {}
         for name, net in self._nets.items():
-            copied = renamed._add_net(name, is_port=net.is_port)
+            copied = renamed._add_net(
+                name, is_port=net.is_port, source=net.source, sink=net.sink
+            )
             copied.provenance = net.provenance
             copied.power_domain = net.power_domain
             nets[net] = copied
