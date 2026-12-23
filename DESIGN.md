@@ -22,14 +22,11 @@ Settled:
 - Python tooling: **3.14, uv, ruff (strict), ty, pytest** — package
   scaffold: `src/oparroy/` layout, ruff `ALL` (formatter-conflicts
   off), ty, pytest wired via pre-commit
-- MCU: node = **[CH32V003F4P6](datasheets/CH32V003/)** (TSSOP-20),
-  supervisor = **RP2040**; toolchains GCC riscv + GCC arm, clang host
-  build retained for KLEE (§8)
-- Node time base: **internal HSI RC, no crystal** — §5
-- PHY: ratio-metric duty-coded PWM, 800 kbit/s anchor, comparator
-  RX + DMA, per-bit cut-through re-timing — §2
-- [Ring wiring](#3-ring-topology-and-bypass) uses two counter-rotating
-  data wires and one selectable receiver. Cable recovery remains open.
+- **Node MCU — [CH32X035](#5-mcu-platform)**. Target the G8R6 for
+  bring-up. Retain the RP2040 supervisor.
+- **Links under test** — [two independent ports](docs/two-ports.md)
+  per node. Qualify the receiver, clock training, framing and bypass
+  policy separately.
 - PCBA: **JLCPCB** assembles the [CI prototypes](#6-test-board). Fallback
   for unstocked parts is PCBWay partial-turnkey
 - Firmware build system: **Meson + ninja** — §8
@@ -38,9 +35,17 @@ Settled:
 
 ## 1. Overview
 
-oparroy is a single-wire, self-clocked ring protocol inspired by WS2812.
-Closing the daisy chain into a ring makes communication bidirectional
-(read + write) and provides the substrate for fault tolerance.
+oparroy connects a chain of low-cost nodes to both ends of a supervisor.
+Every surviving node must remain readable and writable after a single
+connector or MCU failure. The X035 prototype gives each neighbour a
+separate transmit and receive path. A broken link can then leave two
+branches, each reached from its own supervisor port.
+
+The [MCU decision](#5-mcu-platform) governs new work. The physical
+layer, receiver selection, external bypass, pin assignments and CI
+tile details below describe the V003 implementation wherever they
+depend on its peripherals. Keep those results as a comparison. They
+cannot establish X035 timing, electrical safety or release readiness.
 
 Design drivers, in priority order:
 
@@ -59,7 +64,9 @@ Design drivers, in priority order:
 
 ## 2. Physical layer
 
-Decided (against the CH32V003's peripherals; full analysis:
+> The PWM analysis below describes the V003. Test the [X035 links](docs/two-ports.md) independently.
+
+V003 implementation (full analysis in
 [docs/phy-analysis.md](docs/phy-analysis.md)). 800 kbit/s confirmed by
 simulation (measured block below); bench confirmation lands with the
 test board. Break length is a firmware/timer decision: the analog side
@@ -266,6 +273,8 @@ already characterized at 3.3 V.
 
 ## 3. Ring topology and bypass
 
+> Keep the cable and fault goals. The selectable receiver below belongs to the V003.
+
 **Keep the two physical directions while evaluating recovery.** A runs
 clockwise and B counter-clockwise. Each cable carries both. Each node
 listens to one input at a time. The [OPA selector](datasheets/CH32V003/notes/opa.md)
@@ -422,6 +431,8 @@ Rejected:
 
 ## 4. Node watchdog / bypass
 
+> This is the V003 bypass control. The [X035 experiment](docs/x035-node.md) tests whether the external bypass is necessary.
+
 Decided: an **edge-sensitive charge pump** holds a normally-on analog
 switch open; when the MCU stops strobing, the switch relaxes closed
 and RX→TX bypass engages. The window-watchdog supervisor
@@ -545,37 +556,42 @@ firmware scope (the §4.1 TBD above).
 
 ## 5. MCU platform
 
-Decided:
+**Use CH32X035 for the node.** Start with the
+[CH32X035G8R6](datasheets/CH32X035/notes/facts.md) in QSOP28.
+Two independent receivers let a relay hear the child while retaining
+the parent link. The V003 multiplexer can miss a returning reply while
+listening upstream. See the [routing experiment](docs/two-ports.md#one-forwarding-rule)
+and [pin and DMA assignments](datasheets/CH32X035/notes/ports.md).
 
-- **Node MCU: [CH32V003F4P6](datasheets/CH32V003/)** (WCH RV32EC @
-  48 MHz, **TSSOP-20**) — ~$0.29 at prototype qty, $0.137 @4k (LCSC
-  **C5187096**, JLCPCB Extended, ~9k in stock 2026-09-26). Its OPA
-  comparator routes to TIM2 CH1 capture; two capture-capable timers +
-  DMA. TSSOP-20 over the
-  QFN-20 variant (F4U6): avoids JLCPCB's per-board X-ray fee for
-  leadless packages and stays hand-reworkable.
+Use USART2 on the left and USART3 on the right for the first fixture.
+Measure clock acquisition, sustained relay cost, latch skew and the
+effect of a stalled or unpowered neighbour. Keep the line code, cable
+receiver and need for an external bypass open until those measurements
+support a decision. Include protection, supply parts and assembly in
+the per-node cost. The V003 price cannot establish that budget.
+
+Preserve the V003 captures, firmware and proofs as regression fixtures.
+Keep X035 startup, pin headers and board outputs separate. Reuse the
+[fault scenarios and supervisor tooling](docs/two-ports.md#what-carries-over).
+The X035 requires two debug signals. Provide clock and bidirectional
+data selection with isolation during tile power cuts. Qualify the
+power-off interface before live cut tests. Require a working two-link
+fixture and revised X035 capture before committing to an eight-tile
+layout. Do not fabricate the V003 node or CI layout for this rollout.
+
 - **Supervisor MCU: RP2040** ($0.70–1.00, LCSC **C2040**, JLCPCB
   Extended) — PIO is the re-timing PHY engine and golden-reference
   transceiver for characterizing the CH32V003's analog-RX path; also
   ring supervisor on the test board (§6). Unavoidably QFN-56, so the
   X-ray fee is budgeted. Explicitly **not** the node part at ~3× the
   node budget (§1).
-- **Toolchains**: GCC riscv (ch32v003fun-class SDK) for the node, GCC
-  arm for the supervisor; clang/LLVM-bitcode host build retained for
-  KLEE (§8). All provisioned by the nix flake.
-- **Node time base** (§2 analysis): **internal HSI 24 MHz RC + PLL ×2
-  = 48 MHz — no crystal on the node.** HSI is
-  factory-trimmed to −1.2/+1.6 % over 0–70 °C ([CH32V003
-  datasheet](https://akizukidenshi.com/goodsaffix/CH32V003.pdf)). The
-  duty-coded, self-clocked PHY with per-node re-timing makes absolute
-  accuracy irrelevant: decode is ratiometric on a single clock per hop
-  (§2), and the worst case moves a 0.4 µs pulse by ±6.4 ns against a
-  ±150 ns tolerance window. The debug UART stays within async tolerance
-  (±1.6 % ≪ the usual ±2–3 % budget). Any ring-wide slotted/timestamped
-  scheme must resync from data edges, never from free-running node
-  clocks. HSE pins stay unconnected (the HSE clock-security fallback to
-  HSI is moot); the supervisor RP2040 keeps its 12 MHz crystal for USB
-  — supervisors may cost freely (§1).
+- **Toolchains** — GCC RISC-V for the node, GCC Arm for the supervisor
+  and clang/LLVM for the host checks. Verify the instruction set,
+  ABI, reset vector and memory map independently for each target.
+- **Clock** — begin with the X035 internal oscillator. Test the
+  [per-link timing budget](docs/two-ports.md#independent-link-clocks)
+  over drift and temperature. The V003 PLL and duty-code margins
+  apply only to the comparison build.
 - **8051-class ruled out**: the freestanding-C++ decision (§8) needs
   GCC/clang and SDCC is C-only. The recalled sub-3-NOK Silabs part —
   most plausibly EFM8BB1 at launch-era pricing, per
@@ -586,7 +602,7 @@ Decided:
 Full comparison remains in
 [docs/mcu-research.md](docs/mcu-research.md).
 
-Requirements the chosen part satisfies (retained as the checklist for
+V003 comparison requirements (retain as a checklist for
 any future node-MCU revisit):
 
 - Analog comparator (RX) — or a PIO/programmable engine that makes a
@@ -612,6 +628,8 @@ populate nodes with a mix of these so protocol testing carries real
 application traffic.
 
 ## 6. Test board
+
+> Retain the fault coverage goals. The existing tile, SWIO and scan wiring describe the V003 board. See the [X035 migration](#5-mcu-platform) before changing hardware.
 
 Decided: **8 ring nodes + 1 supervisor** (supervisor = MCU or USB bridge
 that can power-cycle nodes, inject faults, collect debug UART).
