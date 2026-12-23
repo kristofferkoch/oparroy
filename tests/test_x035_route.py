@@ -15,6 +15,7 @@ from boards.ci import bypass, emc, scan_paths, x035_copper, x035_route  # noqa: 
 from boards.ci.copper import copper_issues, stitching_issues  # noqa: E402
 from boards.ci.measurement import measurement_issues  # noqa: E402
 from boards.ci.score import via_land_conflicts  # noqa: E402
+from boards.ci.x035_jig import check_jig_paths, jig_clearance  # noqa: E402
 from design import x035_band, x035_full  # noqa: E402
 
 
@@ -89,6 +90,7 @@ def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
         lengths = [distance.length_mm for distance in tree.paths.values()]
         assert max(lengths) - min(lengths) < 120  # noqa: PLR2004 — mm
 
+    _check_jig(board, refs)
     _check_returns(board, refs)
     _check_oscillator(board, refs)
 
@@ -169,3 +171,12 @@ def _check_standalone_models(path: Path, cli: str) -> None:
     bare = {"TestPoint:TestPoint_Pad_1.5x1.5mm", "MountingHole:MountingHole_3.2mm_M3"}
     expected = sum(fp.GetFPIDAsString() not in bare for fp in board.GetFootprints())
     assert parents.count(root) == expected
+
+
+def _check_jig(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
+    assert jig_clearance(board, refs) >= 1.25  # noqa: PLR2004 — mm barrel radius
+    check_jig_paths(board, refs)
+    with pytest.raises(ValueError, match="T0/TP1 must land on TP4"):
+        jig_clearance(board, refs | {"T0/TP1": "TP1"})
+    with pytest.raises(ValueError, match="TPwatch0 misses"):
+        check_jig_paths(board, refs | {"PLANE/AUX2/U1": refs["PLANE/AUX1/U1"]})

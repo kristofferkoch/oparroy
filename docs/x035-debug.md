@@ -61,8 +61,8 @@ tri-state both probe outputs.
 The [XSPICE candidate](../circuits/lib/x035_interlock.spi) accepts a
 fresh request edge and asynchronously clears permission on any fault.
 Returning to a valid state with request held high leaves both paths
-open. This logic lives in simulation. The PCB still needs an external
-interlock and accessible sense contacts.
+open. This logic lives in simulation. The [contact map](#contact-map) provides the sense points.
+Build and qualify the external interlock before use.
 
 Run `uv run pytest -q tests/test_x035_interlock.py`. The
 [bench](../tests/test_x035_interlock.py) reconstructs the switch
@@ -73,6 +73,124 @@ including all mismatched keys, reset, scan disable and power loss.
 It keeps all leaf supplies high while dropping power good to expose
 stale connections. The resistive switches, diagnostic loads, gate
 delays and logic thresholds test settled connectivity only.
+
+## Jig discharge screen
+
+**Hold live cuts.** Opening both paths leaves charge on PC19. A
+floating clock can violate the [X035 pad limit](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
+even with instant isolation and zero leakage. Keep the jig engaged
+through discharge. Use one 10 kΩ ±1% resistor per tile from local
+TP3 (clock) to local TP2 (ground). The existing 10 kΩ data pull
+follows local 3V3N. A single resistor at the probe cannot drain
+a disconnected leaf. Check the pull at both ends of a debug
+transaction and verify continuity before enabling. Allow about
+0.34 mA of additional clock drive at 3.3 V.
+
+### Contact map
+
+Use the [front contact coordinates](ci-layout.md#tile-probe-and-monitor-contacts).
+Global TP1, TP2 and TP3 carry probe clock, data and enable.
+Each tile's **local** TP1–TP4 carry rail, ground, clock and data.
+Keep the high impedance monitor for data separate from the programmer.
+
+| Tile | Local TP1–TP4 on board | Ground centre x, y (mm) | Pitch along x |
+| ---- | ---------------------- | ----------------------- | ------------- |
+| 0    | TP4–TP7                | 37.5, 29                | +3 mm         |
+| 1    | TP11–TP14              | 92.5, 29                | +3 mm         |
+| 2    | TP18–TP21              | 147.5, 29               | +3 mm         |
+| 3    | TP25–TP28              | 202.5, 29               | +3 mm         |
+| 4    | TP32–TP35              | 202.5, 151              | −3 mm         |
+| 5    | TP39–TP42              | 147.5, 151              | −3 mm         |
+| 6    | TP46–TP49              | 92.5, 151               | −3 mm         |
+| 7    | TP53–TP56              | 37.5, 151               | −3 mm         |
+
+The [routed check](../boards/ci/x035_jig.py) follows actual copper
+from the four contacts to each MCU. It checks probe roots, selector
+outputs, all three address trees, shift-register disables and RUN.
+Board `71deca765611` gives ≥1.345 mm free radius to other footprint
+boxes across 32 exposed 1.5 mm square lands. Tile 4 data and tile 7
+sense set the minimum. Keep barrel radius plus error ≤1.25 mm.
+Use the [drawing comparison](x035-jig.md#drawing-comparison) for each
+four-pin row. Include mask tolerances and keep tip radius plus error
+inside the exposed half-width. Stroke, keying and compression need
+the mating drawing and sample.
+
+### External circuit trial
+
+Use a separately powered jig. Keep the key fixed and arm only
+after verified supply, ground, clock bleed and logic contact.
+Inhibit the key on any contact fault. Connect neither jig rail
+to a board supply. Feed TP66 only into the board-rail monitor.
+
+1. Use a [TLV3201 DBV](../datasheets/TLV3201/notes/facts.md) on
+   precision 5 V ±0.1%. Pin 5 takes power with 100 nF to pin 2
+   ground. Pin 3 senses the keyed tile rail with 4.7 kΩ ±1% to
+   ground, about 0.7 mA load. Pin 4 takes a divider of 18 kΩ above
+   and 32 kΩ below, each ±0.1% including drift. Pin 1 feeds
+   5 V tolerant interlock logic. Correct current measurements for
+   the jig loads. A [TPS3808G33](../datasheets/TPS3808/notes/facts.md)
+   gives only typical 20 µs assertion, too slow here.
+1. Feed the [interlock](#external-interlock-candidate) into separate
+   active drivers for TP3 and inverted probe permission. Budget
+   50 ns after the latch and gate. Hold TP3 low with an active
+   driver on faults. Require the correct board rail range on both
+   logic and probe levels. Keep the actual probe outputs disabled
+   until both roots settle and the mux connects.
+1. Use a [TMUX1574 TSSOP](../datasheets/TMUX1574/notes/facts.md)
+   at 3.3 V on pin 16 with 100 nF to pin 8 ground. Ground SEL (1),
+   B throws (3, 6) and unused channels (9–14). Route probe clock
+   and data to 2 and 5, then 4 and 7 to global TP1 and TP2.
+   Drive active-low EN (15) high to isolate, with 4.7 kΩ to the
+   jig 3.3 V for standby. The internal pull-down would otherwise
+   enable the mux. Use push-pull logic for fast edges. Wait beyond
+   35 µs and measure settling at the actual load before drive.
+
+### Limits and fault tests
+
+Run `uv run pytest -q tests/test_x035_jig_release.py tests/test_x035_route.py`.
+The [ngspice trial](../circuits/lib/x035_jig.spi) and
+[load cases](../tests/test_x035_jig_release.py) assume 3.35 V high
+at both probe outputs relative to tile ground and a board switch
+rail above that level. Fall from 3.3 V to zero in 33 µs. Before
+the tile reaches 3.05 V both roots and probe switches must open,
+giving 2.50 µs from the start of decay.
+
+The divider spans 3.1945–3.2055 V. Budget 10 mV for comparator
+error including hysteresis, 20 mV overdrive and +20 mV sense error.
+Late detection then starts near 3.1445 V with 945 ns remaining.
+Assume 100 pF sense load, 55 ns detector delay and 200 ns to
+high impedance after EN changes. TI times the mux to **90%**
+output, leaving the full disconnect delay unbounded. Qualify these
+allocations on a ramp. Keep the comparator latched off after a trip.
+Check the opposite corner for nuisance trips and allow margin
+above threshold before arming.
+
+Under those assumptions both roots open by 1.681 µs, the probe
+by 1.876 µs. Lifting only the rail sense contact with the tile
+powered opens both stages within 345 ns. Peak voltage above the
+moving supply in the selected path gives the following results.
+
+| Case                                       |   Clock |    Data |
+| ------------------------------------------ | ------: | ------: |
+| 120 pF per line, +5 µA, four 50 Ω switches |  152 mV |  215 mV |
+| Same with four 0.1 Ω switches              |  216 mV |  218 mV |
+| Omit clock bleed, zero leakage             | 3350 mV |  214 mV |
+| 300 pF per line                            |  152 mV |  353 mV |
+| +30 µA per line                            |  303 mV |  424 mV |
+| 20 µs detection                            | 2147 mV | 2169 mV |
+| 1 µs rail collapse                         | 1685 mV | 2312 mV |
+
+The unclamped model shows the exposure. It predicts neither clamp
+current nor survival. A delayed 2 µs mux release misses the time
+limit even though the root keeps pad voltages inside the allowance.
+The data pull alone at 10.1 kΩ converts 5 µA to 50.5 mV and
+120 pF at 0.1 V/µs adds 121.2 mV of ramp lag. Verify total leakage
+and capacitance, including switch packages, cable, probe and jig.
+The auxiliary mux isolates the connector only. It cannot bound
+leakage through board switches to other leaves. Board brownout,
+jig loss, ground faults, arbitrary shorts, negative excursions,
+contact bounce and stuck outputs remain unqualified. Do not assume
+a valid power or connection indication during those faults.
 
 ## Hardware evidence still needed
 
