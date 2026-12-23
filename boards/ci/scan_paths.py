@@ -20,7 +20,7 @@ from typing import TypedDict
 
 import pcbnew
 
-from boards.ci.emc import SCAN_NETS
+from boards.ci.emc import SCAN_NETS, X035_SCAN_NETS
 from design import x035_full
 from design.ci_board import capture
 from oparroy.dsl import KiCadLibraries, PinType
@@ -198,11 +198,8 @@ def _board_pads(
 def scan_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> dict[str, Route]:
     """Require the capture's scan pads and resolve their drivers on the PCB."""
     refs = {path: ref for ref, path in mapping.items()}
-    # The last observe register drives SDI. The other one names the link.
-    nets = SCAN_NETS
     x035 = "T0/CORE/U1" in refs
-    if x035:
-        nets = (nets - {"PLANE/chain_obs0"}) | {"PLANE/chain_obs1"}
+    nets = X035_SCAN_NETS if x035 else SCAN_NETS
     pads = _board_pads(board, nets)
     tracks: dict[str, list[pcbnew.PCB_TRACK]] = defaultdict(list)
     for track in board.GetTracks():

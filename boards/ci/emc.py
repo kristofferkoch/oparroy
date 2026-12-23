@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+import argparse
+import hashlib
+import json
+import sys
 from collections import defaultdict
+from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from boards.ci.return_path import plane_crossings
@@ -26,6 +31,8 @@ SCAN_NETS = frozenset(
         "PLANE/chain_obs0",
     }
 )
+# OBS0 drives SDI in the centre-band order, so OBS1 names the other link.
+X035_SCAN_NETS = (SCAN_NETS - {"PLANE/chain_obs0"}) | {"PLANE/chain_obs1"}
 SUPERVISOR_NETS = frozenset(
     {
         "USB_DP",
@@ -87,6 +94,42 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
         if rule.supply_net == "3V3" and rule.ground_net == "GND"
     }
     capacitors.update(rules.stitching_capacitors)
+    return _screen(board, nets, capacitors)
+
+
+def screen_x035(board: pcbnew.BOARD) -> ReturnReport:
+    """Include branch clocks and debug links, even when an endpoint is missing."""
+    nets = set(X035_SCAN_NETS | SUPERVISOR_NETS | ADC_NETS)
+    nets.update(
+        {
+            "sdi_clock",
+            "sdi_clock_tree",
+            "sdi_data_tree",
+            "sdi_enable",
+            "swio",
+            *(f"swio_a{i}" for i in range(3)),
+            *(f"T{i}/swio" for i in range(8)),
+            *(f"T{i}_sdi_clock" for i in range(8)),
+            *(
+                f"{root}/{stage}{i}"
+                for root in ("CLK", "SWIO")
+                for stage, count in (("mid", 2), ("low", 4))
+                for i in range(count)
+            ),
+        }
+    )
+    # transfer_distances also requires exactly one 3V3 and one GND pad.
+    capacitors = {
+        fp.GetReference()
+        for fp in board.GetFootprints()
+        if fp.GetReference().startswith("C")
+        and fp.GetValue() == "100n"
+        and not fp.IsDNP()
+    }
+    return _screen(board, nets, capacitors)
+
+
+def _screen(board: pcbnew.BOARD, nets: set[str], capacitors: set[str]) -> ReturnReport:
     stitched: list[dict[str, object]] = []
     crossings = plane_crossings(board, nets, stitched=stitched)
     transfers = transfer_distances(board, nets, capacitors)
@@ -104,3 +147,23 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
         "transfers": transfers,
         "violations": len(crossings) + sum(bool(t["too_far"]) for t in transfers),
     }
+
+
+def main() -> int:
+    """Screen the saved fills of an X035 board. Return nonzero on findings."""
+    import pcbnew  # noqa: PLC0415 — only the CLI needs KiCad at runtime here
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--x035", type=Path, required=True, metavar="BOARD")
+    path = parser.parse_args().x035
+    raw = path.read_bytes()
+    report = screen_x035(pcbnew.LoadBoard(str(path)))
+    if path.read_bytes() != raw:
+        raise ValueError("board changed during return review")
+    result = {"board_sha256": hashlib.sha256(raw).hexdigest(), **report}
+    sys.stdout.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
+    return int(bool(report["violations"] or report["incomplete"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
