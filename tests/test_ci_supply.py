@@ -109,7 +109,12 @@ def test_report(
     assert report["stability"] == "not checked"
     trial = tmp_path / "trial.json"
     trial.write_text(
-        json.dumps(dict.fromkeys(report["unbudgeted_ports"], (10, 20))),
+        json.dumps(
+            {
+                "capture_sha256": report["capture_sha256"],
+                "draws_ma": dict.fromkeys(report["unbudgeted_ports"], (10, 20)),
+            }
+        ),
         encoding="utf-8",
     )
     monkeypatch.setattr(sys, "argv", ["ci_supply", "--draws-ma", str(trial)])
@@ -127,3 +132,75 @@ def test_report(
     monkeypatch.setattr(sys, "argv", ["ci_supply", "--inlet-v", "5", "6"])
     with pytest.raises(SystemExit):
         main()
+
+
+def test_internal_changes_invalidate_budget(
+    kicad_libs: KiCadLibraries,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    board = capture(kicad_libs)
+    monkeypatch.setattr(KiCadLibraries, "from_env", lambda: kicad_libs)
+    monkeypatch.setattr("design.ci_supply.capture", lambda _: board)
+    monkeypatch.setattr(sys, "argv", ["ci_supply"])
+    assert main() == 1
+    report = json.loads(capsys.readouterr().out)
+    trial = tmp_path / "draws.json"
+    rows = dict.fromkeys(report["unbudgeted_ports"], (10, 20))
+    monkeypatch.setattr(
+        sys, "argv", ["ci_supply", "--draws-ma", str(trial), "--inlet-v", "5", "5.25"]
+    )
+
+    def stale() -> None:
+        assert list(supply(board).loads) == report["unbudgeted_ports"]
+        with pytest.raises(SystemExit):
+            main()
+        output = capsys.readouterr()
+        assert "stale capture_sha256" in output.err
+        assert not output.out
+
+    for invalid in (None, {**rows, "T4/3V3": [True, 20]}, {**rows, "T4/3V3": [10]}):
+        trial.write_text(
+            json.dumps(
+                {"capture_sha256": report["capture_sha256"], "draws_ma": invalid}
+            ),
+            encoding="utf-8",
+        )
+        with pytest.raises(SystemExit):
+            main()
+        assert not capsys.readouterr().out
+
+    trial.write_text(json.dumps(rows), encoding="utf-8")
+    stale()
+    trial.write_text(
+        json.dumps({"capture_sha256": report["capture_sha256"], "draws_ma": rows}),
+        encoding="utf-8",
+    )
+    assert main() == 0
+    capsys.readouterr()
+    tile = board.instances["T4"].circuit
+    resistor = tile.parts["RBZ"]
+    original = resistor.value
+    resistor.value = "220"
+    stale()
+    resistor.value = original
+    resistor.dnp = True
+    stale()
+    resistor.dnp = False
+    tile.part("Rextra", R0603("470", a="3V3N", b="GND"))
+    stale()
+    # Review the added load, then disconnect just its supply pin.
+    monkeypatch.setattr(sys, "argv", ["ci_supply"])
+    assert main() == 1
+    report = json.loads(capsys.readouterr().out)
+    trial.write_text(
+        json.dumps({"capture_sha256": report["capture_sha256"], "draws_ma": rows}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sys, "argv", ["ci_supply", "--draws-ma", str(trial)])
+    extra = tile.parts["Rextra"]
+    tile.cut_net(
+        "3V3N", [pin for pin in extra.pins if pin.net is tile.nets["3V3N"]], name="open"
+    )
+    stale()

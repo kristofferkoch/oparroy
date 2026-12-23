@@ -2,7 +2,7 @@
 
 Run `python -m design.ci_supply` in the dev shell. The JSON reports signed
 margins for the instrumented capture. Negative values fail. Exit 1 means
-a missing load budget or a failed margin. Exit 0 covers only the supplied
+a missing load budget or a failed margin. Exit 2 rejects invalid input. Exit 0 covers only the supplied
 steady-state scenario. Host permission, startup, stability and final
 thermal resistance remain separate release checks.
 
@@ -43,12 +43,24 @@ supported supply and environment.
 
 ## Load evidence
 
-The capture exposes twelve 3V3 consumers at the top level. Use
-`--draws-ma FILE` with one JSON object mapping each name in
-`unbudgeted_ports` to a two-element array of minimum and maximum mA.
-For example, the entry `"T0/3V3": [10, 20]` would reserve 20 mA for
-tile zero. The tool rejects stale or missing entries and sums the
-intervals. The upper endpoint drives every current-dependent margin.
+Run without a file to get `capture_sha256` and the twelve names in
+`unbudgeted_ports`. For each operating state, use `--draws-ma FILE`
+with a JSON object containing two keys.
+
+- `capture_sha256` identifies the reviewed capture. It covers the
+  solved, unannotated instrumented netlist and the supply model
+  including the original voltage contracts.
+- `draws_ma` maps every consumer to a minimum and maximum current in
+  mA. For example, `"T0/3V3": [10, 20]` would reserve 20 mA for tile
+  zero. The sum of maxima drives every current-dependent margin.
+
+Recheck old port-only files before putting their contents under
+`draws_ma`. Store the digest with the reviewed currents. Regenerating
+it automatically at test time defeats the check. A switched load can
+affect other tiles through scan and ring drivers, so any netlist change
+invalidates the entire file. This includes comment edits. The digest
+cannot detect changes outside the netlist and supply model, including
+firmware, part limits, copper and host policy. Review those separately.
 `--load-ma` alone runs a stress trial and leaves the ports unbudgeted.
 
 Count each tile's switched loads under its 3V3 feed, including loads
