@@ -225,14 +225,6 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   and verify that the returned board handles connect to the intended
   pins after flattening. Include siblings and the existing depth-one case.
   **Blocked by:** — · **Unblocks:** —
-- **T64 — Gate executable DSL laws in CI.** *Shape: verification.*
-  Follow i2cjak/Backplane's `LAWS.bend` and `PROOF.bend` pattern. Give
-  reset-state equivalence, validation rules and flattening and annotation
-  identities stable names in one executable suite. Reuse pytest against
-  the real DSL. Run the suite as a dedicated CI gate and prove it fails
-  when a law loses its test or a guard is disabled. Document the rule
-  that agents may add laws but may never weaken or delete them.
-  **Blocked by:** — · **Unblocks:** —
 - **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
   re-route vs hardware auto-bypass vs both (DESIGN.md §3, §9).
   **Postponed:** the decision is unratifiable before the

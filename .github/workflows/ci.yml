@@ -54,6 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       pytest: ${{ steps.filter.outputs.pytest }}
+      laws: ${{ steps.filter.outputs.laws }}
       firmware: ${{ steps.filter.outputs.firmware }}
       sim: ${{ steps.filter.outputs.sim }}
       rv32ec: ${{ steps.filter.outputs.rv32ec }}
@@ -69,6 +70,19 @@ jobs:
         id: filter
         with:
           filters: |
+            laws:
+              - '.github/workflows/ci.yml'
+              - 'flake.nix'
+              - 'flake.lock'
+              - 'nix/**'
+              - 'README.md'
+              - 'pyproject.toml'
+              - 'uv.lock'
+              - '.python-version'
+              - 'src/**'
+              - 'tests/**'
+              - 'design/**'
+              - 'scripts/check-sparse'
             pytest:
               - '.github/workflows/ci.yml'
               - 'flake.nix'
@@ -221,6 +235,40 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - run: nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest -n 4 --dist=worksteal --max-worker-restart=0 --durations=20'
+
+  laws:
+    needs: changes
+    if: github.event_name == 'push' || needs.changes.outputs.laws == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/workflows/ci.yml
+            flake.nix
+            flake.lock
+            nix/**
+            README.md
+            pyproject.toml
+            uv.lock
+            .python-version
+            src/**
+            tests/**
+            design/**
+            scripts/check-sparse
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - uses: cachix/cachix-action@v16
+        with:
+          name: oparroy
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - run: nix develop -c sh -c 'uv sync --frozen && uv run --frozen python tests/dsl_laws.py'
 
   # Firmware: host build + unit tests, KLEE proofs, bounded fuzz
   # runs. The ngspice subcircuit benches are the `sim` matrix below.
@@ -458,7 +506,7 @@ jobs:
   # green; only failure and cancelled turn the aggregate red.
   check:
     if: always()
-    needs: [changes, pytest, firmware, sim, rv32ec, reproducibility, lint]
+    needs: [changes, pytest, laws, firmware, sim, rv32ec, reproducibility, lint]
     runs-on: ubuntu-latest
     steps:
       - name: aggregate gate results
