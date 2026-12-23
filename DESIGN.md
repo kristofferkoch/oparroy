@@ -352,6 +352,32 @@ self-bypass. Require a complete valid command before output commit.
 The [frame gap](#2-physical-layer) alone cannot distinguish a latch
 from a disconnected cable.
 
+**Intermittent contact.** The [selector model](tests/test_ring_recovery.py)
+separates the [poll loop](firmware/node/rx.cpp) from the scheduled
+turnaround candidate. The [silence threshold](firmware/protocol/rx.hpp)
+is 120,000 local ticks (2.5 ms at 48 MHz). Only the selected input can
+advance the capture DMA. Progress wins a tie with the timeout, even
+when the decoder cannot use the pulse. Overcapture restarts the timer
+too. Two quiet inputs alternate at each timeout because a flip resets
+the timestamp. Poll and reconfiguration delays can extend each dwell.
+
+- A pulse on A every 2.5 ms can pin selection to A while B carries
+  traffic. After a flip to B, a repaired A remains invisible while B
+  stays active. Counting clean frames on A requires a visit to A.
+- With ideal polling, a full A burst starting 3 ms after boot fits
+  in the first B dwell. Repeat it every second and the selector misses
+  it every time, since 400 dwells restore the same phase. A one-second
+  keepalive alone gives no acquisition bound.
+- With X listening to an active origin, Y's reply and silence on B
+  produce the same observations at X. An echo of X's own rewrite
+  cannot establish Y's health. Even with scheduled turnaround, losing
+  the last request byte and losing the first reply byte can produce
+  the same timeout with opposite actuator outcomes.
+
+These traces assume ideal polls and stable clocks. They leave the
+[recovery policy](#9-open-design-questions) open. Test a bounded probe
+schedule under skew before selecting hysteresis or escalating to bypass.
+
 Per-node cost: no parts; +1 wire +1 connector contact per segment; +2
 GPIO per node (PD7 as RX_B — already an OPP input — plus one TX_B pin).
 The §5 pin budget lands at ~16–17 of 18, verified at pin-map time
