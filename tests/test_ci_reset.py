@@ -1,5 +1,6 @@
 """Cross-check the CI ngspice screen against the closed-form RC response."""
 
+import csv
 import math
 import shutil
 from dataclasses import replace
@@ -7,7 +8,14 @@ from dataclasses import replace
 import pytest
 
 from design.ci_board import capture
-from design.ci_reset import Pull, pulls, release, report_corners, simulate
+from design.ci_reset import (
+    Pull,
+    pulls,
+    release,
+    report_corners,
+    report_driven_low,
+    simulate,
+)
 from oparroy.dsl import (
     KiCadLibraries,
     annotate,
@@ -17,7 +25,9 @@ from oparroy.dsl import (
 )
 
 
-def test_pulls_follow_capture(kicad_libs: KiCadLibraries) -> None:
+def test_pulls_follow_capture(
+    kicad_libs: KiCadLibraries, capsys: pytest.CaptureFixture[str]
+) -> None:
     board = capture(kicad_libs)
     raise_on_errors(solve(board).issues)
     annotated = apply_annotation(board, annotate(board))
@@ -27,6 +37,22 @@ def test_pulls_follow_capture(kicad_libs: KiCadLibraries) -> None:
     assert report_corners([oe, cs]) == 0
     assert release(oe).high_margin == pytest.approx(0.88476, abs=1e-5)
     assert release(cs).high_margin == pytest.approx(0.51386, abs=1e-5)
+    capsys.readouterr()
+    assert report_driven_low([oe, cs]) == 1
+    output = capsys.readouterr()
+    enable, adc = csv.DictReader(output.out.splitlines())
+    assert enable["net"] == "oe_n"
+    assert enable["vil_V"] == ""
+    assert enable["vil_minus_vol_V"] == ""
+    assert "missing HC VIL" in enable["issues"]
+    assert adc["net"] == "T6/F8_cs"
+    assert (adc["iovdd_V"], adc["rated_vol_V"]) == ("3.3", "0.5")
+    assert (adc["receiver_rail_V"], adc["vil_V"]) == ("3", "0.4")
+    assert float(adc["vil_minus_vol_V"]) == pytest.approx(0.4 - 0.5)
+    assert "VOL exceeds VIL target" in adc["issues"]
+    assert "different supply test points" in adc["issues"]
+    assert "4.4241 mA of 50 mA" in output.err
+    assert "not checked" in output.err
     annotated.cut_net("oe_n", [annotated.parts["U8"].pin("13")], name="open_oe")
     with pytest.raises(ValueError, match="topology"):
         pulls(annotated)
@@ -70,3 +96,13 @@ def test_enable_release_window() -> None:
     assert result.sink == pytest.approx(3.64836e-3, abs=1e-8)
     assert release(line, 210e-12).issues(line) == ["enable rise"]
     assert math.isinf(release(replace(line, ohms=47000)).time_to_high)
+
+
+def test_overloaded_pad_has_no_low_comparison(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    cs = Pull("T6/F8_cs", "R231", 820, 1, 2.4)
+    assert report_driven_low([cs]) == 1
+    (row,) = csv.DictReader(capsys.readouterr().out.splitlines())
+    assert "sink current exceeds rated drive" in row["issues"]
+    assert row["vil_minus_vol_V"] == ""
