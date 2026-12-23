@@ -158,26 +158,40 @@ drawing conclusions about copper.
 
 ### X035 scan and flash copper
 
-Use a separate directory for the first routing pass. The generator
-rebuilds the centre-band placement before adding copper. Regeneration
-overwrites manual edits in that directory.
+Build the routed centre-band candidate in a scratch directory. Regeneration
+overwrites manual edits. The placement generator remains separate.
 
 ```sh
-uv run python -m boards.ci.x035_route build/x035-route
-uv run python -m boards.ci.bypass build/x035-route/x035-ci-placement.kicad_pcb
+out=build/x035-route
+uv run python -m boards.ci.x035_route "$out"
+pcb="$out/x035-ci-placement.kicad_pcb"
+kicad-cli pcb drc --format json -o "$out/drc.json" "$pcb"
+uv run python -m boards.ci.scan_paths "$pcb" > "$out/paths.json"
+uv run python -m boards.ci.scan_si "$pcb" > "$out/timing.json"
+uv run python -m boards.ci.bypass "$pcb" > "$out/bypass.json"
 ```
 
-[The first pass](../boards/ci/x035_route.py) fills In1.Cu with GND and
-In2.Cu with 3V3. Each 0.5 mm front trace joins the 100 nF capacitor to
-pin 16 of a scan register or pin 8 of the flash. A 0.60/0.30 mm via
-feeds the trace between the pads. Give each capacitor and IC its own
-ground via. Take each 595 clear strap to the plane separately.
+The [generator](../boards/ci/x035_route.py) has three stages.
 
-The [physical review](../boards/ci/bypass.py) checks both ends against
-the saved fills. The 5.5 mm and 11-square limits screen local routing.
-The direct path must stay on the front. A clean result covers these
-14 bypasses only. Recheck after signal routing, especially near the
-oscillator. Plane current distribution and scan timing remain open.
+- `--stage fixed` builds the DSL placement, In1.Cu ground, In2.Cu 3V3,
+  regulator, local power, measurement and supervisor routes. Each scan
+  register and the flash has a 0.5 mm front bypass trace and a
+  0.60/0.30 mm feed via between the pads. Each ground pad has its own via.
+- `--stage signals` adds the [saved routes](../boards/ci/candidates/x035-route.txt)
+  and refills the planes. The search uses both outer layers, 0.15 mm
+  signal traces and 0.45/0.20 mm vias. The snapshot groups tracks and
+  vias by net in KiCad internal units. [Replay](../boards/ci/x035_copper.py)
+  checks the fixed geometry and snapshot hashes before adding copper.
+  Repeat the [comparison](#before-each-routing-pass) and rebuild the
+  routes when the geometry changes.
+- `--stage stitched` (default) also pours and stitches outer ground.
+
+The [bypass review](../boards/ci/bypass.py) checks 14 local loops and
+flags signal copper in the oscillator review area on the routed board.
+Inspect the supervisor escapes there. The [edge screen](scan-plane.md#routed-edge-screen)
+reports threshold recrossings. Device timing margins, reference changes
+at signal vias and plane current distribution still need review before
+fabrication.
 
 ## X035 local placement
 
