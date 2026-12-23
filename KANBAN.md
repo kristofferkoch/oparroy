@@ -207,12 +207,16 @@ Reapply every release check to the X035 capture before selecting a layout.
   Feed the regulator output and MCU input ranges from the parts DB
   into interval containment. Check incompatible and compatible loads.
   **Blocked by:** — · **Unblocks:** —
-- **T27 — Check probe registration for the X035 jig.** Compare the
-  keyed connector or pogo pattern against the actual probe drawing.
-  Measure pad pitch and clearance for both debug signals, ground and
-  target reference. Check orientation and mechanical tolerances before
-  ordering the jig. Use the V003 strip as a pitch mismatch control.
-  **Blocked by:** — · **Unblocks:** —
+- **T27a — Screen X035 probe registration.** *Shape: verification.*
+  Compare all four keyed contacts in one datum frame. Check the
+  tolerance budget and reject the V003 pitch mismatch.
+  **Blocked by:** — · **Unblocks:** T27b
+- **T27b — Check probe registration for the X035 jig.** Obtain the
+  actual probe drawing and X035 contact layout. Measure pad pitch and
+  clearance for both debug signals, ground and target reference. Check
+  the key, orientation, tolerance stack and mechanical access before
+  ordering the jig.
+  **Blocked by:** T27a · **Unblocks:** —
 - **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
   rerouting and automatic bypass both need a rule for brief outages.
   Model two independent receivers. Specify the evidence that latches
