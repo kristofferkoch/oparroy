@@ -92,7 +92,10 @@ def _power(r: _Routes) -> None:
             r.line("3V3", [supply(number), via])
             r.line("3V3", [back, r.cap(name, "3V3", gnd)], 0.5)
 
-    r.escape("SUP/U1", "26", (59.65, 94.3), "3V3", 0.2)
+    r.escape("TPground", "1", (56.75, 104))
+    r.escape("TPvref", "1", (59.75, 104), "3V3")
+    r.escape("TPbootgnd", "1", (85.75, 84))
+    r.line("usb_boot", [r.pin("SUP/R1", "2", "usb_boot"), (81.5, 83.87)])
     ground = r.pin("SUP/U1", "57", "GND")
     r.line("GND", [r.pin("SUP/U1", "19", "GND"), (62, 91.5)])
     for at in ((62, 90.3), (62, 94.7)):

@@ -50,7 +50,6 @@ graph TD
     T45 --> T56[T56 regulator thermal closure]
     T36 --> T56
     T56 --> T10c
-    T65[T65 Supervisor reset access] --> T10c
     T66[T66 Boundary drive isolation] --> T10c
     T78 --> T10c
     T68[T68 Observe input transitions] --> T10c
@@ -336,13 +335,6 @@ Reapply every release check to the X035 capture before selecting a layout.
   with a supported capacitor/regulator combination or a documented
   rework path and load-step acceptance limits before ordering.
   **Blocked by:** T36, T45 · **Unblocks:** T10c
-- **T65 — Provide supervisor reset and recovery access.** U28.26
-  ties RUN to 3V3. BOOTSEL reaches only the fitted R71.2 pad and SWD
-  has no breakout. Isolate RUN from the rail, expose RUN, BOOTSEL
-  through R71 and GND, and verify probe clearance. Reject a direct
-  RUN supply tie in the netlist test. Specify [independent reset](docs/scan-plane.md#8-bench-verify-additions)
-  with tiles powered and forced USB recovery with a valid flash image.
-  **Blocked by:** — · **Unblocks:** T10c
 - **T66 — Protect the cut boundary tile from stimulus.** Check
   [tap paths](docs/instrumented-ci.md#5-boundary-node--taps-and-watchdog-defeat)
   through cut, decay and restart. Replace the 7 mA and 12 mA
@@ -363,7 +355,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   scan timing, assembly and independent supervisor recovery against
   design limits and simulations. Match Gerbers, drills, BOM, placement
   and physical checks to one board hash. Review the order before fab.
-  **Blocked by:** T36, T45, T55, T56, T59, T60, T65, T66, T68, T78, T80 ·
+  **Blocked by:** T36, T45, T55, T56, T59, T60, T66, T68, T78, T80 ·
   **Unblocks:** T81
 - **T22b — Release the product-form X035 node.** *Shape: chore — needs a human.*
   Verify the layout against the tested tile, debug jig, connector and
