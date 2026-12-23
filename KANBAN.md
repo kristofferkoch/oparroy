@@ -46,7 +46,7 @@ graph TD
     T61[T61 Physical bypasses and oscillator] --> T45
     T45 --> T10c[T10c CI layout release + fab]
     T36[T36 CI rail current and dropout] --> T10c
-    T55[T55 CI reset margins] --> T10c
+    T55a[T55a Driven-low screen] --> T55[T55 CI reset margins] --> T10c
     T45 --> T56[T56 regulator thermal closure]
     T36 --> T56
     T56 --> T10c
@@ -130,16 +130,10 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   Test with a removed bypass. Include SWIO and debug reference changes
   in the routed review.
   **Blocked by:** — · **Unblocks:** T45
-- **T55 — Close CI reset transients and driven-low levels.** *Shape: verification.*
-  Start with the [release margins](docs/ci-reset.md#release-corners).
-  Bound the load on `oe_n` from the selected stackup and routed trace,
-  verify HC thresholds and transition time at the approved rail limits
-  and check both RP2040 outputs against the receiver low thresholds.
-  Resolve ADC CS low with a supported VOL bound or change the interface.
-  Include pull tolerance over temperature and total bank sink current.
-  Check rail ramps and supervisor-only resets with old scan outputs
-  active. Specify scope limits for the first build.
-  **Blocked by:** — · **Unblocks:** T10c
+- **T55a — Screen GPIO low levels on enable and ADC CS.** *Shape: verification.*
+  Compare the captured pull loads and published VOL and VIL limits.
+  Expose the ADC CS shortfall and missing operating points.
+  **Blocked by:** — · **Unblocks:** T55
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
   Review plotted mask, paste, silk and copper against the intended
   stackup, finish and assembly tier. Check plotted field clipping
@@ -252,6 +246,16 @@ the eventual choice in DESIGN.md before replacing any board baseline.
 
 ## Backlog
 
+- **T55 — Close CI reset transients and driven-low levels.** *Shape: verification.*
+  Start with the [release margins](docs/ci-reset.md#release-corners).
+  Bound the load on `oe_n` from the selected stackup and routed trace,
+  verify HC thresholds and transition time at the approved rail limits
+  and check both RP2040 outputs against the receiver low thresholds.
+  Resolve ADC CS low with a supported VOL bound or change the interface.
+  Include pull tolerance over temperature and total bank sink current.
+  Check rail ramps and supervisor-only resets with old scan outputs
+  active. Specify scope limits for the first build.
+  **Blocked by:** T55a · **Unblocks:** T10c
 - **T72 — Run two independent links through one G8R6.** Use the
   qualified interface between independently clocked endpoints and
   a middle node. Reuse supervisor tooling for capture. Stream different
