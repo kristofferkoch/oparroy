@@ -170,6 +170,18 @@ owes only fast, chatter-free settling to idle, which tb_fault shows.
   pin budget (≥2 GPIO on an 18-GPIO part) and per-node parts — the §1
   cost driver. One firmware image, personality by type byte in flash
   (option-byte Data0 — node firmware).
+- **Full ENUM framing.** Send eight 105-bit slots followed by one
+  sacrificial zero cell. Its rising edge completes the final payload
+  capture. The next break discards the trailer's unpaired high time.
+  Each node regenerates the zero after decoding bit 840. Without it
+  the stream loses one cell per hop. The
+  [wire regression](firmware/protocol/test_enum_wire.cpp) compares
+  three consecutive frames at each of eight hops with equal clocks,
+  one TX pop per cell and 48 idle cells between frames. This tests
+  the fixed-size ENUM personality only. At 40 idle cells the next
+  marker reaches the first hop eight pops early and discards its FIFO
+  tail. A slower TX clock or delayed DMA refill can also leave a tail.
+  Bound those cases before relying on enumeration.
 - **Telemetry: slotted in the circulating frame, not polled.** Each
   node writes its own slot as the frame passes, with inputs sampled at
   the vsync latch (below) — synchronous sampling in the ring's

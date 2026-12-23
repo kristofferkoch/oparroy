@@ -13,8 +13,8 @@
 // *next* rising edge, so a period capture completes the pending high.
 // A period ≥ break_min_ticks is a break marker, not a cell — the gap
 // has no falling edge, so the frame's last cell never pairs (the frame
-// format owns a trailing sacrificial cell; frame format is a later
-// slice). After a marker the pairing phase is clean by construction:
+// format owns a trailing sacrificial cell, regenerated for full
+// ENUM by TxCutThrough::push_enum). A marker resets the pairing phase:
 // marker, high, period, high, period, …
 //
 // Break detection is two-layered. The in-stream marker covers gaps
