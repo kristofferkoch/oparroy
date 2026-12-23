@@ -67,6 +67,52 @@ real work — **move**, don't copy. Reference, don't duplicate.
   one plug per cable end, and the loss of the shroud's retention and
   pin protection on the connector we deliberately yank (§6).
 
+### Differential pairs on the 10-way ribbon
+
+Could [both X035 USARTs](datasheets/CH32X035/notes/ports.md#two-independent-ports)
+keep full duplex over the same IDC cable? Repurpose grounds 4 and 8.
+Pin order becomes `UNREG GND 3V3 A− A+ GND B+ B− 3V3 GND`. Pin 6
+separates the pairs. A legacy board grounds both negative legs.
+[3M quotes 172 Ω balanced](datasheets/3M3365/notes/facts.md#electrical-ts-0080-electrical).
+Measure this arrangement before choosing termination.
+
+**Power may decide the PHY.** Three returns raise the
+[power loop](docs/cable-reach.md#5-power-loop-drop--the-21-check)
+from 0.150 to 0.178 Ω/m. With eight 3 m spans fed from one end,
+3.3 V at the supervisor and a 3.0 V receiver floor, each node gets
+15.6 mA at equal load before connector losses, supply tolerance or
+payloads. Even 1.5 V across two 180 Ω loads draws 16.7 mA per node
+at UART idle.
+
+LCSC component prices in USD per two-port node for 100 nodes
+(2026-12-23). Include one [100 nF](https://www.lcsc.com/product-detail/C14663.html)
+per IC and two [180 Ω](https://www.lcsc.com/product-detail/C22828.html)
+far-end terminations. Exclude assembly and connectors.
+
+| Candidate                                          | Per node | With four SM712s | Placements with TVS |
+| -------------------------------------------------- | -------: | ---------------: | ------------------: |
+| Custom low swing                                   |    $0.34 |            $0.47 |                  18 |
+| Four half-duplex chips, one per direction per port |    $0.47 |            $0.60 |                  14 |
+| Two full-duplex chips, one per port                |    $0.69 |            $0.82 |                  10 |
+
+- **Custom** — use two [XL3485](https://www.lcsc.com/product-detail/C609753.html)
+  receivers with drivers disabled. Cascade both gates of one
+  [dual inverter](https://www.lcsc.com/product-detail/C7394041.html)
+  per port. Drive each leg through [470 Ω](https://www.lcsc.com/product-detail/C23179.html).
+  Ideal 3.3 V outputs give 530 mV differential and 5.9 mA total
+  line current. Check output resistance, skew and receiver margin.
+- **RS-485** — four XL3485s cost $0.13 extra over custom. Fix each
+  direction in hardware. Two [SIT3490EESA](https://www.lcsc.com/product-detail/C496618.html)
+  save four placements. Allow one [SM712](https://www.lcsc.com/product-detail/C293966.html)
+  per pair for pricing only. Verify clamp levels for each circuit.
+
+Try source termination first on the point-to-point RS-485 links to
+cut idle current. Check reflections and false crossings at 1 Mbaud
+over 3 m with both pairs active. Test open-wire idle, [backfeed into
+an unpowered neighbour](docs/x035-bias.md#static-limits) and
+[partial ground contact](docs/x035-contacts.md#counterexamples).
+Differential reception still needs bounded common-mode voltage.
+
 ## Node peripherals
 
 - **Load cell** as a supported sensor type. Interesting because it
