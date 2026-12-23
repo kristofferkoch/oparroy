@@ -7,6 +7,11 @@ DS0 is [WCH CH32X035/X033 v2.3](../CH32X035DS0-v2.3.pdf)
 RM is [WCH CH32X035 reference manual v2.0](../CH32X035RM-v2.0.pdf)
 ([vendor listing](https://www.wch.cn/downloads/CH32X035RM_PDF.html),
 [English mirror](https://github.com/ch32-riscv-ug/CH32X035/blob/50ad7e624f66e0a13e167f018412fa389342ed20/datasheet_en/CH32X035RM.PDF)).
+PM is [WCH QingKe V4 processor manual v1.00, Chinese](../QingKeV4-processor-manual-v1.00-zh.pdf)
+([vendor PDF](https://www.wch.cn/uploads/file/20220411/1649641123177990.pdf)).
+Use the V4C row of PM Table 1-1 for this device. The family overview
+also covers cores with floating point and deeper interrupt nesting.
+
 The [WCH SDK](https://github.com/openwch/ch32x035/tree/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM)
 supplies the driver and startup cross-checks. A driver sequence alone
 cannot establish a silicon limit.
