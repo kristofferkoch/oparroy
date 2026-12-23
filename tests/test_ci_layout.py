@@ -342,8 +342,14 @@ def test_supply_pads_reach_their_filled_planes() -> None:
     """Use actual connectivity, since DRC truncates large ratsnests."""
     import pcbnew  # noqa: PLC0415 — KiCad dev shell only
 
+    from boards.ci import bypass  # noqa: PLC0415 — loads pcbnew
+
     board = pcbnew.LoadBoard(str(PCB))
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+    parts = bypass.packages(json.loads(MAP.read_text()))
+    paths = bypass.pin_escapes(parse_board(PCB.read_text()), board, parts)
+    assert paths
+    assert not [pin for pin, path in paths.items() if path is None]
     board.BuildConnectivity()
     connectivity = board.GetConnectivity()
     zones = {zone.GetZoneName(): zone for zone in board.Zones()}

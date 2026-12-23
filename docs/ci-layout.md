@@ -449,3 +449,33 @@ cannot treat it as a board-wide supply. KiCad retains and refills that pour.
 The importer rejects inner-layer tracks. Through vias remain available.
 Add `--max-items 300` to bound a trial. Check the saved board after refill
 for open pairs, DRC violations and gaps in the return path.
+
+## Physical bypass pins
+
+Run this separate release check on the filled review PCB. Keep its
+`placement-map.json` alongside it. The command reads the saved fill
+without running a new pour. It writes JSON with the board hash and
+exits 1 for any issue.
+
+```sh
+python -m boards.ci.bypass PATH/TO/oparroy-ci.kicad_pcb > bypass.json
+```
+
+The existing scan placement screen accepts any supply pad on the
+package. Pin 10 of a 595 is a clear input strapped to 3V3. A short
+track to that pad can mask a missing route to VCC. The
+[physical review](../boards/ci/bypass.py) applies the same distance,
+length, squares and via budgets specifically to pin 16 of each 595
+and 165. It follows ground from pin 8, even when another input also
+ties to GND. U29 requires its own assigned bypass at pin 8 with
+ground at pin 4. A nearby signal return capacitor does not satisfy
+that requirement.
+
+For each IC and assigned 100 nF capacitor, `escapes` records the
+first reachable via center and explicit track cost for each pad.
+Require one connected outline per inner plane and the via center
+inside that net's fill. A null `explicit.supply` means no path
+through tracks and vias alone. A plane can still connect the pads.
+`ground_gap_mm` is the straight-line separation of the two ground
+vias. It excludes plane detours, via depth and package paths. Review
+current spreading, loop impedance and coupling separately.

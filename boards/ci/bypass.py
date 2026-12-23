@@ -1,0 +1,176 @@
+"""Check physical scan and flash bypass pins on a filled CI review board."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+
+import pcbnew
+
+from boards.ci.copper import _plane
+from design.ci_layout import ci_rules
+from oparroy.dsl import (
+    Board,
+    DecouplingRule,
+    LayoutRules,
+    Point,
+    check_layout,
+    decoupling_metrics,
+    parse_board,
+)
+from oparroy.dsl.layout_check import CopperPath, DecouplingMetrics, via_escapes
+
+type Pin = tuple[str, str]
+type Escape = tuple[Point, CopperPath] | None
+
+
+@dataclass(frozen=True)
+class Package:
+    """Physical IC pins and their assigned capacitor, if present."""
+
+    ref: str
+    value: str
+    supply: str
+    ground: str
+    rule: DecouplingRule | None
+
+
+def packages(mapping: dict[str, str]) -> list[Package]:
+    """Constrain every stage to VCC. Ignore power straps on logic inputs."""
+    refs = {path: ref for ref, path in mapping.items()}
+    if len(refs) != len(mapping):
+        raise ValueError("ambiguous placement map")
+    rules = {rule.target: rule for rule in ci_rules(mapping).decoupling}
+    result = []
+    for path, ref in sorted(refs.items()):
+        if path.startswith("PLANE/") and path.endswith("/U1"):
+            value = "74HC165" if path.startswith("PLANE/OBS") else "74HC595"
+            rule = replace(rules[ref], target_pin="16")
+            result.append(Package(ref, value, "16", "8", rule))
+    flash = refs["SUP/U2"]
+    rule = rules.get(flash)
+    result.append(
+        Package(
+            flash,
+            "W25Q16JVSSIQ",
+            "8",
+            "4",
+            replace(rule, target_pin="8") if rule else None,
+        )
+    )
+    return result
+
+
+def pin_escapes(
+    board: Board, loaded: pcbnew.BOARD, parts: list[Package]
+) -> dict[Pin, Escape]:
+    """Identify explicit escapes to the two continuous filled reference planes."""
+    pins: dict[str, list[Pin]] = {"3V3": [], "GND": []}
+    for part in parts:
+        pins["3V3"].append((part.ref, part.supply))
+        pins["GND"].append((part.ref, part.ground))
+        if part.rule:
+            pins["3V3"].append((part.rule.capacitor, "1"))
+            pins["GND"].append((part.rule.capacitor, "2"))
+    paths = {}
+    for net, layer in (("3V3", pcbnew.In2_Cu), ("GND", pcbnew.In1_Cu)):
+        fill = _plane(loaded, layer, net)
+        contacts = {
+            via.at
+            for via in board.vias
+            if fill.OutlineCount() == 1
+            and via.net == net
+            and fill.Contains(pcbnew.VECTOR2I_MM(via.at.x, via.at.y))
+        }
+        paths.update(
+            via_escapes(board, net, pins[net], loaded.GetLayerName(layer), contacts)
+        )
+    return paths
+
+
+@dataclass(frozen=True)
+class Coverage:
+    """Lengths in mm. The ground gap is a lower bound between via centers."""
+
+    capacitor: str | None
+    explicit: DecouplingMetrics | None
+    escapes: dict[str, Escape]
+    ground_gap_mm: float | None
+
+
+def _coverage(
+    part: Package,
+    paths: dict[Pin, Escape],
+    metrics: dict[DecouplingRule, DecouplingMetrics],
+) -> Coverage:
+    ic = paths[part.ref, part.ground]
+    pins = [(part.ref, part.supply), (part.ref, part.ground)]
+    rule = part.rule
+    gap = None
+    if rule:
+        pins.extend([(rule.capacitor, "1"), (rule.capacitor, "2")])
+        cap = paths[rule.capacitor, "2"]
+        if cap and ic:
+            gap = cap[0].distance(ic[0])
+    return Coverage(
+        rule.capacitor if rule else None,
+        metrics[rule] if rule else None,
+        {f"{ref}.{pin}": paths[ref, pin] for ref, pin in pins},
+        gap,
+    )
+
+
+def review(source: Path) -> dict[str, object]:
+    """Measure the PCB as saved, without triggering a refill or changing it."""
+    raw = source.read_bytes()
+    mapping = json.loads(source.with_name("placement-map.json").read_text())
+    parts = packages(mapping)
+    board = parse_board(raw.decode())
+    loaded = pcbnew.LoadBoard(str(source))
+    rules = LayoutRules(decoupling=tuple(p.rule for p in parts if p.rule))
+    metrics = decoupling_metrics(board, rules)
+    paths = pin_escapes(board, loaded, parts)
+    issues = [issue.message for issue in check_layout(board, rules)]
+    rows = {}
+    for part in parts:
+        row = _coverage(part, paths, metrics)
+        rows[f"{part.ref}.{part.supply}"] = asdict(row)
+        expected = {part.ref: part.value}
+        if row.capacitor:
+            expected[row.capacitor] = "100n"
+        else:
+            issues.append(f"{part.ref}.{part.supply} has no assigned bypass")
+        for ref, value in expected.items():
+            footprint = loaded.FindFootprintByReference(ref)
+            if not footprint or footprint.IsDNP() or footprint.GetValue() != value:
+                issues.append(f"{ref} requires fitted {value}")
+        for name, path in row.escapes.items():
+            if path is None:
+                issues.append(
+                    f"{name} lacks a track path to a via on a single filled plane"
+                )
+    if raw != source.read_bytes():
+        raise ValueError("board changed during bypass review")
+    return {
+        "board_sha256": hashlib.sha256(raw).hexdigest(),
+        "pins": rows,
+        "issues": issues,
+        "plane_current_distribution": "not checked",
+    }
+
+
+def main() -> int:
+    """Exit nonzero for missing evidence or a failed physical pin check."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    report = review(parser.parse_args().source)
+    sys.stdout.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    return int(bool(report["issues"]))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

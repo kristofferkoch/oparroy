@@ -38,7 +38,7 @@ graph TD
     T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45
     T58[T58 Scan signal integrity] --> T45
-    T61[T61 Supervisor layout] --> T45
+    T61[T61 Physical bypasses and oscillator] --> T45
     T45 --> T10c[T10c CI layout release + fab]
     T36[T36 CI rail current and dropout] --> T10c
     T55[T55 CI reset margins] --> T10c
@@ -81,10 +81,13 @@ ______________________________________________________________________
   and settling at every receiver. If needed, add resistor footprints
   near the drivers and repeat timing and return checks after rerouting.
   **Blocked by:** — · **Unblocks:** T45
-- **T61 — Check supervisor flash bypass and oscillator clearance.**
-  *Shape: verification.* U29.8 lacks a dedicated local bypass. Check
-  supply and ground paths per package, assign a capacitor or document
-  the shared loop and its limits. Check switching tracks and vias near
+- **T61 — Close scan and flash bypasses and oscillator clearance.**
+  *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins).
+  Route each 595 bypass to pin 16. Pin 10 ties clear high and cannot
+  substitute for VCC. Verify both 165 loops too. Assign a capacitor
+  to U29.8 and check its return to U29.4. Resolve any shared path
+  with measured evidence. Require a clean pin review before choosing
+  the final layout. Check switching tracks and vias near
   Y1, its load network and the oscillator pins, starting with the
   T3/POT_PWM via at (36.1034, 47.546) mm. Test with a removed bypass
   and a switching trace through the oscillator area. Include SWIO
