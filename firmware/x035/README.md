@@ -17,7 +17,12 @@ corresponds to user flash at 0x08000000. Keep system flash intact.
 The linker leaves 2048 bytes at the top of SRAM for the stack.
 The [artifact check](check_image.py) reads the ELF attributes, entry,
 load segments and symbols and compares the actual flash bytes. It
-checks the initial jump, vector slots, data seed and RAM boundaries.
+checks the initial jump, interrupt mask and fence, vector slots, data
+seed and RAM boundaries. Reset masks global interrupts and executes
+`fence.i` before touching the stack or mtvec (CH32X035 RM §7.5.2,
+[WCH core header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Core/core_riscv.h)).
+The entry at zero jumps to byte four. Execution starting directly at
+byte four reaches the same mask.
 The stack reservation is a budget. Peak use remains unmeasured.
 
 The [reset path](reset.S) masks interrupts, sets the global and stack
@@ -28,10 +33,32 @@ This small image omits the SDK performance and nesting setup. Every
 defined exception or interrupt handler parks at `x035_trap`.
 
 For the stock-board test, first verify the [reset and debug wiring](../../datasheets/CH32X035/notes/startup.md#reset-and-debug-access).
-Observe the PC and the `x035_smoke()::status` word with a two-wire probe
+Observe the PC and the `x035_smoke::status` word with a two-wire probe
 after a cold and a warm reset. Expect 0x600D0350 and a PC in the final
 loop. A bad data seed or uncleared status gives 0xBAD00350. Each run
 clears the seed and writes a nonzero status so a warm reset exercises
 both initializations when SRAM survives. Check that execution actually
 restarts before accepting a repeated marker. The build cannot establish
 boot, flash programming, stack high water, watchdog restart or recovery.
+
+## Probe snapshot
+
+Halt in the final loop after observing a fresh success marker. Read
+seven consecutive 32-bit words at the address of
+`x035_smoke::snapshot` from the matching ELF symbol listing.
+The firmware samples these registers before publishing status.
+Compare each word against a direct probe read on the same boot.
+
+| Word | Register      | Probe address                      | Interpretation                                                    |
+| ---- | ------------- | ---------------------------------- | ----------------------------------------------------------------- |
+| 0    | RCC_RSTSCKR   | 0x40021024                         | Accumulated reset flags, left uncleared (RM §3.4.8)               |
+| 1    | FLASH_OBR     | 0x4002201C                         | Raw option state including error and protection bits (RM §20.3.7) |
+| 2    | FLASH_WPR     | 0x40022020                         | Active-low write protection (RM §20.3.8)                          |
+| 3    | ESIG_FLACAP   | 0x1FFFF7E0                         | Read 16 bits, zero-extended KiB (RM Table 19-1)                   |
+| 4–6  | ESIG_UNIID1–3 | 0x1FFFF7E8, 0x1FFFF7EC, 0x1FFFF7F0 | 96-bit UID, low word first (RM Table 19-1)                        |
+
+Compare the full UID across resets and with a second board. The
+[device type](../../datasheets/CH32X035/notes/quirks.md) cannot
+identify a particular unit. A repeated reset flag can predate this
+boot. The success marker covers RAM startup and reaching the end
+of the reads. Validate the register values separately.
