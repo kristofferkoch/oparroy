@@ -334,6 +334,30 @@ GPIO12 on U37 stays disconnected from the data contact. Keep the probe
 isolated until the [selector conditions](x035-debug.md#trace-contract)
 hold. The test contacts alone cannot enforce them.
 
+### Tile probe and monitor contacts
+
+Read the selector at the board. A requested address alone cannot
+confirm which tile the switches connect. Use high impedance inputs on
+TP67–TP70 and sense RUN on TP63, 3V3 on TP66 and the selected tile's
+local supply on its own `Tn/TP1`. Use TP62 for ground. The global TP1
+is the probe clock. Key the rail contact to the physical tile.
+
+| Pad  |      x |      y | Connection |
+| ---- | -----: | -----: | ---------- |
+| TP1  |     91 |     81 | SDI clock  |
+| TP2  |  88.75 |   91.9 | SWIO data  |
+| TP3  |     91 |     99 | SDI enable |
+| TP67 |     91 | 105.55 | swio_a0    |
+| TP68 |   87.5 |  96.95 | swio_a1    |
+| TP69 | 132.85 |    101 | swio_a2    |
+| TP70 |     91 |  120.8 | oe_n       |
+
+All four monitor contacts land on existing traces.
+Include pad, fixture and monitor
+capacitance when checking selector settling. Verify shutdown delay,
+power-off leakage and break-before-make on the assembled jig before
+connecting a live probe.
+
 ## X035 local placement
 
 Run `uv run python -m design.x035_array build/x035-placement` in the dev

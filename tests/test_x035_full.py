@@ -28,7 +28,7 @@ pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order  # noqa: E402
 from design import ci_dfm, ci_quote, x035_array, x035_full  # noqa: E402
 
-_COUNT = 650
+_COUNT = 654
 
 
 def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
@@ -83,6 +83,7 @@ def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
     assert net("SUP/U1", "15") is None
     assert net("CLK_GATE/TPdata", "1") == net("CLK_GATE/SWD", "4") == "swio"
     _challenge_recovery(placed)
+    _challenge_monitors(placed)
     assert circuit.parts["SUP/R1"].value == "1k"
     assert net("SUP/R1", "1") == net("SUP/U1", "56") == "SUP/qspi_ss"
     assert net("SUP/U1", "13") is None
@@ -129,6 +130,21 @@ def test_missing_connected_pad(kicad_libs: KiCadLibraries) -> None:
         x035_array.populate(pcbnew.BOARD(), circuit, {"R1": "R1"}, {"R1": (2, 2, 0)})
 
 
+def _challenge_monitors(placed: dict[str, Footprint]) -> None:
+    def check(parts: dict[str, Footprint]) -> None:
+        for key, expected in (
+            ("TPwatch0", "swio_a0"),
+            ("TPwatch1", "swio_a1"),
+            ("TPwatch2", "swio_a2"),
+            ("TPwatchOE", "oe_n"),
+        ):
+            assert parts[key].pads[0].net == expected, key
+
+    check(placed)
+    with pytest.raises(AssertionError, match="TPwatchOE"):
+        check(placed | {"TPwatchOE": placed["CLK_GATE/TPenable"]})
+
+
 def _challenge_recovery(placed: dict[str, Footprint]) -> None:
     _check_recovery(placed)
     chip = placed["SUP/U1"]
@@ -162,7 +178,7 @@ def _check_band(path: Path, names: dict[str, str]) -> None:
     assert data["signals"] == {slot: net for slot, (net, _) in physical.slots.items()}
     summary = scan_order.estimate(physical, physical.order)
     assert summary.longest_serial_mm == pytest.approx(77.0735, abs=0.001)
-    assert summary.crossings == 626  # noqa: PLR2004 — selected seed
+    assert summary.crossings == 627  # noqa: PLR2004 — selected seed
     header = (path.parent / "x035_scan.hpp").read_text()
     for direction in ("tx", "rx"):
         section = header.split(f"namespace {direction} {{")[1].split("}")[0]
@@ -222,6 +238,12 @@ def _probe_access(board: pcbnew.BOARD, names: dict[str, str]) -> None:
         "TPbootgnd",
         "TPvref",
         "CLK_GATE/TPdata",
+        "CLK_GATE/TPenable",
+        "CLK_GATE/TPclk",
+        "TPwatch0",
+        "TPwatch1",
+        "TPwatch2",
+        "TPwatchOE",
     }
     parts = {names[f.GetReference()]: f for f in board.GetFootprints()}
     boxes = {k: fp.GetBoundingBox(False, False) for k, fp in parts.items()}  # noqa: FBT003
