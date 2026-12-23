@@ -55,7 +55,7 @@ _PORTS = {
     "sdi_data": "swio",
 }
 # Keep independent RP2040 recovery separate from the tile probe.
-_RECOVERY: dict[str, tuple[str, Pose]] = {
+_CONTACTS: dict[str, tuple[str, Pose]] = {
     "TPrun": ("sup_run", (52, 98.5, 0)),
     "TPswdio": ("sup_swdio", (54.6, 98.35, 0)),
     "TPswclk": ("sup_swclk", (57.5, 100.4, 0)),
@@ -63,6 +63,10 @@ _RECOVERY: dict[str, tuple[str, Pose]] = {
     "TPvref": ("3V3", (58.5, 104, 0)),
     "TPboot": ("usb_boot", (81.5, 84, 0)),
     "TPbootgnd": ("GND", (84.5, 84, 0)),
+    "TPwatch0": ("swio_a0", (91, 105.55, 0)),
+    "TPwatch1": ("swio_a1", (87.5, 96.95, 0)),
+    "TPwatch2": ("swio_a2", (132.85, 101, 0)),
+    "TPwatchOE": ("oe_n", (91, 120.8, 0)),
 }
 _BAND_TOP = 65
 _INSET = 6
@@ -214,7 +218,7 @@ def clustered_capture(libs: KiCadLibraries) -> Circuit:
 
 def _add_fixture_parts(result: Circuit) -> None:
     rails = result.nets
-    for key, (net, _) in _RECOVERY.items():
+    for key, (net, _) in _CONTACTS.items():
         result.part(key, TestPoint(net, p=rails[net]))
     for key in _EXTRA_RETURNS:
         result.part(
@@ -233,7 +237,7 @@ def clustered_placement() -> dict[str, Pose]:
     """Keep fixed connectors and move the supervisor island as a unit."""
     sites = {
         **_MOUNTS,
-        **{key: pose for key, (_, pose) in _RECOVERY.items()},
+        **{key: pose for key, (_, pose) in _CONTACTS.items()},
         **x035_array.placement(),
         **x035_periphery.placement(),
         **x035_clock.placement(),
