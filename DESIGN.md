@@ -28,9 +28,8 @@ Settled:
 - Node time base: **internal HSI RC, no crystal** — §5
 - PHY: ratio-metric duty-coded PWM, 800 kbit/s anchor, comparator
   RX + DMA, per-bit cut-through re-timing — §2
-- Bypass topology: **counter-rotating dual ring, symmetric
-  rebroadcast** — RX source select via the OPA's second positive
-  input, no per-node parts — §3
+- [Ring wiring](#3-ring-topology-and-bypass) uses two counter-rotating
+  data wires and one selectable receiver. Cable recovery remains open.
 - PCBA: **JLCPCB** assembles the [CI prototypes](#6-test-board). Fallback
   for unstocked parts is PCBWay partial-turnkey
 - Firmware build system: **Meson + ninja** — §8
@@ -267,34 +266,70 @@ already characterized at 3.3 V.
 
 ## 3. Ring topology and bypass
 
-Decided: **counter-rotating dual ring with symmetric rebroadcast.**
-Every segment carries two data wires in the same cable/connector: ring
-A (primary, clockwise) and ring B (counter-rotating). The requirement
-holds with no per-node parts: **single fault ⇒ every node stays
-reachable** (FDDI wrap property).
+**Keep the two physical directions while evaluating recovery.** A runs
+clockwise and B counter-clockwise. Each cable carries both. Each node
+listens to one input at a time. The [OPA selector](datasheets/CH32V003/notes/opa.md)
+switches between PA2 (A) and PD7 (B). Keep both weak pull-downs enabled
+to park open inputs low.
 
-Mechanism:
+**Symmetric rebroadcast fails the read/write requirement.** Consider
+a cut after Y in this branch of the ring.
 
-- The supervisor originates the same frame on both rings and drains
-  both; echo mismatch on either drain ⇒ fault (§2's closure discipline,
-  applied per direction).
-- Every node decodes its selected source and regenerates the stream
-  onto **both** TX directions (TX_A + TX_B: two TIM1 channels with
-  identical compare values), so ring B always carries a live copy of the
-  same logical frame, hop-delayed. Positional addressing, slot rewrite,
-  and the vsync latch (§2) are source-invariant — a node that flips
-  direction counts slots from the break exactly as before; no
-  per-direction ENUM.
-- **RX source select is firmware policy, not hardware.** The OPA's two
-  positive inputs (OPP0 = PA2 = ring A, OPP1 = PD7 = ring B; `OPA_PSEL`
-  in `R32_EXTEN_CTR` — [opa.md](datasheets/CH32V003/notes/opa.md)) mux the
-  comparator. No edges for > 2 frame times ⇒ flip source. Firmware is
-  safe here because the node at the receiving end of a dead segment is
-  alive by definition — a dead MCU is §4's case. Flap/hysteresis policy
-  for intermittent opens is open (§9). **The internal weak pull-down
-  stays enabled on both OPP inputs** (§2 measured block, tb_fault): it
-  parks a severed segment idle-low and chatter-free, which the flip
-  policy depends on.
+```text
+A   supervisor ──► X ──► Y   ×
+B   supervisor ◄── X ◄── Y   ×
+```
+
+X listens to A and transmits the same rewritten stream both ways.
+Y receives the command and drives a reply on B. X ignores that reply
+while A remains active. Waiting for silence on A never fixes this.
+Even on an intact ring with all nodes listening to A, the B drain sees
+only the first node's rewrite. Comparing the drains as identical echoes
+would flag healthy traffic.
+
+**Recovery candidate.** Keep normal circulation on A. On loss of a
+valid return, stop normal traffic and let outstanding transfers expire.
+Treat the two supervisor ports as the roots of separate chains. Try
+one transaction at a time, with complete packets and only the TX toward
+the intended neighbor active. This requires changing the firmware's
+[paired TX streams](firmware/node/tx.cpp).
+
+1. Probe each port at increasing distances from one through eight.
+   An idle node scans its two inputs during a training preamble. A
+   relay decrements the remaining hop count and forwards the request.
+1. After transmitting, the relay selects the opposite input and waits
+   for the matching reply. At one hop remaining, the recipient replies
+   with its UNIID, sequence and sample. Each waiting relay forwards the
+   reply toward the requesting port. The supervisor grants the turn.
+   No node needs to know where the break is.
+1. A timeout ends that search for this pass. Let all relays time out
+   before the next transaction. A timeout can also mean packet loss.
+   Check coverage against known identities before declaring recovery.
+1. Address subsequent commands by port and distance with the expected
+   UNIID. A replacement must reject a command for the previous occupant.
+   A lost reply leaves command execution uncertain. Restrict retries to
+   idempotent writes until duplicate suppression is defined.
+
+The [packet model](tests/test_ring_recovery.py) exercises all nine
+single cable cuts and every initial RX selection for eight nodes.
+It checks fresh telemetry and addressed writes with no prior map.
+Removing B leaves the nearest A branch able to receive a write but
+unable to return its result. With the present fixed-direction drivers,
+removing B also leaves the other branch without a command path.
+
+A transaction at distance d costs 2d packet transfers. Polling all
+eight nodes costs 40 transfers for a 4+4 split or 72 for an 8+0 split,
+excluding discovery, guards and timeouts. This is a degraded service
+candidate. Measure its update rate separately from normal circulation.
+
+The model assumes complete packets, a preamble covering both scan
+windows, enough time to switch and resynchronize capture before the
+reply, and bounded expiry of all outstanding requests. Validate those
+bounds across clock skew and DMA backlog. Exercise a cut mid-frame,
+startup with a cut, reconnect during discovery, stale replies and
+return to normal operation before claiming firmware recovery. Require
+a complete valid command before output commit. The [frame gap](#2-physical-layer)
+alone cannot distinguish a latch from a disconnected cable.
 
 Per-node cost: no parts; +1 wire +1 connector contact per segment; +2
 GPIO per node (PD7 as RX_B — already an OPP input — plus one TX_B pin).
@@ -345,24 +380,15 @@ crimp tooling. Friction fit is deliberate: connectors remain the
 fragile element under test (§6) — the shroud only keys against
 reverse insertion.
 
-Interaction with §4: the watchdog SPDT bypass stays, on ring A only —
-dual ring demotes it from sole defense to second layer. A dead MCU
-breaks ring B at that node (TX_B floats) while ring A bypasses it; a
-connector break severs both rings at one point and every node is still
-served from the live side. (The power loop already survives single
-breaks for free — it is driven as a loop, not a direction. The
-asymmetry the second data wire fixes is the data ring's
-directionality.)
+**Fault coverage.** The [watchdog](#4-node-watchdog--bypass) bypasses
+only A. An MCU failure and a connector open use different recovery paths.
 
-Failure modes, answered:
-
-- Permanent open at a connector — both rings severed at one point;
-  nodes past the break flip to the live direction; all nodes reachable.
-- Intermittent open at a connector — direction-flap policy deferred
-  (§9); the hardware substrate is now settled.
-- Short to GND / VCC on a segment — treated as an open of that wire;
-  the other direction covers. Rail shorts are the CI-board eFuse's
-  scope (§7).
+- Permanent connector open cuts both wires at one boundary. The packet
+  model covers a stable cut. Firmware and bench validation remain open.
+- Intermittent opens need a bounded retry and rejoin policy.
+- A short on one data wire can leave the other wire active across the
+  boundary. Verify this asymmetric case separately. Shared supply shorts
+  fall outside the packet model.
 - Dead MCU (no clock, outputs floating) — §4 charge-pump bypass on
   ring A; ring B lost at that node, coverage by A.
 - Hung MCU — same path: keep-alive stops, bypass engages.
@@ -1666,9 +1692,9 @@ will accumulate (provers, cross-compilers, ngspice, KiCad, SDCC), so:
 Decided-to-be-decided problems that aren't yet work cards (the card that
 resolves each is in KANBAN.md):
 
-- **Intermittent connector faults** (§3) — protocol re-route vs hardware
-  auto-bypass vs both; the dual-ring substrate is settled (§3), the
-  direction-flap policy is not.
+- **Connector recovery** — can the [two-wire candidate](#3-ring-topology-and-bypass)
+  meet the degraded update budget, including receiver acquisition,
+  turnaround, timeouts and rejoining after intermittent contact?
 - **Debug transport** (§6) — **resolved:** the node's PD5 hardware
   USART TX feeds a second 8:1 3157 tree ganged to the flash mux's
   selects; muxed one-at-a-time collection, TX-only, emit-and-forget

@@ -5,14 +5,15 @@ cheap** microcontroller nodes, inspired by the WS2812 single-wire
 protocol.
 
 Unlike WS2812's write-only daisy chain, oparroy closes the chain into a
-ring so nodes can both send and receive. The physical layer is designed
-so that **no single point of failure** — a broken connector (permanent
-or intermittent), or a dead/hung microcontroller — partitions the ring:
+ring so nodes can both send and receive. The design goal is to keep
+every surviving node readable and writable after a single connector or
+MCU failure.
 
-- The ring is dual: every segment carries two counter-rotating data
-  rings with symmetric rebroadcast, so any single fault leaves every
-  node reachable ([DESIGN.md §3](DESIGN.md#3-ring-topology-and-bypass)).
-- Bypass wiring routes around failed interconnects.
+- Two counter-rotating wires provide an outward and a return path
+  on each side of a cable break. The firmware's symmetric rebroadcast
+  loses replies beyond the first node on each side. A
+  [packet model](DESIGN.md#3-ring-topology-and-bypass) exercises a
+  recovery protocol that switches receivers to relay replies.
 - Each node has a semi-passive hardware watchdog that bypasses the
   node's RX→TX path unless the MCU actively keeps the bypass disabled.
 - Status LEDs make faults visually locatable to node and segment
