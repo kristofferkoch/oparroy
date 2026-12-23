@@ -144,12 +144,26 @@ def test_training_budget() -> None:
         assert max(ratio, 1 / ratio) <= _ratio_bound(0)
 
 
-def _round_trip(depth: int, lookahead: int, ticks: int = _TICKS) -> tuple[float, float]:
-    """Return last-byte arrival and first-byte skew in microseconds."""
+@dataclass(frozen=True)
+class Trace:
+    """Arrival times in microseconds, indexed from the supervisor."""
+
+    first: tuple[float, ...]
+    complete: tuple[float, ...]
+    returned: float
+
+
+def _trace(
+    depth: int, lookahead: int, ticks: int = _TICKS, *, wait_for_request: bool = False
+) -> Trace:
+    """Optionally delay the first return byte until the whole command arrives."""
     byte_us = 10 * ticks * _ratio_bound(_DRIFT, ticks) / (_TICKS * _MIN)
     ready = [0.0] * (8 + 4 * depth)
     first = []
+    complete = []
     for hop in range(2 * depth):
+        if wait_for_request and hop == depth:
+            ready = [ready[-1]] * len(ready)
         wire_free = 0.0
         sent = []
         for i in range(len(ready)):
@@ -160,7 +174,14 @@ def _round_trip(depth: int, lookahead: int, ticks: int = _TICKS) -> tuple[float,
         ready = sent
         if hop < depth:
             first.append(ready[0])
-    return ready[-1], first[-1] - first[0]
+            complete.append(ready[-1])
+    return Trace(tuple(first), tuple(complete), ready[-1])
+
+
+def _round_trip(depth: int, lookahead: int, ticks: int = _TICKS) -> tuple[float, float]:
+    """Return pipelined telemetry latency and first-byte skew on one branch."""
+    trace = _trace(depth, lookahead, ticks)
+    return trace.returned, trace.first[-1] - trace.first[0]
 
 
 @pytest.mark.parametrize("depth", range(1, _N + 1))
@@ -413,3 +434,25 @@ def test_baud_tradeoff() -> None:
     assert _eye_ns(_ratio_bound(_DRIFT, fast), fast) > 0
     faster = 24  # 2 Mbaud
     assert _eye_ns(_ratio_bound(_DRIFT, faster), faster) < 0
+
+
+def test_telemetry_is_not_a_post_validation_ack() -> None:
+    early = _trace(_N, 1)
+    late = _trace(_N, 1, wait_for_request=True)
+    assert early.complete == late.complete
+    assert early.returned < _TARGET_US < late.returned
+    assert late.returned == pytest.approx(2 * early.complete[-1] + 3)
+
+
+def test_unequal_branches_need_a_latch() -> None:
+    short, long = _trace(2, 2), _trace(6, 2)
+    for trace in (short, long):
+        assert trace.returned < _TARGET_US
+        assert trace.first[-1] - trace.first[0] < _SKEW_US
+    completions = short.complete + long.complete
+    assert max(completions) - min(completions) > _SKEW_US
+    # Applying the previous validated train at the next first-byte marker
+    # is feasible for this example only if every output was ready in time.
+    markers = short.first + long.first
+    assert max(completions) < _TARGET_US
+    assert max(markers) - min(markers) < _SKEW_US

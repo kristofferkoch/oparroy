@@ -139,6 +139,26 @@ measure the remaining 30 µs. Missing a round-trip target does not by
 itself rule out pipelining consecutive cycles. A pipelined protocol
 must specify which sample and acknowledgement belong to each latch.
 
+## Latency and actuation are different measurements
+
+At 1 Mbaud with one byte of lookahead, the eighth node receives the
+last command byte at 512 µs. The pipelined return finishes at 619 µs.
+If the entire equal-length response starts only after validation, the
+same model gives **1,026 µs** even before charging validation time.
+Do not count the pipelined telemetry as acknowledgement of this write.
+Require a later response after validation to confirm the
+setpoint. In a periodic train report the last applied operation.
+
+At depths two and six, with two bytes of lookahead, both individual
+branches meet the latency and first-byte screens. Immediate application
+on complete reception would still spread writes from 167 to 453 µs,
+**286 µs across branches**. Keep the previous validated setpoint in a
+pending buffer. In this example, latching on the next cycle's first-byte
+marker would give 119 µs spread, before software jitter. Require a valid
+latch indication and a matching map. Discard incomplete, expired or
+superseded state. A missing marker on one branch can still split the
+update. Measure both branches together and specify failure semantics.
+
 ## Electrical veto
 
 The X035 input absolute maximum is VDD + 0.3 V (WCH DS0 v2.3 Table 3-1).
