@@ -42,6 +42,7 @@ _GOLDEN_NETS = (
 )
 _PASSIVE_FOOTPRINTS = {
     "Resistor_SMD:R_0603_1608Metric",
+    "Oparroy:R_0603_1608Metric_Kelvin",
     "Capacitor_SMD:C_0603_1608Metric",
 }
 

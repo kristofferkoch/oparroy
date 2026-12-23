@@ -2284,7 +2284,7 @@
       (tstamps "863e56aa-627c-50eb-bfb0-e5cbb7887ad1"))
     (comp (ref "R234")
       (value "R082")
-      (footprint "Resistor_SMD:R_0603_1608Metric")
+      (footprint "Oparroy:R_0603_1608Metric_Kelvin")
       (sheetpath (names "/T6/") (tstamps "/a0caf1c5-4dfd-5083-8453-7f364be47798/"))
       (tstamps "e1e5a29e-19b0-5f0f-a7b7-d3be5994890e"))
     (comp (ref "R235")
