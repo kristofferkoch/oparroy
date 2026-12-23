@@ -368,3 +368,23 @@ def test_waive_rejects_duplicates(symbols: StubSymbols) -> None:
     board.waive(RANGE_CONTAINMENT, "U1/vin", reason="one")
     with pytest.raises(DefinitionError):
         board.waive(RANGE_CONTAINMENT, "U1/vin", reason="two")
+
+
+@pytest.mark.parametrize(("high", "expected"), [(3.3, []), (5, [RANGE_CONTAINMENT])])
+def test_renamed_preserves_port_checks(
+    symbols: StubSymbols, footprints: StubFootprints, high: float, expected: list[str]
+) -> None:
+    supply = Circuit("supply", symbols)
+    source = Limits(voltage=Interval(0, high))
+    sink = Limits(voltage=Interval(0, 3.6))
+    supply.port("VCC", source=source)
+    supply.port("GND")
+    supply.port("vin", sink=sink)
+
+    # Bind after copying so both circuits see the same load at their boundary.
+    for board in (supply, supply.renamed({})):
+        board.instance("U1", sink_child, vin=board.nets["VCC"], gnd=board.nets["GND"])
+        assert [
+            issue.check for issue in check(board, footprints=footprints)
+        ] == expected
+        assert board.nets["vin"].sink == sink
