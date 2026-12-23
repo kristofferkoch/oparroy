@@ -10,14 +10,15 @@
 # head, and merges — so main is green after every merge without anyone
 # manually updating stale branches.
 #
-# In-place checks (batch_size 1 + max_parallel_checks 1 + identical
-# queue/merge conditions): Mergify re-runs CI on the rebased PR itself
-# instead of a temporary draft PR. Required because main's branch
-# protection has "Require branches to be up to date before merging",
-# which is incompatible with Mergify's two-step draft-PR checks.
+# Test up to three PRs at once in temporary draft PRs. Serial mode tests
+# each PR on top of every PR ahead of it and merges them in order.
+# Keep GitHub's required `check`, but leave "Require branches to be up
+# to date before merging" off. GitHub checks the original PR branch,
+# while Mergify tests the combined changes on a separate branch.
 
 merge_queue:
-  max_parallel_checks: 1
+  mode: serial
+  max_parallel_checks: 3
 
 queue_rules:
   - name: default
