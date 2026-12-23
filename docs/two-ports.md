@@ -237,7 +237,9 @@ bias and hysteresis before choosing parts.
 | Same buffer with two additional RX pull-downs     |           26 |                                   +1 |
 
 The [four-pull simulation](x035-bias.md) adds a discharge path at each
-MCU input. It still fails the negative-offset screen.
+MCU input. It still fails the negative-offset screen. The
+[split bias trial](x035-bias.md#split-bias-trial) clears that model at
+3 V but exposes pull-up current into cut rails.
 
 Counts use the [plain netlist](../tests/golden/oparroy-node.net), unchanged
 protection, indicators and supply capacitors. The dual buffer introduces
