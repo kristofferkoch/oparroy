@@ -599,6 +599,15 @@ def _shortest_path(
     sources: Iterable[_Node],
     targets: frozenset[_Node],
 ) -> CopperPath | None:
+    hit = _nearest_target(graph, sources, targets)
+    return hit[1] if hit is not None else None
+
+
+def _nearest_target(
+    graph: _Graph,
+    sources: Iterable[_Node],
+    targets: frozenset[_Node],
+) -> tuple[_Node, CopperPath] | None:
     if not targets:
         return None
     distances: dict[_Node, CopperPath] = {}
@@ -613,7 +622,7 @@ def _shortest_path(
         if distance != distances[point]:
             continue
         if point in targets:
-            return distance
+            return point, distance
         for other, cost in graph[point]:
             candidate = distance + cost
             if other not in distances or candidate < distances[other]:
@@ -633,6 +642,33 @@ def _footprint_net_points(
         for layer in board.copper_layers or ("F.Cu", "B.Cu")
         if _pad_on_side(pad, layer)
     ]
+
+
+def via_escapes(
+    board: Board,
+    net: str,
+    pins: Iterable[tuple[str, str]],
+    plane: str,
+    contacts: set[Point],
+) -> dict[tuple[str, str], tuple[Point, CopperPath] | None]:
+    """Follow each pad to a same-net via touching the specified plane fill.
+
+    The caller supplies centers from the actual fill. Only count barrels
+    spanning the plane. Stop on the approach layer before entering the via.
+    """
+    targets = frozenset(
+        _node(via.at, layer)
+        for via in board.vias
+        if via.net == net and via.at in contacts and plane in _via_layers(board, via)
+        for layer in _via_layers(board, via)
+    )
+    graph = _route_graph(board, net)
+    result = {}
+    for ref, pin in pins:
+        sources = _footprint_net_points(board, ref, net, pin)
+        hit = _nearest_target(graph, sources, targets)
+        result[ref, pin] = (hit[0][0], hit[1]) if hit is not None else None
+    return result
 
 
 def _short_route_length(board: Board, rule: ShortRouteRule) -> float | None:
