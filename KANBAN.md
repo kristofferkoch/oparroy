@@ -33,6 +33,7 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
+    T69a[T69a Receiver screen] --> T69
     T69[T69 Power-off interface] --> T72[T72 Two-link fixture]
     T70[T70 G8R6 boot and debug] --> T72
     T72 --> T73[T73 Clock training and cable]
@@ -68,13 +69,17 @@ Prioritize the [two-port experiments](docs/two-ports.md) for the
 platform decision. Keep the V003 cards as the comparison path. Track
 the eventual choice in DESIGN.md before replacing any board baseline.
 
+- **T69a — Screen direct pins and a dual Schmitt receiver.**
+  *Shape: simulation.* Bound cable-side pull-downs and simulate the
+  loaded 3 m span. Identify unbounded pad voltages before powering
+  the fixture. **Blocked by:** — · **Unblocks:** T69
 - **T69 — Close power-off limits for one X035 cable.** *Shape: simulation.*
   Capture the [receiver candidate](docs/two-ports.md#electrical-veto)
   and compare direct pins. Include both TX and RX, disconnected inputs,
   remote idle high, leakage, shared ground offset, ramp and lost ground.
   Derive pull bounds and the 3 m eye from part limits. Reject any
   unbounded pad voltage. Publish fitted count and recurring cost including
-  protection and supply parts. **Blocked by:** — · **Unblocks:** T72
+  protection and supply parts. **Blocked by:** T69a · **Unblocks:** T72
 - **T70 — Boot and recover one G8R6.** Bring up a stock board with
   the project toolchain. Prove reset, link map, RAM bounds, two-wire
   flash, independent watchdog restart, identity read and recovery from
