@@ -112,13 +112,13 @@ def _declare_tile_crossings(circuit: Circuit) -> None:
     crossings being an instrumented-side phenomenon. The F4-created
     stub is declared by its forward-referenced split name (``RX_B#a``).
     The mux-tree leaves cross through the always-powered 3157 channels
-    (the no-Ioff placement rule); the SWIO leaf's one DC path — its
-    10 kΩ pull-up — lands on the tile's own 3V3N and dies with it, and
-    a selected gated node's debug TX reads as garbage, which the
-    emit-and-forget contract tolerates (scan-plane.md §5). The boundary
-    tile's B1/B3 stimulus taps ride the same envelope (instrumented-ci
-    §5: ≤ 7 mA pad-driven against the idled ring — 11.4 + 7 ≈ 18 mA
-    inside the ±20 mA budget).
+    (the no-Ioff placement rule). A selected SWIO leaf retains a path
+    from the always-on pull-up into its own switched rail through 10 kΩ
+    (docs/scan-plane.md#swio-power-sweep). A selected gated node's debug
+    TX reads as garbage, which the emit-and-forget contract tolerates.
+    The boundary tile uses the same envelope for B1/B3 stimulus taps
+    (instrumented-ci.md §5: ≤ 7 mA pad-driven against the idled ring,
+    11.4 + 7 ≈ 18 mA inside the ±20 mA budget).
 
     The ``sel``/``ka#a``/``txa_drv`` group is AlwaysPowered: the
     bypass select, the keep-alive stub, and the ring-A driver reach
