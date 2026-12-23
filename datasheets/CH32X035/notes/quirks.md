@@ -57,6 +57,35 @@
   device type. DS0 p. 1 advertises a unique ID but this SDK call
   does not establish a per-node identifier. Verify the UID source
   before using it for inventory.
+
+## Serial interfaces and timers
+
+- The [DMA driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_dma.c)
+  uses `INTFCR |= mask` in DMA_DeInit despite the write-only fields
+  (RM §9.3.2). DMA_ClearFlag uses a direct assignment. Use the latter
+  form to avoid relying on a read of the flag-clear register.
+- RM §14.10.1 describes the overrun loss but omits ORE's clear sequence.
+  The [USART driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_usart.c)
+  includes ORE with IDLE, NE, FE and PE in the status-then-data read
+  sequence. The USART_ClearFlag function itself only writes STATR.
+  Verify recovery with an injected overrun.
+- RM §16.2.3 suggests matching LSBFIRST in slave mode, but RM §16.3.1
+  restricts it to master. The [SPI header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_spi.h)
+  also excludes slave LSB-first. Keep slave transfers MSB-first.
+- RM §16.3.1 gives HCLK/(BR+2) with HSRXEN, but RM §16.3.8 restricts
+  this write-only mode to BR = 000 and CLK ≥ 36 MHz. The [SPI driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_spi.c)
+  leaves HSCR untouched. Do not assume other high-speed divisors.
+- The [I2C driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_i2c.c)
+  truncates CCR. For a 48 MHz PCLK1 and 400 kHz request in 16:9
+  mode it selects 4, giving a nominal 480 kHz by its own divisor
+  formula. Round up when SCL has an upper bound (RM §15.9.8).
+- RM §§12.3.2 and 13.3.2 give CC1S = 10 for TI1. The PWM input
+  examples immediately below use 01 and RM §12.4.7 maps both 01
+  and 10 to TI2 for CC2S. Use the [SDK header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_tim.h)
+  values 01 direct and 10 indirect pending a capture test.
+
+## Flash and watchdog
+
 - [FLASH_UserOptionByteConfig](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_flash.c)
   calls the void helper `FLASH_OptionBytePR`, which erases and
   reprograms the option area. The caller can return `FLASH_COMPLETE`
