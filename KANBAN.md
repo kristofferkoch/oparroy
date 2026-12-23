@@ -38,6 +38,7 @@ graph TD
     T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45
     T58[T58 Scan signal integrity] --> T45
+    T61[T61 Supervisor layout] --> T45
     T45 --> T10c[T10c CI layout release + fab]
     T36[T36 CI rail current and dropout] --> T10c
     T55[T55 CI reset margins] --> T10c
@@ -57,7 +58,7 @@ ______________________________________________________________________
 - **T45b — Close CI scan return paths.** *Shape: implementation.*
   Start from the [replayed review candidate](docs/ci-layout.md#replay-the-fully-routed-review-board). The
   [return screen](docs/ci-layout.md#single-ended-return-paths) flags
-  23 of 71 reference changes beyond the 5 mm bypass target. Start with
+  23 of 71 scan reference changes beyond the 5 mm bypass target. Start with
   the eight on `oe_n`. Remove unnecessary layer swaps, prefer F.Cu over
   GND and move remaining transitions near a verified plane connection.
   Check the bypass loop and score after each change. Keep zero opens,
@@ -85,6 +86,15 @@ ______________________________________________________________________
   add resistor footprints near the drivers and repeat the timing and
   return checks after rerouting.
   **Blocked by:** — · **Unblocks:** T45
+- **T61 — Check supervisor flash bypass and oscillator clearance.**
+  *Shape: verification.* U29.8 lacks a dedicated local bypass. Check
+  supply and ground paths per package, assign a capacitor or document
+  the shared loop and its limits. Check switching tracks and vias near
+  Y1, its load network and the oscillator pins, starting with the
+  T3/POT_PWM via at (36.1034, 47.546) mm. Test with a removed bypass
+  and a switching trace through the oscillator area. Include SWIO
+  and debug reference changes in the routed review.
+  **Blocked by:** — · **Unblocks:** T45
 - **T55 — Guarantee CI reset margins.** *Shape: implementation.*
   The 4.7 kΩ ngspice trial clears the sampled settled targets. Verify
   the assumed GPIO loads before changing the BOM. R1 and R231 each pull up through 47 kΩ against the
@@ -108,7 +118,10 @@ ______________________________________________________________________
   the tabs and annular rings. Check mounting and fixture clearance,
   board support, panel rails and fiducial needs. Regenerate Gerbers,
   drills, BOM and CPL from the same reviewed board. Match rotations,
-  DNP and hand-fit exclusions in the assembly preview.
+  DNP and hand-fit exclusions in the assembly preview. Complete the
+  [R234 split-pad review](docs/ci-quote.md#r234-assembly). Check stencil
+  area ratio (aperture area divided by the product of perimeter and
+  foil thickness) for U28 and R234 against the chosen assembly process.
   **Blocked by:** — · **Unblocks:** T10c
 - **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
   Sweep cable and source impedance, existing rail load, effective
@@ -240,7 +253,7 @@ ______________________________________________________________________
   unwaived DRC, layout or return issues and reviewed timing margins.
   Compare via count and copper length between qualifying candidates.
   Archive the inputs, score and layer renders for fabrication review.
-  **Blocked by:** T45b, T57, T58 · **Unblocks:** T56, T10c
+  **Blocked by:** T45b, T57, T58, T61 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
   board. The routed candidate gives U21 only

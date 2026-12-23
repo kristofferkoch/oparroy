@@ -87,6 +87,7 @@ def test_export_quote(tmp_path: Path) -> None:
     assert "J2" in refs
     assert not {"J1", "J3", "RV1", "TP1", "U87"}.intersection(refs)
     review = (out / "review.txt").read_text()
+    assert "Confirm R234 split lands" in review
     assert "Hand fit J1 C22385222" in review
     assert "5 assemblies before attrition" in review
     for line in bom:
@@ -98,7 +99,8 @@ def test_export_quote(tmp_path: Path) -> None:
         )
     with ZipFile(out / "quote-only.zip") as archive:
         assert len(archive.namelist()) == _FAB_FILES
-        assert b"D03*" in archive.read("ci-F_Paste.gtp")
+        for layer in ("ci-F_Cu.gtl", "ci-F_Mask.gts", "ci-F_Paste.gtp"):
+            _check_split_flashes(archive.read(layer))
         for layer in ("ci-In1_Cu.g1", "ci-In2_Cu.g2"):
             assert b"G36*" in archive.read(layer)
         for drill in ("ci-NPTH.drl", "ci-PTH.drl"):
@@ -159,3 +161,11 @@ def test_export_rejects_empty_plots(
     monkeypatch.setattr(ci_quote, "_export", lambda *_: None)
     with pytest.raises(ValueError, match="Incomplete"):
         _plots(tmp_path / "board.kicad_pcb", tmp_path)
+
+
+def _check_split_flashes(plot: bytes) -> None:
+    # The capture fixes R234 at (84, 146) mm, rotated 180°. Check actual
+    # pad flashes on each plotted layer independently of the footprint.
+    for x in (83175000, 84825000):
+        for y in (145725000, 146275000):
+            assert f"X{x}Y-{y}D03*".encode() in plot
