@@ -129,3 +129,17 @@ are deliberately looser than the fab's.
 - [ ] Back-annotate (`python -m design.node --back-annotate …`) so
   refdes renumbering folds back into the annotation file; confirm
   the firmware pin header is untouched.
+
+## Probe registration
+
+Run `python -m design.node_jig [board.kicad_pcb]` in the dev shell.
+The JSON gives the nominal jig coordinates in mm along the strip from
+SWIO toward ground and measured board centres in KiCad front view.
+Align TP1 and point the probe row toward TP3. A rotated board works.
+The 2 nm comparison tolerance covers coordinate rounding only.
+
+Exit 1 flags a mismatch. The saved layout spaces the pads 3.81 mm
+apart. The [fixture contract](#placement) requires 2.54 mm. Correct the
+placement before drilling a fixture. Check the plotted mask, short-edge
+access, orientation key, tip travel and board support separately. Keep
+the ring disconnected when the probe supplies 3V3.
