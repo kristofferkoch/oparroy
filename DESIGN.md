@@ -299,9 +299,11 @@ Mechanism:
 Per-node cost: no parts; +1 wire +1 connector contact per segment; +2
 GPIO per node (PD7 as RX_B — already an OPP input — plus one TX_B pin).
 The §5 pin budget lands at ~16–17 of 18, verified at pin-map time
-(§7 pin map). Electrically neutral for the PHY: every driver still
-sees exactly one segment, so the §2 measured baseline and the §9
-reach budget are unchanged by the topology.
+(§7 pin map). The design target is **at most 3 m per segment**
+on 3365/10 ribbon. Longer cables fall outside the single-fault requirement.
+An active node drives one span. One bypassed node joins two spans through
+its RX resistor, switch and TX resistor. Verify that path with up to 3 m
+on each side before claiming single-fault reach.
 
 Segment connector (supersedes the earlier 6-pin pinout): **two 10-pin
 2.54 mm 2x5 IDC box headers per node** on
@@ -327,10 +329,9 @@ and quarantines UNREG at the cable edge, away from both data wires.
 Both faces share one pinout by wire identity: pin 5 is the ring-A
 data wire, pin 7 the ring-B one, whichever face you look at; naming
 stays node-centric (RX_A/TX_A = this node's ring-A
-receive/transmit). Doubled 3V3 plus five grounds drops the power
-loop to ~0.15 Ω/m, stretching the broken-loop power budget
-(cable-reach §5) from 5.8 m to ~12 m at 10 mA nodes — past the 10 m
-signal reach, so power stops binding segment length. Power enters a
+receive/transmit). Two 3V3 conductors and five grounds give a
+[power loop](docs/cable-reach.md#5-power-loop-drop--the-21-check)
+of about 0.15 Ω/m. Power enters a
 node from both directions — the power loop above. The header is **SMD
 on the board's back side**, hand-soldered post-PCBA:
 JLCPCB places the front only — single-side SMT keeps the Economic
@@ -1696,11 +1697,10 @@ resolves each is in KANBAN.md):
   leaning: a row of unpopulated PTH holes, so a function can be
   hand-soldered to specialize individual nodes — issue #35's DNP 3-pin
   pot footprint is the minimal instance.
-- **Cable reach** (§2) — maximum segment length unamplified, and with
-  an amplifier/re-driver node in the segment; line coding is settled
-  (§2), so this is drive strength, comparator sensitivity, and cable
-  characteristics.
-  Answered by simulation first, then measured on the test board.
+- **Cable validation** — confirm the
+  [3 m segment target](#3-ring-topology-and-bypass) under load with
+  active nodes and with a single bypass. Measure decode margin and
+  far-end supply voltage separately.
 - **Coverage threshold gate** (§8) — the coverage instrumentation
   measures branch coverage of the release build (llvm-cov,
   informational only: 82% of 122 branches at landing). Whether to gate
