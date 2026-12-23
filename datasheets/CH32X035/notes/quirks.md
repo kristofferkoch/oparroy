@@ -5,6 +5,35 @@
   ([DS0](facts.md) pin table notes 5–6, pp. 18–19). The
   [SDK GPIO driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_gpio.c)
   programs each GPIO bank separately.
+
+## Lot and toolchain reports
+
+- DS0 §1.4.12 and §1.4.16 exclude ADC channels 3, 7, 11 and 15
+  and I2C when the fifth digit from the right in the lot number is
+  zero. [Arduino #95](https://github.com/openwch/arduino_core_ch32/issues/95)
+  reports missing analog inputs on a G8U variant alongside a PC3
+  board-definition problem. Separate the board alias from the lot
+  restriction. Neither [ADC_Init](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_adc.c)
+  nor [I2C_Init](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_i2c.c) checks the marking.
+- [Development-Boards #7](https://github.com/wagiminator/Development-Boards/issues/7)
+  reports a GCC 14 build ID ahead of the first instruction. The
+  [SDK linker script](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Ld/Link.ld) starts with .init at zero.
+  [Disable build IDs](../../../firmware/x035/meson.build) and
+  [check the binary reset jump](../../../firmware/x035/check_image.py)
+  even when the ELF entry looks right (RM Figure 1-2).
+- [WCH #21](https://github.com/openwch/ch32x035/issues/21) flags a delay
+  dependency in [PWR_VDD_SupplyVoltage](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_pwr.c).
+  The helper initializes delays, enables PWR, selects PVD level 3,
+  waits 10 µs, samples PVDO and leaves level 0 selected. It does
+  not restore the previous threshold (RM §2.2.2). Keep it out of
+  brownout monitoring and timing-critical startup.
+- [Arduino #49](https://github.com/openwch/arduino_core_ch32/issues/49)
+  reports changed blink patterns despite an upload error. Capture
+  the tool result, readback and running image identity separately.
+  A blinking LED alone cannot prove a complete write.
+
+## Pin selection and SDK behavior
+
 - PC17 high at power-up selects BOOT (DS0 Table 2-1 note 8). Avoid a
   live idle-high RX there. DS0 Table 2-3 remap 5 puts USART4 TX on
   PC17 and RX on PC16. The [SDK driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_gpio.c)
