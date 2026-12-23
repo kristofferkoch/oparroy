@@ -322,14 +322,26 @@ eight nodes costs 40 transfers for a 4+4 split or 72 for an 8+0 split,
 excluding discovery, guards and timeouts. This is a degraded service
 candidate. Measure its update rate separately from normal circulation.
 
-The model assumes complete packets, a preamble covering both scan
-windows, enough time to switch and resynchronize capture before the
-reply, and bounded expiry of all outstanding requests. Validate those
-bounds across clock skew and DMA backlog. Exercise a cut mid-frame,
-startup with a cut, reconnect during discovery, stale replies and
-return to normal operation before claiming firmware recovery. Require
-a complete valid command before output commit. The [frame gap](#2-physical-layer)
-alone cannot distinguish a latch from a disconnected cable.
+The interruption sweep in the same model uses a
+provisional 20-byte packet (kind, 16-bit sequence, hop count or sample,
+96-bit UNIID, CRC32). Follow the longest path from each port at every
+cut. At each byte of each outward and return hop, open for one byte
+and reconnect, or reset the receiving node. Compare visited positions,
+committed sequence at every actuator and a subsequent fresh read against
+the physical path. A reset discards the receive prefix and relay grant.
+The supervisor stays up. The experiment assumes packet boundaries, a
+preamble covering both scan windows, and enough quiet time to flush
+pending work. Validate those assumptions against clock skew and DMA
+backlog. Exercise reconnect during discovery and return to normal
+circulation before claiming firmware recovery.
+
+A single missing byte with traffic on either side can lose the reply
+after a successful write. Edge presence alone cannot confirm service.
+Keep silence detection separate from the supervisor's sequence and
+integrity checks. A timeout alone cannot locate a bad link or justify
+self-bypass. Require a complete valid command before output commit.
+The [frame gap](#2-physical-layer) alone cannot distinguish a latch
+from a disconnected cable.
 
 Per-node cost: no parts; +1 wire +1 connector contact per segment; +2
 GPIO per node (PD7 as RX_B — already an OPP input — plus one TX_B pin).

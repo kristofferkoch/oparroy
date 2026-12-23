@@ -83,7 +83,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   payload together in the pin allocator, including physical aliases.
   Record any change to the CI programming tree.
   **Blocked by:** — · **Unblocks:** T72
-- **T62 — Model read and write paths across the ring.** *Shape: verification.*
+- **T62b — Bound ring recovery and convergence.** *Shape: verification.*
   Build a deterministic event model of the
   [dual ring](DESIGN.md#3-ring-topology-and-bypass) with independent clocks,
   one selected RX per node, both TX wires, bounded queues, watchdog bypass
@@ -92,8 +92,12 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   spur the inner node ignores the outer node's reply while listening to
   the supervisor. Reproduce that failure and compare scheduled RX turnaround
   with symmetric rebroadcast. Report convergence time or a repeating loop.
-  Inject opens, reconnects and resets mid-frame. Check that commands never
-  reach the wrong actuator and incomplete frames never commit outputs.
+  Extend the [byte interruption sweep](tests/test_ring_recovery.py) to
+  clocked mid-frame opens, reconnects and resets, including discovery and
+  return to normal circulation. Check that commands never reach the wrong
+  actuator and incomplete frames never commit outputs.
+  **Blocked by:** — · **Unblocks:** —
+- **T62c — Verify bit-exact forwarding across the ring.** *Shape: verification.*
   Compare the real RX, node and TX code against an independent expectation.
   For every legal frame and supported clock skew, each healthy hop preserves
   frame length and every untouched bit. The supervisor must receive exactly
