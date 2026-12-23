@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from design import ci_instrumentation, parts_db, phy_frontend, watchdog_chargepump
+from design.x035_core import X035Symbols
 from oparroy.dsl import (
     Bat54s,
     Circuit,
@@ -388,7 +389,9 @@ def test_seed_records_resolve_against_kicad_libraries(
     kicad_libs: KiCadLibraries,
 ) -> None:
     for record in parts_db.PARTS.records:
-        assert kicad_libs.lookup(record.symbol).ref == record.symbol, record.name
+        assert X035Symbols(kicad_libs).lookup(record.symbol).ref == record.symbol, (
+            record.name
+        )
         assert kicad_libs.exists(record.footprint), record.name
 
 
