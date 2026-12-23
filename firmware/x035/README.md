@@ -62,3 +62,33 @@ Compare the full UID across resets and with a second board. The
 identify a particular unit. A repeated reset flag can predate this
 boot. The success marker covers RAM startup and reaching the end
 of the reads. Validate the register values separately.
+
+## Compare probe dumps
+
+Save three directories of **raw little-endian bytes**. Capture the
+first board twice across an observed power cycle, then a different
+board once. On each halt use the matching ELF for the first two
+locations and independent probe reads for the remaining four.
+Read only the widths listed. Do not derive direct reads from the
+snapshot or read through the reserved gap after FLACAP.
+
+| File         | Start                | Bytes |
+| ------------ | -------------------- | ----- |
+| status.bin   | x035_smoke::status   | 4     |
+| snapshot.bin | x035_smoke::snapshot | 28    |
+| reset.bin    | 0x40021024           | 4     |
+| options.bin  | 0x4002201C           | 8     |
+| capacity.bin | 0x1FFFF7E0           | 2     |
+| uid.bin      | 0x1FFFF7E8           | 12    |
+
+Run `uv run python -m oparroy.x035_readback first repeat other`
+from the repository root. The [reader](../../src/oparroy/x035_readback.py)
+requires matching words and a success marker. It rejects OBERR,
+all-zero or all-one identity or capacity fields, a changing UID,
+capacity or options on the same board, and a duplicate control UID.
+Treat blank patterns as inconclusive reads. Reset flags may differ.
+Verify capacity and protection against the intended part separately.
+
+The output is a comparison of files. It cannot attest to probe
+addresses, freshness, electrical conditions, reset order or the
+identity of the flashed program. Record those with the capture.
