@@ -83,8 +83,16 @@ Run `uv run python -m design.x035_full build/x035-ci` in the dev shell.
 Use a dedicated output directory. Regeneration replaces the project,
 board, netlist, reference map and bundled footprints. Open
 `x035-ci-placement.kicad_pro` and enable the Drawings layer for tile
-names. All 628 sites are on the front. The 240 × 180 mm outline and
-fixed J0, T0/J1 and USB connector positions follow the legacy sketch.
+names. All 628 electrical sites are on the front. Keep J0, T0/J1 and USB
+at the legacy connector positions.
+
+The 240 × 180 mm outline has 4 mm corner radii. Six 3.2 mm non-plated
+holes accept M3 feet or standoffs. From the upper left, the centres lie
+at x = 6, 120 and 234 mm on both y = 6 and 174 mm. Use the two middle
+supports to reduce flex along the long edges. Reserve a 9 × 9 mm square
+at each centre for hardware. KiCad blocks tracks, vias and fills on all
+four layers. The placement test excludes other footprints from each
+square. Check the actual washer and foot dimensions before ordering.
 
 [The generator](../design/x035_full.py) combines the [local clusters](#x035-local-placement),
 [peripheral sites](../design/x035_periphery.py) and
@@ -607,8 +615,9 @@ geometry.
 The quoted case dimensions are external. Select the actual enclosure before
 freezing the board outline, mounting holes, or connector keepouts; verify its
 internal dimensions, mounting-boss pattern, lid intrusion, standoffs, USB and
-boundary-cable access, control/LED visibility, and cable bend space. The
-placement sketch does not yet define mounting holes.
+boundary-cable access, control/LED visibility, and cable bend space. Treat the
+[X035 mounting pattern](#x035-ci-placement-study) as a bench fixture until the
+case bosses match.
 
 ## Conservative CI routing
 

@@ -51,6 +51,18 @@ _PORTS = {
     "sdi_data": "swio",
 }
 _BAND_TOP = 65
+_INSET = 6
+_MOUNTS = {
+    f"H{i}": (x, y, 0)
+    for i, (x, y) in enumerate(
+        (
+            (x, y)
+            for y in (_INSET, x035_array.HEIGHT - _INSET)
+            for x in (_INSET, x035_array.WIDTH / 2, x035_array.WIDTH - _INSET)
+        ),
+        start=1,
+    )
+}
 # Keep the stitching pool clear of the moved timer, buzzer, injection and
 # measurement parts. Re-evaluate return transitions after routing.
 _MOVES: dict[str, Pose] = {
@@ -103,6 +115,13 @@ def capture(libs: KiCadLibraries) -> Circuit:
 def clustered_capture(libs: KiCadLibraries) -> Circuit:
     """Join the physical endpoints without inheriting the V003 safety proofs."""
     result = Circuit(_NAME, X035Symbols(libs))
+    for ref in _MOUNTS:
+        result.part(
+            ref,
+            symbol="Mechanical:MountingHole",
+            value="M3",
+            footprint="MountingHole:MountingHole_3.2mm_M3",
+        )
     fixture = ci_board.capture(libs)
     clusters = x035_array.capture(libs)
     clock = x035_clock.capture(libs)
@@ -135,6 +154,7 @@ def placement() -> dict[str, Pose]:
 def clustered_placement() -> dict[str, Pose]:
     """Keep fixed connectors and move the supervisor island as a unit."""
     sites = {
+        **_MOUNTS,
         **x035_array.placement(),
         **x035_periphery.placement(),
         **x035_clock.placement(),
@@ -156,6 +176,26 @@ def clustered_placement() -> dict[str, Pose]:
         sites[f"PLANE/{group}/C1"] = (x + 5.75, y - 4.445, 0)
     sites.update(_MOVES)
     return sites
+
+
+def _mount_keepouts(board: pcbnew.BOARD) -> None:
+    """Reserve a 9 mm square on every copper layer for each standoff."""
+    for ref, (x, y, _) in _MOUNTS.items():
+        zone = pcbnew.ZONE(board)
+        zone.SetZoneName(f"{ref} standoff")
+        layers = pcbnew.LSET()
+        for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu):
+            layers.addLayer(layer)
+        zone.SetLayerSet(layers)
+        zone.SetIsRuleArea(True)  # noqa: FBT003 — pcbnew API
+        zone.SetDoNotAllowTracks(True)  # noqa: FBT003
+        zone.SetDoNotAllowVias(True)  # noqa: FBT003
+        # KiCad treats the NPTH drill itself as a pad. Check body clearance separately.
+        zone.SetDoNotAllowPads(False)  # noqa: FBT003
+        zone.SetDoNotAllowZoneFills(True)  # noqa: FBT003
+        for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            zone.AppendCorner(pcbnew.VECTOR2I_MM(x + 4.5 * dx, y + 4.5 * dy), -1)
+        board.Add(zone)
 
 
 def _guides(board: pcbnew.BOARD, name: str) -> None:
@@ -246,6 +286,7 @@ def emit(directory: Path, full: Circuit, sites: dict[str, Pose]) -> Path:
     path.write_text(emit_pcb(spec))
     board = pcbnew.LoadBoard(str(path))
     x035_array.outline(board)
+    _mount_keepouts(board)
     _guides(board, full.name)
     x035_array.populate(board, full, refs.refs, sites)
     if not pcbnew.SaveBoard(str(path), board):
