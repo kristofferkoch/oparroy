@@ -173,6 +173,64 @@ two-span bypass load and charge-pump tolerance problem when combined
 with the topology change. Compare recovery time and coverage under
 fault injection before claiming greater availability.
 
+### Receiver screen
+
+**Reject both variants for live power-cut tests.** The
+[pin limits](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
+and [buffer limits](../datasheets/SN74LVC2G17/notes/facts.md)
+leave the following gaps. Reproduce the conditional calculations with
+`uv run pytest -q tests/test_x035_cable.py` in the dev shell.
+
+Model one wire in either direction. Keep 470 Ω at each end and the
+two cable TVS parts. Put a 10 kΩ ±1% pull to receiver ground after
+the far resistor. In the buffered variant connect this node to 1A
+or 2A, then 1Y to PA3 or 2Y to PB4. Use the MCU supply for pin 5
+and bypass to pin 2. The [placement count](#electrical-veto) includes
+both pulls and this bypass. The direct comparison keeps the same
+bias for the calculation, adding two parts to the bare count.
+
+- **Live TX, dead RX.** Even the weakest modeled high exceeds 2 V.
+  A direct X035 input at VDD = 0 needs at most 0.3 V. Any bias
+  that meets the powered high requirement fails here with a floating
+  input. The TI A pin tolerates the positive cable voltage but Y has
+  no proven ±0.3 V bound into the dead MCU. A current limit into
+  an open circuit gives no such bound.
+- **Dead TX, live RX.** Assume a floating TX, total leakage of either
+  sign up to 10 µA concentrated at the pull and ground difference
+  up to 100 mV. Worst absolute TX voltage is 0.101 + 0.100 = 0.201 V.
+  With cable removed the same leakage gives at most 0.101 V at A,
+  below the 3 V falling threshold. Negative leakage can take A below
+  the recommended 0 V floor. A live low with a negative ground shift
+  has the same problem. Do not count either as qualified.
+- **Ramp or lost ground.** Between zero and 1.65 V the receiver lacks
+  an operating guarantee. Check Y against the instantaneous MCU rails
+  throughout both ramps. Without a bounded ground difference even an
+  ideal zero-ohm pull cannot establish a safe remote TX voltage.
+  Require a guaranteed return path or isolation. Neither case clears
+  the veto.
+
+For nominal pull R, total leakage I and absolute offset D, require
+1.01 R I < min(0.8, 0.3 − D) in volts. For a 3 V ideal high through
+990.642 Ω including 50 Ω assumed driver resistance, require
+(3 − D − 2) / 990.642 > 2 / (0.99 R) + I in amperes. These conditions
+give about 2.25–19.80 kΩ. At 25 µA the chosen pull fails. At 100 µA
+no pull works. Neither TI leakage test bounds the sum of TX, TVS and
+input leakage at all intermediate voltages. Distributed leakage also
+adds drops across the individual resistors.
+
+The [3 m model](x035-node.md#clock-and-cable-screen) uses a 3 V
+source here, 4 pF typical input and 3 V Schmitt limits. Sweep both
+signs of offset and leakage and both resistance endpoints for one
+1 µs low pulse between highs. First crossings span 64.4–149.4 ns
+from their respective launches. The largest sampled reversal is
+123 mV rounded up, below 400 mV minimum hysteresis. Adding 3.2 ns
+propagation spread gives 88.2 ns against the provisional
+[120 ns allowance](#independent-link-clocks). This estimates timing
+only. The TI switching test stimulus differs, the threshold row
+does not cover 3.3 V and the model omits clamps, adjacent traffic,
+component extremes and pattern history. Keep the 3 m eye open for
+verification with the final driver and protection network.
+
 ## What carries over
 
 Keep the cable, one supervisor with two origins, scan injection,
