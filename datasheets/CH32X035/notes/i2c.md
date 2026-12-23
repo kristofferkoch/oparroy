@@ -24,3 +24,15 @@ CKCFGR use four-byte spacing (RM §3.4.7, Table 15-1,
 1. Bound waits and check BERR, AF, ARLO and OVR. An unread byte can
    stretch SCL while BTF remains set. Read STAR1 then DATAR to clear
    receive BTF (RM §§15.3, 15.5–15.6).
+
+## G8R6 board constraints
+
+Check the [lot marking](quirks.md#lot-and-toolchain-reports) first.
+DS0 Table 2-1 note 9 calls for an external pull-up on PC16 for I2C.
+RM §8.3.2.1 maps I2C1_RM = 010 to PC16 SCL and PC17 SDA, and
+100 or 110 to PC17 SCL and PC16 SDA. PC17 is BOOT. Pulling it high
+at startup changes the boot source. The other exposed pair PC18/19
+belongs to the debugger. The [SDK remap constants](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_gpio.h)
+encode 010 and 100. The [seven-bit example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/I2C/I2C_7bit_Mode/User/main.c)
+configures PA10 and PA11 as AF_PP. Neither default pin reaches a
+[G8R6 lead](ports.md#g8r6-package-and-payload).

@@ -17,9 +17,20 @@ measures 3.9 × 9.9 mm with 0.635 mm pitch (DS0 ch. 4, §4.4).
 
 ## Topic guide
 
-- [Port map and clock limits](ports.md)
-- [Reset, link map, clocks and watchdog](startup.md)
-- [Package constraints and SDK quirks](quirks.md)
+- **Before power-up** — [supply limits](power-reset.md),
+  [reset and boot checklist](startup.md), [two-wire recovery](sdi-debug.md),
+  [flash, options and UID](flash-option-bytes.md).
+- **Core** — [QingKe V4C](qingke-core.md), [clocks and gates](rcc-clocks.md),
+  [resets and watchdogs](reset-watchdogs.md), [EXTI and PFIC](exti-pfic.md).
+- **Node links** — [pin and DMA allocation](ports.md),
+  [GPIO and remaps](gpio-pinout.md), [USART](usart.md),
+  [DMA](dma.md), [timer capture](timers.md).
+- **Payload and shared resources** — [ADC](adc.md),
+  [amplifiers and comparators](opa.md), [I2C](i2c.md), [SPI](spi.md),
+  [USB, PD, PIOC and touch keys](shared-pads.md).
+- **Errata and field reports** — [quirks](quirks.md). Issue reports
+  are leads for reproduction. The notes do not establish results
+  on the project's hardware.
 
 ## Memory map
 

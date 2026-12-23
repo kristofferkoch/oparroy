@@ -193,3 +193,24 @@
   clears SCTLR bit 2 after Stop. Its Standby helper returns from
   WFI without clearing either SLEEPDEEP or PDDS. Restore the desired
   mode before the next sleep (RM §§2.3.2–2.3.5).
+
+## Shared peripherals
+
+- RM §11.2 asks for L = 1 for a single touch conversion. RM §10.3.9
+  encodes one conversion as **zero**. The [touch example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/TOUCHKEY/TKey/User/main.c)
+  requests one channel and [ADC_Init](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_adc.c)
+  subtracts one before writing RSQR1. Check the conversion count.
+- DS0 Table 2-1 note 9 calls for an external PC16 pull-up. The
+  [I2C example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/I2C/I2C_7bit_Mode/User/main.c) uses PA10/11.
+  Its pin setup cannot validate the [G8R6 remap](i2c.md#g8r6-board-constraints).
+- [ch32fun #977](https://github.com/cnlohr/ch32fun/issues/977) reports
+  CDC failing with automatic voltage detection on one 3.3 V board.
+  Compare AFIO_CTLR against the [CDC example](shared-pads.md#usb-and-type-c)
+  before blaming the cable. The report does not establish a silicon bug.
+- [Arduino #148](https://github.com/openwch/arduino_core_ch32/issues/148#issuecomment-2829854568)
+  acknowledges a timing helper problem. Compare raw counter deltas
+  across rollover before using a library clock for link timing.
+- [Arduino #142](https://github.com/openwch/arduino_core_ch32/issues/142)
+  reports a negative receive count. The [driver change](https://github.com/openwch/arduino_core_ch32/pull/284)
+  uses interrupt buffering. Inspect USART status and receive progress
+  directly when reproducing dropped bytes on the DMA path.
