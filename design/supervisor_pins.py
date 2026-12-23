@@ -136,7 +136,7 @@ def capture() -> PinMap:
     )
     gpio.request(
         "oe_n",
-        doc="595 output enable, open-drain drive: 47 kΩ pull-up holds "
+        doc="595 output enable, open-drain drive: 1 kΩ pull-up holds "
         "the chain Hi-Z until the zero word is latched, then driven "
         "low (scan-plane §4).",
     )

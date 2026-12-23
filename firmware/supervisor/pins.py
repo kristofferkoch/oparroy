@@ -53,7 +53,7 @@ sdi = 20
 # ends a transaction (scan-plane §1).
 commit = 21
 
-# oe_n — 595 output enable, open-drain drive: 47 kΩ pull-up holds the chain Hi-Z until
+# oe_n — 595 output enable, open-drain drive: 1 kΩ pull-up holds the chain Hi-Z until
 # the zero word is latched, then driven low (scan-plane §4).
 oe_n = 22
 

@@ -90,19 +90,15 @@ ______________________________________________________________________
   and a switching trace through the oscillator area. Include SWIO
   and debug reference changes in the routed review.
   **Blocked by:** — · **Unblocks:** T45
-- **T55 — Guarantee CI reset margins.** *Shape: implementation.*
-  The 4.7 kΩ ngspice trial clears the sampled settled targets. Verify
-  the assumed GPIO loads before changing the BOM. R1 and R231 each pull up through 47 kΩ against the
-  [RP2040 reset pull-downs](datasheets/RP2040/notes/pinout.md)
-  on GPIO22 (scan `oe_n`) and GPIO1 (ADC `F8_cs`). Even ignoring
-  leakage, a [595 high at 0.7 VCC](datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
-  needs a pull-down of at least 110 kΩ. The
-  [ADC's 2.4 V high](datasheets/ADCS7476/notes/facts.md) needs
-  141 kΩ at 3.2 V. Check guaranteed pad pulls, resistor tolerances,
-  aggregate input leakage, rise time and driven-low current. Size the
-  pulls so the scan outputs stay disabled until the zero word latches
-  and the ADC stays deselected through reset. Test both margins against
-  the capture and update the reset proof assumptions.
+- **T55 — Close CI reset transients and driven-low levels.** *Shape: verification.*
+  Start with the [release margins](docs/ci-reset.md#release-corners).
+  Bound the load on `oe_n` from the selected stackup and routed trace,
+  verify HC thresholds and transition time at the approved rail limits
+  and check both RP2040 outputs against the receiver low thresholds.
+  Resolve ADC CS low with a supported VOL bound or change the interface.
+  Include pull tolerance over temperature and total bank sink current.
+  Check rail ramps and supervisor-only resets with old scan outputs
+  active. Specify scope limits for the first build.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
   Review plotted mask, paste, silk and copper against the intended

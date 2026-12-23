@@ -13,7 +13,7 @@ def test_scan_projection(kicad_libs: KiCadLibraries) -> None:
     assert (deck.count(" hc595\n"), deck.count(" hc165\n")) == (11, 2)
     assert "XT6_U1 chain_t5 srclk commit oe_n t6_pwr t6_spare1" in deck
     assert "t6_sel t6_3v3n t7_sel t7_3v3n sdi hc165" in deck
-    assert "R_OE oe_n 3V3 47k" in deck
+    assert "R_OE oe_n 3V3 1k" in deck
     assert "Xrail 3V3 scan_supply" in deck
     pulldowns = [
         line.split()[1]
