@@ -122,6 +122,33 @@ payload and cable interfaces. The four UART ports end at the MCU.
 [Qualify isolation](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
 before connecting live neighbours.
 
+### Local node capture
+
+Run these commands in the dev shell to emit the annotated KiCad netlist
+and matching C++ pin constants.
+
+```sh
+uv run python -m design.x035_node > x035-local.net
+uv run python -m design.x035_node --header > x035-pins.hpp
+```
+
+Instantiate [X035Node()](../design/x035_node.py) with the same symbol
+table as the core. Bind VDD, GND, the four UART ports, pot, buzzer and
+both buttons. The remaining ports expose fixture access. The standalone
+netlist assigns TP1 to VDD sense, TP2 to GND, TP3 to `sdi_clock` (PC19),
+TP4 to `sdi_data` (PC18), TP5 to `reset` (PC3), TP6 to `boot` (PC17/PC10)
+and TP7 to `debug_tx` (PB10). Respect the
+[shared leads](../datasheets/CH32X035/notes/quirks.md) when driving BOOT.
+A 3.3 V probe sources 3.3 mA through the trial 1 kΩ pull-down alone.
+Check BOOT thresholds and the reset option before using the fixture.
+
+The [indicators](../design/status_leds.py) assume 3.3 V ±3% for sizing.
+Check effective capacitance of the 100 nF bypass and 10 µF bulk parts
+under bias, then verify reset through supply ramps. Keep probes high
+impedance while unpowered. The UART ports still need an
+[interface](two-ports.md#receiver-screen) qualified for live neighbours
+before cutting local power.
+
 ### Clock and cable screen
 
 The [original UART objection](phy-analysis.md#1-line-coding-candidates)
@@ -237,3 +264,22 @@ for enable in (True, False):
     print(enable, cases, misses)
     assert misses == (0 if enable else cases)
 ```
+
+## CI tile placement
+
+[Local placement](../design/x035_tile.py) uses a 55 mm cell from the
+[CI grid](ci-layout.md#placement-sketch). Rotate the whole cluster 180°
+on the return row, keeping top-emitting LEDs on the front. The seven
+1.5 mm square lands run reset, BOOT, reference, ground, clock, data and
+debug TX from left to right on the top row. The proposed 3 mm pitch
+clears the library's 2.59 mm courtyard. Confirm the mating drawing before
+ordering any fixture.
+
+[Measure the two rows](../tests/test_x035_tile.py) with
+`uv run pytest tests/test_x035_tile.py` in the dev shell. With pad 1
+toward pin 6 and pad 2 toward pin 7, each pad-centre span is 2.21 mm
+for C1 and 4.19 mm for C2. Turning C1 end for end raises both spans
+to 2.42 mm and crosses the escape order. Rotating only the QSOP moves
+the C1 supply and return spans to 7.80 and 7.44 mm. These are straight
+distances before routing. Recheck against the front end, scan chain,
+power switching and actual supply and return copper on the complete board.
