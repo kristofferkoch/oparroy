@@ -45,7 +45,28 @@ def packages(mapping: dict[str, str]) -> list[Package]:
     refs = {path: ref for ref, path in mapping.items()}
     if len(refs) != len(mapping):
         raise ValueError("ambiguous placement map")
-    rules = {rule.target: rule for rule in ci_rules(mapping).decoupling}
+    if "T0/CORE/U1" in refs:
+        # X035 uses a different tile hierarchy and assigns the flash bypass.
+        rules = {
+            refs[path]: DecouplingRule(
+                f"{cap} local bypass",
+                refs[cap],
+                refs[path],
+                "3V3",
+                max_distance_mm=5.5,
+                max_supply_length_mm=5.5,
+                max_supply_squares=11,
+                max_supply_vias=0,
+            )
+            for path, cap in [
+                (key, key.removesuffix("U1") + "C1")
+                for key in refs
+                if key.startswith("PLANE/") and key.endswith("/U1")
+            ]
+            + [("SUP/U2", "ViaC28")]
+        }
+    else:
+        rules = {rule.target: rule for rule in ci_rules(mapping).decoupling}
     result = []
     for path, ref in sorted(refs.items()):
         if path.startswith("PLANE/") and path.endswith("/U1"):
