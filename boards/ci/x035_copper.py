@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from pathlib import Path
 
 import pcbnew
 
+from boards.ci.cleanup import cleanup
 from boards.ci.replay import add_copper
 from boards.ci.stitch import stitch
 from oparroy.dsl import parse_board
@@ -33,6 +35,16 @@ def geometry(path: Path) -> str:
     return hashlib.sha256("\n".join(lines).encode()).hexdigest()
 
 
+def _counts(board: pcbnew.BOARD) -> dict[str, int | float]:
+    tracks = list(board.GetTracks())
+    traces = [t for t in tracks if not isinstance(t, pcbnew.PCB_VIA)]
+    return {
+        "vias": len(tracks) - len(traces),
+        "segments": len(traces),
+        "length_mm": round(sum(t.GetLength() for t in traces) / 1e6, 6),
+    }
+
+
 def complete(path: Path, routes: Path = ROUTES, *, outer_ground: bool = True) -> None:
     """Apply the saved copper only to its original placement and refill all planes."""
     if geometry(path) != _FIXED:
@@ -41,7 +53,10 @@ def complete(path: Path, routes: Path = ROUTES, *, outer_ground: bool = True) ->
     if hashlib.sha256(data).hexdigest() != _SIGNALS:
         raise ValueError("X035 signal snapshot changed or incomplete")
     board = pcbnew.LoadBoard(str(path))
-    _apply(board, data)
+    signals = _apply(board, data)
+    before = _counts(board)
+    edits = cleanup(board, signals)
+    report = {"before": before, "after": _counts(board), "edits_by_net": edits}
     board.BuildConnectivity()
     if outer_ground:
         stitch(board)
@@ -53,9 +68,11 @@ def complete(path: Path, routes: Path = ROUTES, *, outer_ground: bool = True) ->
         raise ValueError("X035 replay left open connections")
     if not pcbnew.SaveBoard(str(path), board):
         raise OSError(path)
+    path.with_suffix(".cleanup.json").write_text(json.dumps(report, indent=2) + "\n")
 
 
-def _apply(board: pcbnew.BOARD, data: bytes) -> None:
+def _apply(board: pcbnew.BOARD, data: bytes) -> set[str]:
+    signals = set()
     net = None
     for index, line in enumerate(data.decode().splitlines()):
         if line.startswith("@ "):
@@ -65,3 +82,5 @@ def _apply(board: pcbnew.BOARD, data: bytes) -> None:
         elif net is not None:
             uid = uuid.uuid5(uuid.NAMESPACE_URL, f"oparroy/x035/{index}/{line}")
             add_copper(board, net, f"{line} {uid}")
+            signals.add(str(uid))
+    return signals
