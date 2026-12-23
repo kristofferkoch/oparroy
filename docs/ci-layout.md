@@ -189,6 +189,7 @@ The [generator](../boards/ci/x035_route.py) has three stages.
   checks the fixed geometry and snapshot hashes before adding copper.
   Repeat the [comparison](#before-each-routing-pass) and rebuild the
   routes when the geometry changes.
+  After replay, [cleanup](#automatic-route-cleanup) runs before refill.
 - `--stage stitched` (default) also pours and stitches outer ground.
 
 The [bypass review](../boards/ci/bypass.py) checks 14 local loops and
@@ -197,6 +198,31 @@ Inspect the supervisor escapes there. The [edge screen](scan-plane.md#routed-edg
 reports threshold recrossings. Device timing margins, reference changes
 at signal vias and plane current distribution still need review before
 fabrication.
+
+### Automatic route cleanup
+
+The [cleanup pass](../boards/ci/cleanup.py) reads both outer layers after
+[signal replay](#x035-scan-and-flash-copper). Inspect
+`x035-ci-placement.cleanup.json` beside the saved PCB. It reports edits
+by net and measures vias, trace segments and planar length on the board
+before and after cleanup. Both counts include fixed copper and exclude
+the later outer ground stitches. The route snapshot remains unchanged.
+
+Search runs of up to nine tracks and vias between points on the same
+layer. Stop at forks or width changes. Try straight and 45° paths with
+up to two bends. Prefer removing vias, then saving length. Keep a change
+only if it removes vias without increasing length or saves more than
+0.1 mm. Repeat until a sweep makes no edits. Check new segments against
+pad and track shapes, via lands and track keepouts. Preserve intermediate
+contacts, including taps that do not split a track into two segments.
+
+Only unlocked snapshot copper can move. Preserve the scan trees and
+serial links, OE, USB, oscillator, flash, measurement ADC and the four
+cable clamp routes. The fixed geometry hash ties the search to this
+outline and stackup. Recheck KiCad DRC and connectivity on the stitched
+board, then compare [return paths](#x035-return-paths) and
+[oscillator proximity](#oscillator-proximity) against the input routes.
+Local shortcuts do not prove global optimality or signal integrity.
 
 ### X035 clock and latch distribution
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass
 from itertools import pairwise
@@ -56,8 +56,8 @@ def _cells(box: pcbnew.BOX2I) -> Iterator[tuple[int, int]]:
 
 class _Index:
     def __init__(self, board: pcbnew.BOARD) -> None:
-        self.cells: dict[tuple[int, int], dict[int, pcbnew.BOARD_ITEM]] = defaultdict(
-            dict
+        self.cells: dict[tuple[int, int], dict[int, pcbnew.BOARD_CONNECTED_ITEM]] = (
+            defaultdict(dict)
         )
         self.keepouts = [
             z.GetBoundingBox()
@@ -65,7 +65,9 @@ class _Index:
             if z.GetIsRuleArea() and z.GetDoNotAllowTracks()
         ]
 
-    def update(self, item: pcbnew.BOARD_ITEM, *, remove: bool = False) -> None:
+    def update(
+        self, item: pcbnew.BOARD_CONNECTED_ITEM, *, remove: bool = False
+    ) -> None:
         for cell in _cells(item.GetBoundingBox()):
             if remove:
                 del self.cells[cell][id(item)]
@@ -74,7 +76,7 @@ class _Index:
 
     def contacts(
         self, t: pcbnew.PCB_TRACK, skip: set[int], gap: int
-    ) -> Iterator[pcbnew.BOARD_ITEM]:
+    ) -> Iterator[pcbnew.BOARD_CONNECTED_ITEM]:
         box = t.GetBoundingBox()
         box.Inflate(gap)
         seen = skip.copy()
@@ -145,7 +147,7 @@ def _track(
     return t
 
 
-def _joins(track: pcbnew.PCB_TRACK, item: pcbnew.BOARD_ITEM) -> bool:
+def _joins(track: pcbnew.PCB_TRACK, item: pcbnew.BOARD_CONNECTED_ITEM) -> bool:
     """Reject overlap and acute turns at a shortcut's old terminals."""
     if not isinstance(item, pcbnew.PCB_TRACK) or isinstance(item, pcbnew.PCB_VIA):
         return True
@@ -159,7 +161,7 @@ def _joins(track: pcbnew.PCB_TRACK, item: pcbnew.BOARD_ITEM) -> bool:
     return False
 
 
-def _terminal(item: pcbnew.BOARD_ITEM, ends: tuple[Point, Point]) -> bool:
+def _terminal(item: pcbnew.BOARD_CONNECTED_ITEM, ends: tuple[Point, Point]) -> bool:
     return any(
         item.IsOnLayer(layer) and item.HitTest(pcbnew.VECTOR2I(x, y))
         for x, y, layer in ends
@@ -203,7 +205,7 @@ def _candidates(graph: Graph) -> Iterator[tuple[int, float, list[Point], list[Ed
             - dy
             - (math.sqrt(2) - 1) * dx
         )
-        if vias or saving > _MIN_SAVING:
+        if (vias and round(saving, 6) >= 0) or saving > _MIN_SAVING:
             yield vias, saving, points, path
 
 
@@ -227,6 +229,16 @@ def _graphs(board: pcbnew.BOARD, signals: set[str], index: _Index) -> dict[str, 
 
 def cleanup(board: pcbnew.BOARD, signals: set[str]) -> dict[str, int]:
     """Only rewrite snapshot UUIDs. Keep widths, terminals and fixed copper."""
+    eligible = signals.copy()
+    totals: Counter[str] = Counter()
+    # Each edit strictly reduces (via count, planar length). Earlier edits
+    # can free space on a different net or expose a longer straight run.
+    while changes := _sweep(board, eligible):
+        totals.update(changes)
+    return dict(totals)
+
+
+def _sweep(board: pcbnew.BOARD, signals: set[str]) -> dict[str, int]:
     index = _Index(board)
     graphs = _graphs(board, signals, index)
     changes: dict[str, int] = defaultdict(int)
@@ -256,6 +268,7 @@ def cleanup(board: pcbnew.BOARD, signals: set[str]) -> dict[str, int]:
                 for i, t in enumerate(new):
                     key = f"oparroy/cleanup/{name}/{route}/{i}"
                     t.SetUuid(pcbnew.KIID(str(uuid.uuid5(uuid.NAMESPACE_URL, key))))
+                    signals.add(t.m_Uuid.AsString())
                     board.Add(t)
                     index.update(t)
                 changes[name] += 1
