@@ -43,6 +43,7 @@ graph TD
     T74 --> T79
     T13[T13 Intermittent faults] --> T79
     T77[T77 X035 node capture] --> T80[T80 X035 CI tiles]
+    T78a[T78a Debug selector trace contract] --> T78
     T78[T78 Two-wire debug fan-out] --> T80
     T79 --> T80
     T80 --> T45
@@ -104,12 +105,16 @@ V003 board. Repeat physical checks on X035 hardware.
   and netlist. Include supply bypasses, boot straps, protection and
   test access. Reject pin aliases and backfeed into a cut node.
   **Blocked by:** — · **Unblocks:** T80
+- **T78a — Check the two-wire selector trace.** Exercise all eight
+  addresses, independent clock and data paths, isolation through fixture
+  reset and power cuts, break-before-make and data turnaround.
+  **Blocked by:** — · **Unblocks:** T78
 - **T78 — Switch both X035 debug wires.** Route clock and bidirectional
   data to one powered tile at a time. Require high impedance through
   address changes, power cuts and reset. Check turnaround and recovery
   with a bad image. Provide the same keyed probe interface on the node
   jig. Record verified unique identity against unit serial at flash time.
-  **Blocked by:** — · **Unblocks:** T80, T10c
+  **Blocked by:** T78a · **Unblocks:** T80, T10c
 - **T32 — Exercise the RP2040 supervisor on a stock board.** Provide
   USB commands, two link endpoints, timestamped capture and fault
   injection. Test the scan zero load, pre-edge SDI sampling, settling
