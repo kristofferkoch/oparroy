@@ -1,0 +1,21 @@
+* External probe logic candidate. PG qualifies the physically keyed tile.
+* The ADC and DAC thresholds and all logic delays are bench assumptions.
+* The host must inhibit address changes until both trees have disconnected.
+.subckt x035_interlock request run pg oe_n k0 k1 k2 a0 a1 a2 enable
+.model lock_adc adc_bridge(in_low=1 in_high=2)
+.model lock_dac dac_bridge(out_low=0 out_high=3.3 t_rise=3n t_fall=3n)
+.model lock_xor d_xor(rise_delay=2n fall_delay=2n)
+.model lock_or d_or(rise_delay=2n fall_delay=2n)
+.model lock_and d_and(rise_delay=2n fall_delay=2n)
+.model lock_ff d_dff(clk_delay=5n reset_delay=5n ic=0)
+ain [request run pg oe_n k0 k1 k2 a0 a1 a2]
++ [req running powered disable key0 key1 key2 bit0 bit1 bit2] lock_adc
+ax0 [key0 bit0] wrong0 lock_xor
+ax1 [key1 bit1] wrong1 lock_xor
+ax2 [key2 bit2] wrong2 lock_xor
+afault [~running ~powered disable wrong0 wrong1 wrong2] fault lock_or
+* Only a fresh request edge stores permission. Clear without a clock.
+apermit ~fault req null fault permit null lock_ff
+agate [req permit ~fault] drive lock_and
+aout [drive] [enable] lock_dac
+.ends x035_interlock
