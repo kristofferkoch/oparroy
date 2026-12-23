@@ -284,9 +284,11 @@ ______________________________________________________________________
   review nothing. T7bd's port direction tags are the block view's
   natural input. **Blocked by:** T7bd · **Unblocks:** —
 - **T45 — Select the final CI layout.** *Shape: design review.*
-  Regenerate and rescore the selected four-layer candidate after all
-  scan changes. Require final fills, capture parity, zero opens, no
-  unwaived DRC, layout or return issues and reviewed timing margins.
+  Run the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
+  on the revised capture. Regenerate and rescore the selected four-layer
+  candidate after all scan changes. Require final fills, capture parity,
+  zero opens, no unwaived DRC, layout or return issues and reviewed
+  timing margins.
   Compare via count and copper length between qualifying candidates.
   Archive the inputs, score and layer renders for fabrication review.
   **Blocked by:** T45b, T57, T58, T61 · **Unblocks:** T56, T10c
