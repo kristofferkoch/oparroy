@@ -1,5 +1,7 @@
 # SN74LVC1G3157 extracted facts — ring bypass SPDT analog switch
 
+The CI fixture sources the [UMW variant](umw.md). Use its limits for the debug trees.
+
 Part: **SN74LVC1G3157DBVR** (SOT-23-6), single SPDT analog switch.
 Extracted for the watchdog/bypass work (DESIGN.md §4).
 
@@ -53,3 +55,17 @@ A–B2.**
   Cio(off) = 5.2 pF; Cio(on) = 17.3 pF. All three are **typ** values at
   VCC = 5 V, 25 °C — no max is specified. A NC-throw "open" still hangs
   the 5.2 pF off-port capacitance on the common net.
+
+## Debug selector timing and leakage
+
+For TI DBV at 3.3 V ±0.3 V, −40…85 °C, 250 Ω, 50 pF and Vload = VCC,
+A ↔ Bn propagation is at most 0.8 ns. S to Bn enables in 2.5…7.6 ns
+and disables in 1.5…6 ns (0.3 V criterion). Break before make is at
+least 0.5 ns per switch (SCES424O §5.6). These test loads do not
+characterize cascaded switches or inter-package skew. This analog
+switch has no firmware or peripheral SDK.
+
+Off leakage is specified for both terminals between GND and VCC.
+The ±1 µA on-state row uses VCC = 5.5 V with the input at a rail and
+the output open (SCES424O §5.5). Do not use that row as a 3.3 V bound
+or apply these TI limits to the UMW part.
