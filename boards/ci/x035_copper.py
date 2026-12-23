@@ -13,7 +13,7 @@ from boards.ci.stitch import stitch
 from oparroy.dsl import parse_board
 
 ROUTES = Path(__file__).with_name("candidates") / "x035-route.txt"
-_FIXED = "f70863668c05171c057c802bbf5cbedf18eef8cb5fefbad0d2440ecec2c30e42"
+_FIXED = "61f5d17303e495cf3f43561144160a1f983bdbff7d3ae6c6725355eafbca3d7d"
 _SIGNALS = "014b42c2275ca4d72f11de41e8947c1bc61e2e5fa32248255cd87e0bf38018e5"
 
 

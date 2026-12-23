@@ -157,7 +157,9 @@ _OSC_NETS = {"SUP/xin", "SUP/xosc", "SUP/xout"}
 _OSC_MARGIN_MM = 0.5
 
 
-def _oscillator_area(board: pcbnew.BOARD, mapping: dict[str, str]) -> pcbnew.BOX2I:
+def _oscillator_boxes(
+    board: pcbnew.BOARD, mapping: dict[str, str]
+) -> list[pcbnew.BOX2I]:
     """Bound the crystal, load network, RP2040 oscillator pins and routes."""
     refs = {path: ref for ref, path in mapping.items()}
     boxes = []
@@ -165,12 +167,20 @@ def _oscillator_area(board: pcbnew.BOARD, mapping: dict[str, str]) -> pcbnew.BOX
         part = board.FindFootprintByReference(refs.get(path, ""))
         if not part or part.IsDNP():
             raise ValueError(f"oscillator requires fitted {path}")
+        pads = []
         for pin, net in expected.items():
             pad = part.FindPadByNumber(pin)
             if not pad or pad.GetNetname() != net:
                 raise ValueError(f"oscillator requires {path}.{pin} on {net}")
-            boxes.append(pad.GetBoundingBox())
-    area = boxes[0]
+            pads.append(pad.GetBoundingBox())
+        for other in pads[1:]:
+            pads[0].Merge(other)
+        boxes.append(pads[0])
+    return boxes
+
+
+def _oscillator_area(board: pcbnew.BOARD, boxes: list[pcbnew.BOX2I]) -> pcbnew.BOX2I:
+    area = pcbnew.BOX2I(boxes[0].GetOrigin(), boxes[0].GetSize())
     for box in boxes[1:]:
         area.Merge(box)
     for track in board.GetTracks():
@@ -184,16 +194,27 @@ def oscillator_screen(
     board: pcbnew.BOARD, mapping: dict[str, str]
 ) -> dict[str, object]:
     """Flag other signals in the oscillator's projected rectangle on any layer."""
-    area = _oscillator_area(board, mapping)
+    boxes = _oscillator_boxes(board, mapping)
+    area = _oscillator_area(board, boxes)
+    margin = pcbnew.FromMM(_OSC_MARGIN_MM)
+    for box in boxes:
+        box.Inflate(margin)
+    routes = [
+        t.GetEffectiveShape() for t in board.GetTracks() if t.GetNetname() in _OSC_NETS
+    ]
     hits = []
     for track in board.GetTracks():
         if track.GetNetname() in _OSC_NETS | {"GND", "3V3", "SUP/dvdd"}:
             continue
         if track.HitTest(area, False):  # noqa: FBT003 — include partial overlaps
             via = isinstance(track, pcbnew.PCB_VIA)
+            close = any(track.HitTest(box, False) for box in boxes) or any(  # noqa: FBT003
+                shape.Collide(track.GetEffectiveShape(), margin) for shape in routes
+            )
             hits.append(
                 {
                     "net": track.GetNetname(),
+                    "near_pad_group_or_trace": close,
                     "layer": "via" if via else board.GetLayerName(track.GetLayer()),
                     "start_mm": _mm(track.GetStart()),
                     "end_mm": _mm(track.GetEnd()),

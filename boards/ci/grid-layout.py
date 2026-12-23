@@ -497,7 +497,7 @@ def _follow_scan_labels(board: pcbnew.BOARD, mapping: dict[str, str]) -> None:
         label.SetPosition(pcbnew.VECTOR2I(position.x, position.y - pcbnew.FromMM(4.0)))
 
 
-def _place_references(board: pcbnew.BOARD) -> None:
+def place_references(board: pcbnew.BOARD) -> None:
     """Pack visible front references around the component bodies in board units."""
     edge = board.GetBoardEdgesBoundingBox()
     margin = pcbnew.FromMM(0.4)
@@ -2151,7 +2151,7 @@ def main() -> None:
     _set_outline(board)
     _draw_guides(board)
     _follow_scan_labels(board, mapping)
-    _place_references(board)
+    place_references(board)
     _add_critical_routes(board, mapping)
     _validate(board, layout.parts["PWR/J1"])
     # Publish only the PCB. SaveBoard otherwise writes project defaults
