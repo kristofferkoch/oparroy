@@ -20,6 +20,63 @@ Use these models for placement review. Colors, stamped features, contact
 bends and internal details are approximate. Check mating clearances against
 the drawings before cutting an enclosure.
 
+## Before each routing pass
+
+Compare placement, serial order and parallel pin assignment together.
+Moving a register toward its loads can lengthen the chain or move a clock
+branch away from its return path. Start each pass from the design under
+review. Reuse a comparison for a routing retry only while its inputs and
+constraints still match.
+
+1. **Establish the baseline.** Generate the [placement sketch](#placement-sketch)
+   from the current capture. Check netlist parity and the placement map.
+   Record the revision, PCB and map hashes, outline, stackup, fixed
+   components, keepouts and routing constraints. Preserve connector and
+   probe access, isolation boundaries, and room for power and return vias.
+1. **List legal permutations.** Keep logical names, tile identity, pull
+   networks and reset levels intact. Recheck the scan protocol against
+   [the chain architecture](scan-plane.md#1-architecture-one-daisy-chain).
+   Keep the 165s together at the output end for contiguous readout. Swap
+   595 outputs only with 595 outputs and 165 inputs only with 165 inputs.
+   Account for spares. Revisit these rules if the architecture changes.
+1. **Compare alternatives.** Use the [scan search](#scan-chain-mapping-freedom)
+   (`python -m boards.ci.scan_order`) at fixed positions and with trial
+   moves. Move the register, its bypass and associated pulls as a group.
+   Check the actual supply pin and its return. Compare the original,
+   placement alone, order alone, order plus pin swaps, and the combined
+   trial. Use the same seeds, step
+   budget and scoring weights across placements. Repeat with several
+   seeds and report the range.
+1. **Shortlist candidates.** Report serial length, longest hop, parallel
+   and broadcast lengths, and estimated crossings separately. Inspect
+   congestion around escapes, clock branches and sensitive circuits.
+   Keep the baseline in contention. Record the moves, order, physical
+   pin map and reason for choosing or rejecting each finalist in the PR.
+1. **Apply through the DSL.** Encode the selected order and assignments in
+   capture. Regenerate the netlist and supervisor bit map from that data.
+   Check every named control and observation through a complete shift,
+   latch and readback. Verify spare handling and reset equivalence.
+   Regenerate placement, labels and fixed copper that depend on adjacency.
+   Rebuild stale routing snapshots when their inputs change.
+1. **Verify on copper.** Route the baseline and finalists under the same
+   rules and effort. [Refill and score](#autorouted-baseline-and-score)
+   each board. Review opens, DRC, return paths, bypass loops, coupling,
+   vias, real trace lengths and [scan timing](scan-plane.md#routed-edge-screen).
+   Archive the comparison with the routed results. Mark missing checks
+   explicitly. A shorter estimate alone cannot qualify a layout.
+
+### Why compare the stages separately?
+
+On review board `597240bd0650`, moving the three AUX and two OBS groups
+alone raises estimated serial length from 1,192 to 1,251 mm. Reordering
+at those positions brings it down to 744 mm. With pin swaps, seeds 0–3
+at 8,000 steps and 2 mm per crossing give 8,493–8,545 mm of estimated
+scan wiring and 801–835 straight-line intersections, against 11,877 mm
+and 1,626 originally.
+The broadcast estimate **increases** from 1,416 to 1,446 mm. These are
+placement estimates for that capture. Derive fresh candidates for the
+next design.
+
 ## Placement sketch
 
 `boards/ci/grid-layout.py` generates a deterministic first placement through

@@ -40,6 +40,14 @@
   test fails, restore. (Adopted from Konnect's reliability contract —
   [konnect-lessons.md §5](docs/konnect-lessons.md#5-serving-tools-to-llm-agents).)
 
+## PCB routing
+
+Before each routing pass, compare placement and legally interchangeable
+pin assignments. For the CI board, follow the
+[pre-routing comparison](docs/ci-layout.md#before-each-routing-pass),
+including scan order. Record the trade-offs in the PR. Revisit the
+comparison after design changes and keep the DSL authoritative.
+
 ## Documentation — the IDEAS / KANBAN / DESIGN split
 
 - **`IDEAS.md`** — stray, not-yet-planned thoughts. Append; never lose

@@ -639,9 +639,10 @@ fault-injection muxes and per-node debug plumbing want the routing
 room, and the §1 cost driver doesn't apply to test infrastructure.
 Node-board stackup settled separately (§9): **2-layer, 0.8 mm**.
 
-Physical layout: [docs/ci-layout.md](docs/ci-layout.md) defines the deterministic
-placement sketch and its horseshoe tile order, preserves the scan chain's
-layout-driven mapping freedom, and uses a **240 × 180 mm** outline below the
+[Compare placement, scan order and pin assignments](docs/ci-layout.md#before-each-routing-pass)
+before each routing pass. The deterministic horseshoe placement supplies
+the baseline. Select the layout on routed evidence and keep the chosen
+mapping in the DSL. The **240 × 180 mm** outline stays below the
 PCBA large-board threshold. The mechanical target is a nominal
 300 × 250 × 100 mm ABS enclosure, pending selection of the actual case.
 
