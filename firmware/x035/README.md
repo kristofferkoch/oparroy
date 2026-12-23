@@ -27,6 +27,35 @@ Keep the reset clock and leave GPIO, SDI and option bytes untouched.
 This small image omits the SDK performance and nesting setup. Every
 defined exception or interrupt handler parks at `x035_trap`.
 
+## Dual USART DMA trial
+
+The [one-shot driver](duplex.hpp) builds as a separate library. The
+smoke image leaves both USARTs untouched. Run the register tests and
+symbolic completion check in a configured host build.
+
+```sh
+meson test -C build/host x035-duplex --print-errorlogs
+ninja -C build/host klee-duplex
+```
+
+For the board integration, enable [clocks and pins](../../datasheets/CH32X035/notes/usart.md),
+reset the USARTs and release [shared requests](../../datasheets/CH32X035/notes/dma.md).
+Reserve dedicated SRAM buffers for each side. Keep each alive until
+its trial destructs. Load different outgoing sequences, bind each
+with `on_chip<Port::Left>` or `on_chip<Port::Right>`, then arm both
+with their respective ticks per bit before launching either. Each
+side uses the same fixed byte count in both directions.
+
+Keep the expected peer bytes separate from DMA storage. Call
+`finish(expected)` once per side at an externally scheduled quiet
+boundary. It stops requests, checks residual counts, flags and the
+final stop bit, then compares received bytes. Scope exit also aborts
+an unfinished transfer. Reset before another trial. The host models
+register values only. Hardware must establish timing, error retention
+through DMA reads, shutdown latency, electrical margins and throughput.
+
+## Stock-board reset test
+
 For the stock-board test, first verify the [reset and debug wiring](../../datasheets/CH32X035/notes/startup.md#reset-and-debug-access).
 Observe the PC and the `x035_smoke()::status` word with a two-wire probe
 after a cold and a warm reset. Expect 0x600D0350 and a PC in the final

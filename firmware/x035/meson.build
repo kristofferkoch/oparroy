@@ -1,3 +1,29 @@
+static_library('x035-duplex', 'duplex.cpp')
+
+if not meson.is_cross_build()
+  test('x035-duplex', executable('x035-duplex-test',
+    ['test_duplex.cpp', '../lib/test_main.cpp'],
+  ), suite: 'firmware')
+  bc = custom_target('klee-duplex-bc',
+    input: 'klee_duplex.cpp',
+    output: 'duplex.bc',
+    depend_files: ['duplex.hpp', '../lib/array.hpp', '../lib/span.hpp', '../lib/range.hpp', '../lib/klee.hpp'],
+    command: meson.get_compiler('cpp').cmd_array() + klee_bitcode_flags + [
+      '@INPUT@', '-o', '@OUTPUT@',
+    ],
+    build_by_default: true,
+  )
+  klee_proofs += run_target('klee-duplex',
+    command: [
+      files('../../scripts/klee-prove'),
+      meson.current_build_dir() / 'klee-out-duplex',
+      '--entry-point=klee_duplex',
+      bc,
+    ],
+  )
+  subdir_done()
+endif
+
 layout = files('g8r6.ld')
 image = executable('x035-smoke.elf',
   ['reset.S', 'smoke.cpp'],
