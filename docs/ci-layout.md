@@ -148,6 +148,29 @@ generator. Trial outputs carry experimental assignments only.
 Follow the [routing comparison](#before-each-routing-pass) before
 drawing conclusions about copper.
 
+### X035 scan and flash copper
+
+Use a separate directory for the first routing pass. The generator
+rebuilds the centre-band placement before adding copper. Regeneration
+overwrites manual edits in that directory.
+
+```sh
+uv run python -m boards.ci.x035_route build/x035-route
+uv run python -m boards.ci.bypass build/x035-route/x035-ci-placement.kicad_pcb
+```
+
+[The first pass](../boards/ci/x035_route.py) fills In1.Cu with GND and
+In2.Cu with 3V3. Each 0.5 mm front trace joins the 100 nF capacitor to
+pin 16 of a scan register or pin 8 of the flash. A 0.60/0.30 mm via
+feeds the trace between the pads. Give each capacitor and IC its own
+ground via. Take each 595 clear strap to the plane separately.
+
+The [physical review](../boards/ci/bypass.py) checks both ends against
+the saved fills. The 5.5 mm and 11-square limits screen local routing.
+The direct path must stay on the front. A clean result covers these
+14 bypasses only. Recheck after signal routing, especially near the
+oscillator. Plane current distribution and scan timing remain open.
+
 ## X035 local placement
 
 Run `uv run python -m design.x035_array build/x035-placement` in the dev
