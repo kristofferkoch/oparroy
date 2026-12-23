@@ -424,18 +424,17 @@ PARTS = PartsDb(
             spice=SpiceModel("circuits/lib/sn74lvc1g3157.spi", subckt="sn74lvc1g3157"),
             datasheet="datasheets/SN74LVC1G3157",
             residuals=Residuals(
-                on_resistance_ohm=25.0,
-                on_capacitance_pf=17.3,
-                off_capacitance_pf=5.2,
+                on_resistance_ohm=50.0,
+                on_capacitance_pf=15.5,
+                off_capacitance_pf=5.0,
                 leakage_ua=1.0,
             ),
             note=(
-                "UMW clone of the TI part ($0.047 vs $0.072, facts.md); "
-                "residuals as the TI part (SCES424O §5.5 — capacitances "
-                "are typ, no max specified). The captures bind this "
-                "record (design/phy_frontend.py, design/ci_instrumentation.py) "
-                "— the TI listing's stock has collapsed to 1, so all "
-                "3157 positions re-source here on one BOM line."
+                "UMW SN74LVC1G3157DBVR. RRANGE is simulated at 3 V. "
+                "Capacitances are typical at 5 V without package loading. "
+                "IOFF requires 0 < A, B < VCC. See "
+                "datasheets/SN74LVC1G3157/notes/umw.md. "
+                "The slow-control SPICE model still uses TI parameters."
             ),
         ),
         PartRecord(
