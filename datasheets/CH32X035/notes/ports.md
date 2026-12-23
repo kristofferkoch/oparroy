@@ -25,6 +25,10 @@ does not establish a cable or independent oscillator margin.
 
 ## Optional C8T6 evaluation board
 
+Choose C8T6 over F8U6 for this loopback. The F8U6 QFN20 exposes PB3
+(pin 12) but lacks PB4 ([DS0](facts.md) §2.2, p. 16). The SDK USART
+DMA example configures PB4 as USART3 RX.
+
 The [WCH schematic](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/PUB/CH32X035SCH.pdf) (sheet 4) and
 [C8T-R0 PCB](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/PUB/SCHPCB/CH32X035C8T-R0/CH32X035C-R0.kicad_pcb)
 agree on these 2.54 mm header pads. Check the revision and labels first.
