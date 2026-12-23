@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from design.bins import C0603, R0603
 from design.node import TestPoint
-from design.status_leds import StatusLeds
+from design.status_leds import NODE_STATUS_LEDS, StatusLeds, StatusLedSet
 from design.x035_core import X035Core, X035Symbols
 from design.x035_pins import capture as allocate
 from oparroy.dsl import (
@@ -47,6 +47,9 @@ _PORTS = (
 class X035Node(Subcircuit):
     """Local power, indicators and test access for a two-port node."""
 
+    def __init__(self, *, status_leds: StatusLedSet = NODE_STATUS_LEDS) -> None:
+        self._status_leds = status_leds
+
     def capture(self, circuit: Circuit) -> None:
         """Keep external driver and payload connections on explicit ports."""
         ports = {name: circuit.port(name) for name in _PORTS}
@@ -73,16 +76,23 @@ class X035Node(Subcircuit):
             "Rboot", R0603("1k", a=ports["boot"], b=gnd), note="trial BOOT bias"
         )
         circuit.instance(
-            "SL1", StatusLeds(), v3v3=vdd, gnd=gnd, led_work=working, led_seg=segments
+            "SL1",
+            StatusLeds(leds=self._status_leds),
+            v3v3=vdd,
+            gnd=gnd,
+            led_work=working,
+            led_seg=segments,
         )
         for number, name in enumerate(_PROBES, start=1):
             circuit.part(f"TP{number}", TestPoint(name, p=ports[name]))
 
 
-def capture(symbols: SymbolTable) -> Circuit:
+def capture(
+    symbols: SymbolTable, *, status_leds: StatusLedSet = NODE_STATUS_LEDS
+) -> Circuit:
     """Build the local node, leaving all external ports available to a parent."""
     circuit = Circuit("x035-node", X035Symbols(symbols))
-    X035Node().capture(circuit)
+    X035Node(status_leds=status_leds).capture(circuit)
     return circuit
 
 
