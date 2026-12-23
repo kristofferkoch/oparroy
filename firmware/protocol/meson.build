@@ -8,13 +8,18 @@
 static_library('protocol', 'protocol.cpp')
 
 if not meson.is_cross_build()
-  foreach proof : ['cell', 'cut_through', 'echo', 'enum', 'garbage', 'rx', 'tx']
+  test('dual-rx', executable('dual-rx-test',
+    ['test_dual_rx.cpp', '../lib/test_main.cpp'],
+  ), suite: 'firmware')
+
+  foreach proof : ['cell', 'cut_through', 'dual_rx', 'echo', 'enum', 'garbage', 'rx', 'tx']
     bc = custom_target('klee-' + proof + '-bc',
       input: 'klee' / (proof + '.cpp'),
       output: proof + '.bc',
       # custom_target scans no includes; list the header-only core by
       # hand or a header edit would rerun klee on stale bitcode.
       depend_files: [
+        'dual_rx.hpp',
         'bits.hpp', 'cell.hpp', 'node.hpp', 'rx.hpp', 'tx.hpp',
         '..' / 'lib' / 'array.hpp',
         '..' / 'lib' / 'klee.hpp',
