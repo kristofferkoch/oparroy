@@ -357,10 +357,10 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   driver and added capacitance. Resolve isolation and pull-ups before fab.
   **Blocked by:** — · **Unblocks:** T10c
 - **T68 — Check all 16 observe inputs.** *Shape: verification.*
-  Compare [watchdog and rail transitions](docs/scan-plane.md#7-electrical-notes)
+  Compare [watchdog and rail transitions](docs/scan-plane.md#observe-input-screen)
   against the fitted Nexperia 74HC165D limits. Include both Schmitt
-  stuffing options and rails held near threshold by backfeed. Exercise
-  a stalled ramp, condition inputs as needed and define valid capture
+  stuffing options and rails held near threshold by backfeed. Measure
+  the stalled ramp, condition inputs as needed and define valid capture
   times and scope limits.
   **Blocked by:** — · **Unblocks:** T10c
 - **T10c — CI board layout release + fab.** Split from T10. *Shape:
