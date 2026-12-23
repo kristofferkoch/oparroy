@@ -221,7 +221,7 @@ The 165s capture raw watchdog and supply voltages. A capture during a
 threshold crossing can return an indeterminate bit.
 
 The selects reset to 000. Tile 0 powers up selected and GPIO12 resets
-as an input with a [pull-down](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current).
+as an input with a [pull-down](../datasheets/RP2040/notes/pinout.md).
 The root pull-up stays connected even when the RP2040 releases the pin.
 
 ## 5. The SWIO flash mux: a 3157 binary tree
