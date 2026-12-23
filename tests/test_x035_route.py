@@ -1,6 +1,8 @@
 """Read back fixed copper, challenge bypass evidence and replay the signal routes."""
 
 import json
+import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -54,6 +56,7 @@ def test_scan_and_flash_copper(tmp_path: Path) -> None:
     result = json.loads(drc.read_text())
     assert not result["violations"]
     assert not result["unconnected_items"]
+    _check_standalone_models(path, cli)
 
 
 def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
@@ -99,3 +102,39 @@ def _check_returns(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
     board.FindFootprintByReference(refs["ViaC20"]).SetDNP(True)  # noqa: FBT003
     challenged = emc.screen_x035(board)
     assert any(t["net"] == "srclk" and t["too_far"] for t in challenged["transfers"])
+
+
+def _check_standalone_models(path: Path, cli: str) -> None:
+    """Load the routed board alone. KiCad can silently omit missing bodies."""
+    folder = path.parent / "standalone"
+    folder.mkdir()
+    copy = folder / "copy.kicad_pcb"
+    shutil.copyfile(path, copy)
+    output = path.parent / "assembly.step"
+    subprocess.run(  # noqa: S603 — pinned KiCad CLI, isolated copy
+        [cli, "pcb", "export", "step", "--no-board-body", "-o", str(output), str(copy)],
+        cwd=folder,
+        env={**os.environ, "KICAD10_3DMODEL_DIR": str(folder)},
+        check=True,
+    )
+    step = output.read_bytes()
+    for part in (
+        b"HC-TYPE-C-16P-01A",
+        b"TS-1187A-B-A-B",
+        b"PKLCS1212E4001-R1",
+        b"RK09K1130A6S",
+        b"SSOP-28_3.9x9.9mm_P0.635mm",
+    ):
+        assert b"PRODUCT('" + part + b"'" in step
+
+    # Only direct children of the root count. A connector's contacts and
+    # shell are separate solids in a single component assembly.
+    links = re.findall(
+        rb"NEXT_ASSEMBLY_USAGE_OCCURRENCE\([^;]*?,\s*(#\d+),\s*(#\d+),", step
+    )
+    parents = [parent for parent, _ in links]
+    (root,) = set(parents) - {child for _, child in links}
+    board = pcbnew.LoadBoard(str(copy))
+    bare = {"TestPoint:TestPoint_Pad_1.5x1.5mm", "MountingHole:MountingHole_3.2mm_M3"}
+    expected = sum(fp.GetFPIDAsString() not in bare for fp in board.GetFootprints())
+    assert parents.count(root) == expected
