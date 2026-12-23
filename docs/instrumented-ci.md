@@ -195,16 +195,15 @@ taps see post-injection truth:
 - `opo` — the comparator's digital output, against `opa_p`'s analog
 - `led_work` — the heartbeat, truthful when the MCU misbehaves
 
-**No series resistors on taps.** Stimulus drives `opa_p` against the
-upstream idle-low driver through the segment's existing 470 Ω — 7 mA,
-inside the ±8 mA drive spec and the §7 sizing. Any tap series R forms a
-divider with that 470 Ω (1 kΩ → 1.06 V high level, below the VDD/2
-slice) and kills stimulus injection. The observe-only taps (`opo`,
-`led_work`) need none either: tiles and RP2040 share one regulator (§6
-board power), so there is no cross-domain hazard. POR: RP2040 GPIOs
-power up as inputs — taps are high-impedance in reset state, which is
-what the equivalence proof requires; stimulus mode is a deliberate
-non-reset state.
+**Boundary stimulus crosses the switched supply.** R96 limits the
+current toward the upstream driver. U28.11 drives U47.6 directly on
+`opa_p`, so R96 cannot limit injection into an unpowered tile. Keep
+`opo` and `led_work` input-only. Release stimulus before cutting power
+and keep it disabled through rail recovery. A [GPIO drive setting](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
+specifies the load for a voltage guarantee. It gives no fault current bound.
+Check stimulus amplitude if adding isolation. With 470 Ω to an idle-low
+driver, 1 kΩ in series with the stimulus leaves only 1.06 V at the tap,
+below the 1.65 V comparator threshold.
 
 **Watchdog defeat** (DESIGN.md §6): `add_shunt(sel → 3V3 always)` through one
 3157 plus the §2 shunt legs' 470 Ω (B1 = NC = bit 0 = watchdog in
@@ -212,11 +211,9 @@ charge, B2 = leg). While set, `sel` is clamped high through 470 Ω +
 ~7 Ω — with the pump stopped only `WD1/Rb`'s 47 kΩ pulls `sel` down,
 so the defeat still holds — and a halted/single-stepped node stays
 electrically in the ring; the charge pump's edge dumps into the rail
-are normal-operation amplitudes and `WD1/Rb` bleeds 70 µA. The leg
-also bounds the stacked-fault corner: defeat latched while the tile is
-power-cut drives the dead MCU's clamp through the same ≤ 5.7 mA figure
-§3 budgets, inside the ±20 mA injection budget. The
-scan-chain `sel`-observe (§8) reads high, consistent.
+are normal-operation amplitudes and `WD1/Rb` bleeds 70 µA. Keep defeat off during
+a power cut until clamp currents and the resulting `sel` level are
+verified against the [pin and aggregate limits](../datasheets/CH32V003/notes/facts.md#electrical-quick-table-ds0-ch3).
 
 ## 6. Human-I/O overrides (demonstrator tiles)
 
@@ -345,11 +342,9 @@ demand side the plane was sized against:
   the /OE + pull-down discipline and zero-load boot sequence
   (scan-plane.md §4), and those levels are the equivalence proof's
   inputs.
-- **All patterns safe** (this doc §2): the 470 Ω shunt legs — the
-  injector legs and B5's defeat leg alike — bound every bit
-  combination (defeat-while-gated lands in §3's clamp-injection
-  budget, §5), so the chain needs no hardware interlocks — a
-  wrong pattern injects a wrong fault, never damage.
+- **Check combined faults.** The 470 Ω legs bound shunt currents.
+  Check direct boundary drives and [selected SWIO paths](scan-plane.md#5-the-swio-flash-mux-a-3157-binary-tree)
+  separately before allowing stacked faults.
 - **Observe requests: 16 bits** — per-tile `sel` (bypass state; the
   truthful node-health bit: engages on power cut, keep-alive cut, or
   real watchdog action; 2.9–3.3 V high vs 2.31 V VIH, mid-band reads

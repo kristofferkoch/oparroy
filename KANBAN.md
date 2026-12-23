@@ -45,6 +45,10 @@ graph TD
     T45 --> T56[T56 regulator thermal closure]
     T36 --> T56
     T56 --> T10c
+    T65[T65 Supervisor reset access] --> T10c
+    T66[T66 Boundary drive isolation] --> T10c
+    T67[T67 SWIO power and timing] --> T10c
+    T68[T68 Observe input transitions] --> T10c
     T10c -->|validate node on CI tiles| T22b[T22b node board fab]
     T10c --> T12[T12 test-hw harness]
     T10c --> T15[T15 cable reach: bench + §2 adoption]
@@ -261,6 +265,35 @@ ______________________________________________________________________
   with a supported capacitor/regulator combination or a documented
   rework path and load-step acceptance limits before ordering.
   **Blocked by:** T36, T45 · **Unblocks:** T10c
+- **T65 — Provide supervisor reset and recovery access.** U28.26
+  ties RUN to 3V3. BOOTSEL reaches only the fitted R71.2 pad and SWD
+  has no breakout. Isolate RUN from the rail, expose RUN, BOOTSEL
+  through R71 and GND, and verify probe clearance. Reject a direct
+  RUN supply tie in the netlist test. Specify [independent reset](docs/scan-plane.md#8-bench-verify-additions)
+  with tiles powered and forced USB recovery with a valid flash image.
+  **Blocked by:** — · **Unblocks:** T10c
+- **T66 — Protect the cut boundary tile from stimulus.** Check
+  [tap paths](docs/instrumented-ci.md#5-boundary-node--taps-and-watchdog-defeat)
+  through cut, decay and restart. Replace the 7 mA and 12 mA
+  assumptions in the crossing declarations with verified limits.
+  Bound per-pin and aggregate injection with live ring and defeat.
+  Isolate drives or enforce sequencing. Test conflicting commands
+  with the protection disabled and restored.
+  **Blocked by:** — · **Unblocks:** T10c
+- **T67 — Verify SWIO power isolation and turnaround.** Sweep all
+  [tree paths](docs/scan-plane.md#5-the-swio-flash-mux-a-3157-binary-tree)
+  with selected and deselected cuts, all tiles off and address changes.
+  Bound PD1 injection and rail decay. Check pulse widths at both ends
+  using routed loads and fitted switch limits. Test a stuck high
+  driver and added capacitance. Resolve isolation and pull-ups before fab.
+  **Blocked by:** — · **Unblocks:** T10c
+- **T68 — Check all 16 observe inputs.** *Shape: verification.*
+  Compare [watchdog and rail transitions](docs/scan-plane.md#7-electrical-notes)
+  against the fitted Nexperia 74HC165D limits. Include both Schmitt
+  stuffing options and rails held near threshold by backfeed. Exercise
+  a stalled ramp, condition inputs as needed and define valid capture
+  times and scope limits.
+  **Blocked by:** — · **Unblocks:** T10c
 - **T10c — CI board layout release + fab.** Split from T10. *Shape:
   chore — the fab step needs a human.* Review the optimized 4-layer
   candidate and finish silkscreen self-documentation (DESIGN.md §6:
@@ -275,8 +308,8 @@ ______________________________________________________________________
   standalone node board. On the fully populated CI board, verify
   scan and ADC reset levels, input current, rail droop, regulator
   temperature and load-step stability against the release limits.
-  **Blocked by:** T36, T45, T55, T56, T59, T60 · **Unblocks:** T12, T15, T41,
-  T22b after bench validation
+  **Blocked by:** T36, T45, T55, T56, T59, T60, T65, T66, T67, T68 ·
+  **Unblocks:** T12, T15, T41, T22b after bench validation
 - **T22b — Node board fab.** *Shape: chore — needs a human.* Split
   from T22: everything past the settled design. BAT54S verified
   2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
