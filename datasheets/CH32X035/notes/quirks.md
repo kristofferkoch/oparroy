@@ -18,3 +18,23 @@
   when the word at 0x1FFFF704 masked by 0xF0 is zero. Otherwise it reads
   CFGHR directly. DS0 gives no reason. Check the part before relying on
   read-modify-write to retain PB9 PWM while configuring PB10 debug TX.
+- Despite its name, [GPIO_IPD_Unused](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_gpio.c)
+  enables **pull-ups**. Its G8R branch matches the word at 0x1FFFF704
+  after clearing mask 0xF1 against 0x035B0600. It selects PA8–11,
+  PA14–23, PB2, PB13–23, PC0–2, PC4–9, PC12–13 and PC20. These
+  exclude both members of the five joined pairs.
+- [DBGMCU_GetCHIPID](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_dbgmcu.c)
+  reads 0x1FFFF704 and lists 0x035B06x1 for G8R. This identifies a
+  device type. DS0 p. 1 advertises a unique ID but this SDK call
+  does not establish a per-node identifier. Verify the UID source
+  before using it for inventory.
+- [FLASH_UserOptionByteConfig](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_flash.c)
+  calls the void helper `FLASH_OptionBytePR`, which erases and
+  reprograms the option area. The caller can return `FLASH_COMPLETE`
+  without comparing the result to the request. Never treat that return
+  value as evidence of the reset or watchdog setting.
+- The [watchdog example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/IWDG/IWDG/User/main.c)
+  reloads and enables immediately after programming. The
+  [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_iwdg.c) exposes PVU and RVU
+  update flags. The example does not poll either. Check the first
+  timeout separately from subsequent intervals.
