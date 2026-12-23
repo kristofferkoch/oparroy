@@ -28,6 +28,23 @@ class Banks:
     switched: float
 
 
+def capacitance(flat: Circuit, rail: str) -> float:
+    """Count only fitted two-terminal bypasses directly to ground."""
+    values = []
+    for pin in flat.nets[rail].pins:
+        part = pin.part
+        if part.dnp or part.symbol.ref != "Device:C":
+            continue
+        if not isinstance(part.value, str) or not any(
+            p.net is flat.nets["GND"] for p in part.pins
+        ):
+            raise ValueError(f"recheck capacitor {part.ref}")
+        values.append(parse_value(part.value, family="capacitor"))
+    if not values:
+        raise ValueError(f"missing capacitance on {rail}")
+    return math.fsum(values)
+
+
 def banks(flat: Circuit) -> Banks:
     """Check the ordinary output tile path and total its populated bypasses."""
     switch = flat.parts["T4/FI1/QPW"]
@@ -39,22 +56,7 @@ def banks(flat: Circuit) -> Banks:
     ):
         raise ValueError("recheck tile switch model")
 
-    def total(rail: str) -> float:
-        values = []
-        for pin in flat.nets[rail].pins:
-            part = pin.part
-            if part.dnp or part.symbol.ref != "Device:C":
-                continue
-            if not isinstance(part.value, str) or not any(
-                p.net is flat.nets["GND"] for p in part.pins
-            ):
-                raise ValueError(f"recheck capacitor {part.ref}")
-            values.append(parse_value(part.value, family="capacitor"))
-        if not values:
-            raise ValueError(f"missing capacitance on {rail}")
-        return math.fsum(values)
-
-    return Banks(total("3V3"), total("T4/3V3N"))
+    return Banks(capacitance(flat, "3V3"), capacitance(flat, "T4/3V3N"))
 
 
 @dataclass(frozen=True)
@@ -68,9 +70,6 @@ class Trial:
 
 def simulate(caps: Banks, trial: Trial) -> dict[str, float]:
     """Apply a bounded incremental source 2 µs after switching starts."""
-    exe = shutil.which("ngspice")
-    if not exe:
-        raise RuntimeError("ngspice is required")
     deck = f"""* AO3401A turn-on proxy, not a transistor or AMS1117 model
 Calways bulk 0 {caps.always} ic=3.3
 Rbulk bulk rail {trial.esr_ohm}
@@ -88,11 +87,18 @@ Bextra 0 rail i=v(ready)*min({trial.spare_a},max(0,(3.3-v(rail))/0.1))
 .meas tran tile_end_v find v(tile) at=299u
 .end
 """
+    return measure(deck, ("min_v", "peak_a", "rail_end_v", "tile_end_v"))
+
+
+def measure(deck: str, names: tuple[str, ...]) -> dict[str, float]:
+    """Reject failed simulations, missing results and non-finite measurements."""
+    exe = shutil.which("ngspice")
+    if not exe:
+        raise RuntimeError("ngspice is required")
     run = subprocess.run(  # noqa: S603 - resolved ngspice and generated deck
         [exe, "-n", "-b"], input=deck, capture_output=True, text=True, check=True
     )
     measures = dict(re.findall(r"^(\w+)\s+=\s+(\S+)", run.stdout, re.MULTILINE))
-    names = ("min_v", "peak_a", "rail_end_v", "tile_end_v")
     if not all(k in measures and math.isfinite(float(measures[k])) for k in names):
         raise RuntimeError(f"incomplete restart measurements: {run.stdout[-500:]}")
     return {k: float(measures[k]) for k in names}
