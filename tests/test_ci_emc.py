@@ -9,7 +9,7 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 
-from boards.ci.emc import SCAN_NETS, SUPERVISOR_NETS, screen  # noqa: E402
+from boards.ci.emc import ADC_NETS, SCAN_NETS, SUPERVISOR_NETS, screen  # noqa: E402
 from design.ci_layout import ci_rules  # noqa: E402
 
 _CI = Path(__file__).resolve().parents[1] / "boards" / "ci"
@@ -25,7 +25,7 @@ def test_committed_signal_returns() -> None:
     # Only the latch has a partial escape. The score still rejects all opens.
     present = {t.GetNetname() for t in board.GetTracks()}
     incomplete = set(report["incomplete"])
-    assert incomplete - {"commit"} == (SCAN_NETS | SUPERVISOR_NETS) - present
+    assert incomplete - {"commit"} == (SCAN_NETS | SUPERVISOR_NETS | ADC_NETS) - present
     assert not incomplete & SUPERVISOR_NETS
     fixed_links = {
         f"PLANE/chain_{stage}"
@@ -41,7 +41,7 @@ def test_committed_signal_returns() -> None:
         if t.GetNetname() in fixed_links
     )
     names = {pad.GetNetname() for pad in board.GetPads()}
-    assert names >= SCAN_NETS | SUPERVISOR_NETS
+    assert names >= SCAN_NETS | SUPERVISOR_NETS | ADC_NETS
     assert {name for name in names if name.startswith("PLANE/chain_")} <= SCAN_NETS
 
 
