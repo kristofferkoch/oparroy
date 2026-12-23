@@ -9,6 +9,7 @@
 #include "../lib/static_vector.hpp"
 #include "bits.hpp"
 #include "cell.hpp"
+#include "dual_rx.hpp"
 #include "enum.hpp"
 #include "node.hpp"
 #include "rx.hpp"
@@ -17,6 +18,15 @@
 #include <cstdint>
 
 namespace oparroy {
+
+// Both ports must start closed, even if a stale byte precedes the first window.
+static_assert([] {
+    DualRx<1, 1> ports;
+    ports.left.receive({.tick = 0, .value = 1});
+    const auto accept = []([[maybe_unused]] lib::Span<const uint8_t> bytes) { return true; };
+    return ports.left.finish(0, accept) == RxResult::Incomplete &&
+           ports.right.finish(0, accept) == RxResult::Incomplete;
+}());
 
 static_assert(decode_cell(encode_cell(Bit::Zero)) == CellDecode::Zero);
 static_assert(decode_cell(encode_cell(Bit::One)) == CellDecode::One);
