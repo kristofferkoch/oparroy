@@ -85,7 +85,8 @@ def _inventory(fitted: dict[str, str], review: list[str]) -> None:
         review.append(line)
 
 
-def _check_paste(footprint: pcbnew.FOOTPRINT) -> None:
+def check_paste(footprint: pcbnew.FOOTPRINT) -> None:
+    """Require a paste opening on each SMT land of an assembled part."""
     copper, paste = (
         (pcbnew.B_Cu, pcbnew.B_Paste)
         if footprint.IsFlipped()
@@ -140,7 +141,7 @@ def _stage(source: Path, target: Path, review: list[str]) -> dict[str, str]:
         else:
             source_part = source_for(fp.GetValue(), name)
             if source_part.tier != Tier.NONE and source_part.lcsc:
-                _check_paste(fp)
+                check_paste(fp)
                 fitted[ref] = source_part.lcsc
                 continue
             review.append(f"Hand fit {ref} {source_part.lcsc} {name}")
