@@ -1723,7 +1723,14 @@ class Circuit:
         self._sockets[ref] = spec
         return placed
 
-    def port_array(self, name: str, width: int) -> PortArray:
+    def port_array(
+        self,
+        name: str,
+        width: int,
+        *,
+        source: Limits | None = None,
+        sink: Limits | None = None,
+    ) -> PortArray:
         """Declare a port array: ``width`` port nets ``name[0]`` … ``name[width-1]``.
 
         The vector interface (button matrices, LED arrays). Width is
@@ -1731,7 +1738,8 @@ class Circuit:
         (``Circuit.instance``) and flattening merges element-wise, so a
         width drift raises at capture. Element nets also bind
         individually by name (``led[0]``=…) when a parent wires them
-        one by one.
+        one by one. Source and sink limits apply to each element
+        independently, including elements bound through bundles.
         """
         _reject_separator("port array name", name)
         if "[" in name or "]" in name:
@@ -1748,7 +1756,10 @@ class Circuit:
             raise DefinitionError(msg)
         array = PortArray(
             name,
-            tuple(self._add_net(n, is_port=True) for n in element_names),
+            tuple(
+                self._add_net(n, is_port=True, source=source, sink=sink)
+                for n in element_names
+            ),
         )
         self._arrays[name] = array
         return array
