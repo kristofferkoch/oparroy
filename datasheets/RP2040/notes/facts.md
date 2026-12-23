@@ -19,6 +19,7 @@ Extracted in [pinout.md](pinout.md): the complete 56-pad + ePad
 QFN-56 pad→name table with power domains and reset states, the full
 GPIO function-mux table (SPI/UART/I2C/PWM/CLOCK/USB per GPIO), the
 SPI0/SPI1 pin-choice sets, and the ADC0–3 ↔ GPIO26–29 mapping.
+See [scan output slew](pinout.md#scan-output-slew) for the pad settings.
 
 ## Power design (AN §2.1, §2.4.1, §3.1)
 
