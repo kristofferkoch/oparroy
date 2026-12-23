@@ -13,8 +13,10 @@
 - **Open PRs ready for review, never as drafts.** Mergify skips
   drafts, so a draft PR sits until someone flips it manually —
   plain `gh pr create` skips that step.
-- **Merging is automatic once CI is green.** When a PR's `check`
-  CI job goes green, Mergify queues it and merges it against the
+- **Queue by author.** When a ready, conflict-free PR
+  by `kristofferkoch` targets `main` and passes `check`, Mergify
+  queues it automatically. Other authors need a maintainer to comment
+  `@mergifyio queue`. Mergify rebases and tests against the
   latest `main` (`.mergify.yml`) — no session needs to stay open
   waiting for CI. If a PR must not merge on green, say so in the
   PR body.
