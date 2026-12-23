@@ -126,3 +126,53 @@ def test_loaded_span() -> None:
     assert late == pytest.approx(149.42, abs=0.5)
     allowance_ns = 120
     assert late - early + (5.4 - 2.2) < allowance_ns
+
+
+def _offset_ceiling(gain: float, leak: float) -> float:
+    """Best possible static offset with one receiver-side Thevenin bias."""
+    dead_budget = _PAD * (1 - gain) - 2 * leak * _SERIES * gain
+    return min(dead_budget, dead_budget + 3 * gain - _RISE)
+
+
+def test_bias_ceiling() -> None:
+    # The two affine bounds meet when the driven swing equals the threshold.
+    peak = _RISE / 3
+    assert _offset_ceiling(peak, 0) == pytest.approx(_OFFSET)
+    best = _offset_ceiling(peak, _LEAK)
+    assert best == pytest.approx(0.08679144)
+    for gain in (0, 0.5, 0.66, 0.67, 0.9, 1):
+        assert _offset_ceiling(gain, _LEAK) < best
+    # Reconstruct the ideal bias at the common boundary, using conductances.
+    resistance = _SERIES * peak / (1 - peak)
+    bias = _PAD - best - _LEAK * resistance
+    assert bias + _LEAK * resistance + best == pytest.approx(_PAD)
+    for drive, limit in ((0, 0), (3, _RISE)):
+        current = (drive - best) / _SERIES + bias / resistance - _LEAK
+        assert current / (1 / _SERIES + 1 / resistance) == pytest.approx(limit)
+
+
+def _divider_margins(offset: float) -> tuple[float, float, float]:
+    """Worst low floor, high threshold and floating TX headroom, in volts."""
+    low, high, dead = [], [], []
+    for up, down, delta, leakage in product(
+        (0.99, 1.01), (0.99, 1.01), (-offset, offset), (-_LEAK, _LEAK)
+    ):
+        top = 33_000 * up
+        bottom = 2100 * down
+        shunt = 1 / top + 1 / bottom
+        source = 3 / top + leakage
+        off = source / shunt
+        dead.append(_PAD - abs(off - delta))
+        total = shunt + 1 / _SERIES
+        low.append((source + delta / _SERIES) / total)
+        high.append((source + (3 + delta) / _SERIES) / total - _RISE)
+    return min(low), min(high), min(dead)
+
+
+def test_divider_counterexample() -> None:
+    assert _divider_margins(0.05) == pytest.approx(
+        (0.0194263, 0.0111652, 0.0471909), abs=1e-7
+    )
+    assert _divider_margins(_OFFSET) == pytest.approx(
+        (-0.0138562, -0.0220305, -0.0028091), abs=1e-7
+    )
