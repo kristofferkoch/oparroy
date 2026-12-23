@@ -457,6 +457,20 @@ PARTS = PartsDb(
             note="behavioral models only (opa_cmp, tx_pin); the node MCU (§5)",
         ),
         PartRecord(
+            name="ch32x035g8r6",
+            kind="mcu",
+            lcsc="C49118551",
+            tier=Tier.EXTENDED,
+            stock=Stock(
+                692, date(2026, 12, 21), "kicad-jlcpcb-tools feed snapshot 2026-12-21"
+            ),
+            symbol="MCU_Oparroy:CH32X035G8R6",
+            footprint="Package_SO:QSOP-28_3.9x9.9mm_P0.635mm",
+            value="CH32X035G8R6",
+            area_mm2=38.61,
+            datasheet="datasheets/CH32X035",
+        ),
+        PartRecord(
             name="rp2040",
             kind="mcu",
             lcsc="C2040",
