@@ -29,8 +29,8 @@
   The smoke image jumps from zero to +4. Its success cannot
   distinguish the two entry addresses.
 - The same startup writes 0x1F to CSR 0xBC0 for pipelining and
-  prediction. RM §7.5.3 documents only INTSYSCR and MTVEC.
-  Keep this unverified tuning out of minimal startup.
+  prediction. [PM](facts.md) §8.3 names corecfgr but gives no
+  bit breakdown for that value. Keep it out of minimal startup.
 - RM §3.4.2 requires prefetch for divisors greater than one.
   RM §20.3.1 describes only latency in FLASH_ACTLR and the
   [SDK clock setup](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/USART/USART_DMA/User/system_ch32x035.c)
@@ -193,3 +193,53 @@
   clears SCTLR bit 2 after Stop. Its Standby helper returns from
   WFI without clearing either SLEEPDEEP or PDDS. Restore the desired
   mode before the next sleep (RM §§2.3.2–2.3.5).
+
+## Shared peripherals
+
+- RM §11.2 asks for L = 1 for a single touch conversion. RM §10.3.9
+  encodes one conversion as **zero**. The [touch example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/TOUCHKEY/TKey/User/main.c)
+  requests one channel and [ADC_Init](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_adc.c)
+  subtracts one before writing RSQR1. Check the conversion count.
+- DS0 Table 2-1 note 9 calls for an external PC16 pull-up. The
+  [I2C example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/I2C/I2C_7bit_Mode/User/main.c) uses PA10/11.
+  Its pin setup cannot validate the [G8R6 remap](i2c.md#g8r6-board-constraints).
+- [ch32fun #977](https://github.com/cnlohr/ch32fun/issues/977) reports
+  CDC failing with automatic voltage detection on one 3.3 V board.
+  Compare AFIO_CTLR against the [CDC example](shared-pads.md#usb-and-type-c)
+  before blaming the cable. The report does not establish a silicon bug.
+- [Arduino #148](https://github.com/openwch/arduino_core_ch32/issues/148#issuecomment-2829854568)
+  acknowledges a timing helper problem. Compare raw counter deltas
+  across rollover before using a library clock for link timing.
+- [Arduino #142](https://github.com/openwch/arduino_core_ch32/issues/142)
+  reports a negative receive count. The [driver change](https://github.com/openwch/arduino_core_ch32/pull/284)
+  uses interrupt buffering. Inspect USART status and receive progress
+  directly when reproducing dropped bytes on the DMA path.
+
+## SDK examples and board ports
+
+- [WCH #8](https://github.com/openwch/ch32x035/issues/8#issuecomment-1855076621)
+  discusses PC18/19 on G8U6. Disabling SDI does not make an
+  alternate output follow the GPIO latch. The [GPIO header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_gpio.h)
+  distinguishes Out_PP from AF_PP. Leave both debug pins alone on G8R6.
+- [WCH #27](https://github.com/openwch/ch32x035/issues/27) flags
+  I2C_Send7bitAddress. The [EEPROM example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/I2C/I2C_EEPROM/User/main.c)
+  passes 0xA0 for a write. The [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_i2c.c)
+  edits bit 0 without shifting. Check the byte on the wire against
+  the [address convention](i2c.md) when updating SDK versions.
+- [WCH #16](https://github.com/openwch/ch32x035/issues/16) reports
+  V203 files in an X035 C++ example tree. Check the actual device
+  header and linker ranges against the [memory map](facts.md#memory-map)
+  before reusing project files. This is a historical report.
+- The [PMP example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/PMP/PMP/User/main.c) shifts one control byte
+  into pmp_mode and writes the entire pmpcfg0 CSR. It does not
+  preserve the other unlocked entries. Review the full register
+  image when composing regions (PM §4.2).
+- The [SDI writer](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Debug/debug.c)
+  has no timeout while the first mailbox word is nonzero. Switching
+  the probe away can stall the next print indefinitely. Use
+  [RAM observations](sdi-debug.md#sdk-print-mailbox) independent
+  of a console reader when diagnosing watchdog resets.
+- The [RVSWD field notes](https://perigoso.github.io/rins/rvswd/index.html)
+  distinguish short and long packets. A decoder mismatch alone does
+  not establish a bad joint or clock skew. Save raw edges alongside
+  the [turnaround trace](sdi-debug.md#probe-trace-and-turnaround).

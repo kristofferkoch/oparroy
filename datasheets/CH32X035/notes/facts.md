@@ -7,6 +7,11 @@ DS0 is [WCH CH32X035/X033 v2.3](../CH32X035DS0-v2.3.pdf)
 RM is [WCH CH32X035 reference manual v2.0](../CH32X035RM-v2.0.pdf)
 ([vendor listing](https://www.wch.cn/downloads/CH32X035RM_PDF.html),
 [English mirror](https://github.com/ch32-riscv-ug/CH32X035/blob/50ad7e624f66e0a13e167f018412fa389342ed20/datasheet_en/CH32X035RM.PDF)).
+PM is [WCH QingKe V4 processor manual v1.00, Chinese](../QingKeV4-processor-manual-v1.00-zh.pdf)
+([vendor PDF](https://www.wch.cn/uploads/file/20220411/1649641123177990.pdf)).
+Use the V4C row of PM Table 1-1 for this device. The family overview
+also covers cores with floating point and deeper interrupt nesting.
+
 The [WCH SDK](https://github.com/openwch/ch32x035/tree/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM)
 supplies the driver and startup cross-checks. A driver sequence alone
 cannot establish a silicon limit.
@@ -17,9 +22,20 @@ measures 3.9 × 9.9 mm with 0.635 mm pitch (DS0 ch. 4, §4.4).
 
 ## Topic guide
 
-- [Port map and clock limits](ports.md)
-- [Reset, link map, clocks and watchdog](startup.md)
-- [Package constraints and SDK quirks](quirks.md)
+- **Before power-up** — [supply limits](power-reset.md),
+  [reset and boot checklist](startup.md), [two-wire recovery](sdi-debug.md),
+  [flash, options and UID](flash-option-bytes.md).
+- **Core** — [QingKe V4C](qingke-core.md), [clocks and gates](rcc-clocks.md),
+  [resets and watchdogs](reset-watchdogs.md), [EXTI and PFIC](exti-pfic.md).
+- **Node links** — [pin and DMA allocation](ports.md),
+  [GPIO and remaps](gpio-pinout.md), [USART](usart.md),
+  [DMA](dma.md), [timer capture](timers.md).
+- **Payload and shared resources** — [ADC](adc.md),
+  [amplifiers and comparators](opa.md), [I2C](i2c.md), [SPI](spi.md),
+  [USB, PD, PIOC and touch keys](shared-pads.md).
+- **Errata and field reports** — [quirks](quirks.md). Issue reports
+  are leads for reproduction. The notes do not establish results
+  on the project's hardware.
 
 ## Memory map
 

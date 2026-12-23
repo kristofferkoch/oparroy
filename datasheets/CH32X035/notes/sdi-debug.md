@@ -48,3 +48,71 @@ independently route both wires.
 
 The SDK and RM do not validate a particular host tool, board jumper
 setting, probe timing or recovery from a broken image on this board.
+
+## Probe selection
+
+[PM](facts.md) §7.2 assigns the WCH two-wire protocol v1.1 to
+V4C. V4A uses v1.0. Check the probe's support for the exact target.
+The [SDK tool list](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/WCH-Link/README.md)
+lists WCH-Link and WCH-LinkE resources but gives no board-specific
+turnaround guarantee. Keep PC18 and PC19 assigned to the probe.
+
+## Probe trace and turnaround
+
+The [community RVSWD trace guide](https://perigoso.github.io/rins/rvswd/index.html)
+describes a long-packet variant. Use it as a decoder hypothesis.
+It reports clock and data high between transactions, data falling
+and rising while clock is high for start and stop, and MSB-first
+data sampled on rising clocks. Check both edges and parity on a
+known-good probe capture before relying on this interpretation.
+PM §7.2 identifies the interface version but gives no packet timing.
+Neither the SDK nor a V003 single-wire capture verifies the X035
+turnaround interval.
+
+Capture clock, data and each driver enable together. Check data
+release before ownership changes. A high data trace alone cannot
+distinguish a pull-up, an active driver or two drivers at the same
+level. Keep the probe on one powered target through each transaction.
+
+## Debug module
+
+These are debug-module register numbers (PM §7.1 Table 7-1), distinct
+from CPU addresses. The SDK exposes a target-side print mailbox.
+It does not implement the probe controller.
+
+| Number     | Register              | Probe observation                                    |
+| ---------- | --------------------- | ---------------------------------------------------- |
+| 0x04, 0x05 | data0, data1          | Two 32-bit scratch words                             |
+| 0x10       | dmcontrol             | Module active, reset, halt and resume requests       |
+| 0x11       | dmstatus              | Reset history, resume acknowledgement and hart state |
+| 0x12       | hartinfo              | Hart resources                                       |
+| 0x16       | abstractcs            | Command busy, error and resource counts              |
+| 0x17, 0x18 | command, abstractauto | Command and automatic trigger configuration          |
+| 0x20–0x27  | progbuf0–7            | Eight program words                                  |
+| 0x40       | haltsum0              | Halt summary                                         |
+
+- dmcontrol bit 0 keeps the module active. Bit 1 requests reset of
+  the rest of the system. A halt request (31) and a resume request
+  (30) need independent status checks. dmstatus bits 9:8 report
+  all/any halted and 17:16 all/any resume acknowledgement. Record
+  reset evidence before acknowledging it with dmcontrol bit 28
+  (PM Tables 7-4 and 7-5).
+- Poll abstractcs.busy (12) with a deadline. Record the error in
+  bits 10:8 before clearing with ones. Code 1 indicates conflicting
+  accesses during a command, 2 unsupported command, 3 exception,
+  4 hart state, 5 bus error, 6 parity and 7 other error. Count a
+  timeout or any error as an incomplete sample. PM §7.1 and
+  Table 7-7 describe register and memory commands, excluding quick
+  access. Check the actual response before accepting a probe dump.
+
+## SDK print mailbox
+
+The [SDK debug writer](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Debug/debug.c)
+uses CPU addresses 0xE0000380 and 0xE0000384. SDI_Printf_Enable
+clears the first word and initializes delays. The writer waits for
+that word to clear before each chunk. For seven bytes, it writes
+bytes 3–6 to the second word first, then publishes length 7 in the
+low byte of the first word with bytes 0–2 above it. The
+[demo](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SDI_Printf/SDI_Printf/User/main.c)
+selects this path at compile time. Keep it out of the smoke image
+and timed UART trials.
