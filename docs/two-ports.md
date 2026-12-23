@@ -250,6 +250,9 @@ fault injection before claiming greater availability.
 
 ### Receiver screen
 
+Compare the [independent LED loop trial](x035-loop.md) for a way to
+keep signal contacts out of the power return.
+
 **Reject both variants for live power-cut tests.** The
 [pin limits](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
 and [buffer limits](../datasheets/SN74LVC2G17/notes/facts.md)
