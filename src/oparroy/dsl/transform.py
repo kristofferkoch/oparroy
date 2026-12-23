@@ -310,9 +310,13 @@ class _TileTransforms:
     """Per-tile transform state: the flat child, net aliases, used labels."""
 
     def __init__(self, board: Circuit, path: tuple[str, ...], inst: Instance) -> None:
-        self._board = board
+        self._chain: list[tuple[Circuit, Instance]] = []
+        parent = board
+        for name in path:
+            child = parent.instances[name]
+            self._chain.append((parent, child))
+            parent = child.circuit
         self._path = path
-        self._inst = inst
         self._tile = inst.flatten_hierarchy()
         self._aliases: dict[str, Net] = {}
         self._labels: set[str] = set()
@@ -387,19 +391,9 @@ class _TileTransforms:
 
     def _add_tap(self, t: AddTap, handles: Handles) -> None:
         base = self._net(t.label, t.net)
-        board_net = self._inst.connections.get(base.name) if base.is_port else None
-        if board_net is None:
-            if not base.is_port:
-                self._tile.export_net(base.name)
-            # The provenance base is the ultimate base-capture net, not
-            # the immediate one: tapping the side of an earlier cut
-            # (sense#a) still derives from the plain board's sense.
-            ultimate = (
-                base.provenance.base if base.provenance is not None else base.name
-            )
-            board_net = self._board_net(t.label, ultimate, base.name)
-            self._inst.bind(base.name, board_net)
-        handles[TileNet(self._path, t.net)] = board_net
+        # A tap on a cut side still derives from the original capture net.
+        ultimate = base.provenance.base if base.provenance is not None else base.name
+        handles[TileNet(self._path, t.net)] = self._board_net(t.label, ultimate, base)
 
     def _cut(
         self,
@@ -504,20 +498,24 @@ class _TileTransforms:
             raise DefinitionError(msg)
         tile_port = self._tile.port(port)
         tile_port.provenance = Provenance(label, base)
-        board_net = self._board_net(label, base, port)
-        self._inst.bind(port, board_net)
-        handles[TileNet(self._path, port)] = board_net
+        handles[TileNet(self._path, port)] = self._board_net(label, base, tile_port)
         return tile_port
 
-    def _board_net(self, label: str, base: str, name: str) -> Net:
-        """Create the board-level net an escaped port or tap binds to."""
-        # Pass-level names carry '/' — bypass the capture-time
-        # separator check, like flatten's own prefixed net names.
-        board_net = self._board._add_net(  # noqa: SLF001 — pass over IR internals
-            "/".join((*self._path, name)), is_port=False
-        )
-        board_net.provenance = Provenance(label, base)
-        return board_net
+    def _board_net(self, label: str, base: str, net: Net) -> Net:
+        """Follow existing bindings and export missing ones one level at a time."""
+        for parent, child in reversed(self._chain):
+            bound = child.connections.get(net.name)
+            if bound is None:
+                if not net.is_port:
+                    child.circuit.export_net(net.name)
+                # Use the name flattening would assign in this parent.
+                bound = parent._add_net(  # noqa: SLF001 — pass over IR internals
+                    f"{child.name}/{net.name}", is_port=False
+                )
+                bound.provenance = Provenance(label, base)
+                child.bind(net.name, bound)
+            net = bound
+        return net
 
     def _place(
         self,
