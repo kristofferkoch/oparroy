@@ -21,6 +21,7 @@ SCRIPT = REPO / "scripts" / "check-sparse"
 # One sentinel per gate: a pattern that must always be in that gate's
 # sparse set for the gate to work at all.
 SENTINELS = {
+    "laws": ["flake.nix", "src/**", "tests/**", "design/**"],
     "pytest": ["flake.nix", "src/**", "tests/**"],
     "firmware": ["flake.nix", "firmware/**", "scripts/**"],
     "sim": ["flake.nix", "circuits/**", "scripts/**"],

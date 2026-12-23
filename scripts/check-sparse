@@ -17,7 +17,7 @@
 #   scripts/check-sparse --list <gate>     print the gate's sparse patterns
 #   scripts/check-sparse [--keep] <gate> [bench] [-- cmd...]
 #
-# Gates: pytest firmware sim rv32ec reproducibility. `sim` takes an
+# Gates: pytest laws firmware sim rv32ec reproducibility. `sim` takes an
 # optional bench (a ci.yml matrix leg, e.g. watchdog-chargepump-tb_glitch);
 # without one it runs every bench via the `sim` alias target. `-- cmd...`
 # replaces the gate's default commands (which mirror ci.yml's run steps —
@@ -27,7 +27,7 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 ci="$root/.github/workflows/ci.yml"
-gates="pytest firmware sim rv32ec reproducibility"
+gates="pytest laws firmware sim rv32ec reproducibility"
 
 usage() {
     sed -n '2,/^set -eu$/p' "$0" | sed 's/^#\{0,1\} \{0,1\}//; /^set -eu$/d'
@@ -121,6 +121,9 @@ if [ $# -gt 0 ]; then
 fi
 
 case $gate in
+    laws)
+        (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen python tests/dsl_laws.py')
+        ;;
     pytest)
         (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest -n 4 --dist=worksteal --max-worker-restart=0 --durations=20')
         ;;

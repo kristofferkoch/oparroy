@@ -137,3 +137,10 @@ pinned to match nixpkgs' pcbnew build so the dev shell's `PYTHONPATH`
 export makes `import pcbnew` work in the project venv (one interpreter
 runs the test suite and KiCad scripting), ruff (strict), ty, pytest. Test philosophy: hands-off hardware-in-the-loop
 from day one (see DESIGN.md §6, §8).
+
+## Executable DSL laws
+
+Agents may add laws to [the registry](tests/dsl_laws.py). Never delete
+a law, weaken its assertions or replace its test with a skip. Keep the
+law name stable when moving a test. Run `scripts/check-sparse laws`
+to check the same cases as CI. Each law needs a passing pytest call.
