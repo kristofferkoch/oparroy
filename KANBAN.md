@@ -42,7 +42,6 @@ graph TD
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45[T45 Final CI layout]
-    T58a[T58a Independent scan corners] --> T58
     T58[T58 Scan signal integrity] --> T45
     T61[T61 Physical bypasses and oscillator] --> T45
     T45 --> T10c[T10c CI layout release + fab]
@@ -112,18 +111,14 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   positive margins at 1 and 4 MHz and a failing injected-skew case.
   Record operating limits for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
   **Blocked by:** — · **Unblocks:** T45
-- **T58a — Separate scan driver and receiver scenarios.** *Shape: simulation.*
-  Sweep supervisor and register drivers independently. Vary input
-  loads separately for the three receiver families and retain the
-  original uniform cases. **Blocked by:** — · **Unblocks:** T58
 - **T58 — Decide scan termination before release.** *Shape: simulation.*
   Replace the [edge sweep](docs/scan-plane.md#routed-edge-screen)
   assumptions with fab stackup, driver, package, clamps, loads and
-  return paths. Vary driver and receiver corners independently. Include
+  return paths. Apply the independent sweeps to fitted parts. Include
   open-drain enable and serial damping. Resolve threshold recrossings
   and settling at every receiver. If needed, add resistor footprints
   near the drivers and repeat timing and return checks after rerouting.
-  **Blocked by:** T58a · **Unblocks:** T45
+  **Blocked by:** — · **Unblocks:** T45
 - **T61 — Close scan and flash bypasses and oscillator clearance.**
   *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins).
   Route each 595 bypass to pin 16. Pin 10 ties clear high and cannot
