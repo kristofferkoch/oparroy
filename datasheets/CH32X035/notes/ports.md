@@ -70,3 +70,28 @@ peripheral clock, 1 Mbaud gives BRR 48 and 800 kbaud gives 60. The
 SDK truncates an intermediate to hundredths before rounding. Verify
 the actual register against a nearest-integer tick calculation when
 calibrating. No automatic acquisition is assumed.
+
+## G8R6 package and payload
+
+[DS0](facts.md) §2.1 p. 12 gives this QSOP28 order. A slash separates
+names for the same pin. Keep the unused GPIO of each pair as an input
+(see [package constraints](quirks.md)).
+
+| Pins  | GPIO or supply in order                                           |
+| ----- | ----------------------------------------------------------------- |
+| 1–7   | PC19, PC16/PC11, PC17/PC10 (BOOT), PA12/PC14, PA13/PC15, VDD, GND |
+| 8–14  | PC3 (RST), PA0, PA1, PA2, PA3, PA6, PB0                           |
+| 15–21 | PA4, PA5, PA7, PB3, PB4, PB1/PB5, PB6                             |
+| 22–28 | PB7, PB8, PB9, PB10, PB11, PB12, PC18                             |
+
+DS0 §1.2 Fig. 1-2 and the [SDK register map](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035.h)
+agree on GPIOA/B/C bases 0x40010800, 0x40010C00 and 0x40011000.
+Default functions (DS0 §2.1 p. 12) match the SDK examples:
+
+- [ADC DMA](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/ADC/ADC_DMA/User/main.c)
+  selects PA1, ADC input 1. The [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_adc.c)
+  writes rank 1 into RSQR3 and channel 1 sampling time into SAMPTR2.
+- [PWM output](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/TIM/PWM_Output/User/main.c)
+  sets PB9 to alternate output, initializes TIM1 CH1 and enables PWM outputs.
+- [Debug printf](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Debug/debug.c)
+  uses PB10 for USART1 TX.
