@@ -80,3 +80,30 @@ recalled Silabs part; STC8H comparator response time; PY32F002A
 comparator (conflicting sources); EFM8BB3/BB51 exact LCSC prices;
 EFM8BB51 comparator specs (assumed same IP family as BB1); EFM8LB1
 pricing; SDCC header support quality for EFM8.
+
+## Low-cost candidates for simultaneous reception
+
+Keep the CH32V003 on the CI board. Use a separate fixture for the
+**CH32X035G8R6** first. The larger package leaves more room to route
+independent receivers and costs $0.1140 extra per node at the quoted
+tier. If the present receiver can alternate directions within the
+recovery budget, the extra silicon may buy little.
+
+LCSC catalog snapshot, 2026-12-23. These are USD price tiers. Check
+stock, assembly cost and availability at the intended order volume.
+
+| Part                                                                                                             | USD each | Quantity | What to verify                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------- | -------: | -------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [CH32V003F4P6](https://www.lcsc.com/product-image/C5187096.html)                                                 |   0.1733 |      500 | One comparator. [Test unselected-line activity](t0-layout.md#simultaneous-activity-check) while decoding.                                                                                                                                              |
+| [CH32X035G8R6](https://www.lcsc.com/product-detail/microcontrollers-mcu-mpu-soc_wch-ch32x035g8r6_C49118551.html) |   0.2873 |      500 | QSOP28. [WCH family overview](https://github.com/openwch/ch32x035) lists programmable I/O, three comparators, two advanced timers, one general timer and eight DMA channels. Check simultaneous routing.                                               |
+| [CH32X035F7P6](https://www.lcsc.com/product-image/C56121189.html?whichImg=sch)                                   |   0.2695 |      504 | TSSOP20. Check which family functions and pads this variant exposes.                                                                                                                                                                                   |
+| [CH32L103F8P6](https://www.lcsc.com/product-image/C49258061.html?whichImg=pcb)                                   |   0.3058 |      504 | [WCH](https://github.com/openwch/ch32l103) lists 96 MHz and eight DMA channels. The advertised comparator trigger goes to TIM2. Find a second path or budget an external loop.                                                                         |
+| [PY32F030K28T6](https://www.lcsc.com/product-image/C3018720.html)                                                |   0.3152 |      500 | [Two comparators](https://github.com/OpenPuya/PY32F0xx_Firmware/blob/master/Drivers/PY32F0xx_HAL_Driver/Src/py32f0xx_hal_comp.c) and [three DMA channels](https://github.com/Xiamatsu/py32f002a_003_030). A direct dual PWM port runs out of channels. |
+
+A direct dual port captures period and high time for each input and
+streams one compare per output. Six streams at 800 kbit/s require
+4.8 million transfers/s before CPU and payload traffic. Prove independent
+timer inputs, DMA request assignments, worst-case service latency and
+pin availability together. Include the watchdog, debug and payload in
+the pin map. Both WCH alternatives need two-wire debug in place of the
+existing SWIO fixture. No candidate has passed this integration test.
