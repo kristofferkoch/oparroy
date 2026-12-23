@@ -114,7 +114,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
 - **T58 — Decide scan termination before release.** *Shape: simulation.*
   Replace the [edge sweep](docs/scan-plane.md#routed-edge-screen)
   assumptions with fab stackup, driver, package, clamps, loads and
-  return paths. Vary driver and receiver corners independently. Include
+  return paths. Apply the independent sweeps to fitted parts. Include
   open-drain enable and serial damping. Resolve threshold recrossings
   and settling at every receiver. If needed, add resistor footprints
   near the drivers and repeat timing and return checks after rerouting.

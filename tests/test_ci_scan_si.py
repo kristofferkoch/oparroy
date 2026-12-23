@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from itertools import product
 
 import pytest
 
@@ -106,3 +107,58 @@ def test_via_pi_section_and_missing_geometry() -> None:
     route.tree = None
     with pytest.raises(ValueError, match="no measured tree"):
         scan_si._network(route, case)  # noqa: SLF001
+
+
+def test_independent_corners_preserve_uniform_sweep() -> None:
+    points = list(scan_si.corners())
+    expected = 4 * 4 * 2**3 * 3
+    assert len(points) == len(set(points)) == expected
+    uniform = {
+        (p.supervisor.ohm, p.supervisor.ramp_ns, p.rp2040_pf, p.series_ohm)
+        for p in points
+        if p.supervisor == p.register and p.rp2040_pf == p.hc595_pf == p.hc165_pf
+    }
+    assert uniform == set(product((20, 50), (1, 5), (4, 8), (0, 33, 68)))
+    # A weak clock driving heavy control loads can coincide with fast data
+    # into a lighter observe input and a heavy supervisor SDI input.
+    assert (
+        scan_si.Corner(scan_si.Driver(50, 5), scan_si.Driver(20, 1), 8, 8, 4, 33)
+        in points
+    )
+
+
+def test_independent_source_and_sink_roles() -> None:
+    point = scan_si.Corner(scan_si.Driver(50, 5), scan_si.Driver(20, 1), 6, 8, 4, 33)
+    # Distinct loads expose an accidental family swap on any of these nets.
+    cases = [
+        ("sdo", "CPU.30", ("A.14",), Scenario(50, 5, (8,), 0)),
+        ("PLANE/chain_a", "A.9", ("B.10",), Scenario(20, 1, (4,), 0)),
+        ("PLANE/chain_b", "C.9", ("A.14",), Scenario(20, 1, (8,), 0)),
+        ("sdi", "B.9", ("CPU.31",), Scenario(20, 1, (6,), 0)),
+        ("srclk", "CPU.29", ("A.11", "B.2"), Scenario(50, 5, (8, 4), 33)),
+        ("commit", "CPU.32", ("B.1", "A.12"), Scenario(50, 5, (4, 8), 33)),
+    ]
+    for net, source, pins, expected in cases:
+        route = Route(source, {p: Distance() for p in pins}, [])
+        assert point.scenario(net, route) == expected
+    invalid = Route("CPU.29", {"B.1": Distance()}, [])
+    with pytest.raises(ValueError, match="unexpected receiver"):
+        point.scenario("srclk", invalid)
+    with pytest.raises(ValueError, match="unsupported"):
+        point.scenario("oe_n", invalid)
+
+
+def test_mixed_loads_follow_receiver_nodes() -> None:
+    front = pcbnew.F_Cu
+    a = (0, 0, front)
+    b = (pcbnew.FromMM(10), 0, front)
+    c = (pcbnew.FromMM(20), 0, front)
+    route = measure("CPU.29", {"CPU.29": a, "B.2": c, "A.11": b}, [(a, b), (b, c)], [])
+    point = scan_si.Corner(scan_si.Driver(50, 5), scan_si.Driver(20, 1), 6, 8, 4, 33)
+    case = point.scenario("srclk", route)
+    lines, _ = scan_si._network(route, case)  # noqa: SLF001
+    assert lines[0] == "Rsrc src p0 83"
+    assert {tuple(line.split()[1:]) for line in lines if line.startswith("Cin")} == {
+        ("p1", "0", "8p"),
+        ("p2", "0", "4p"),
+    }
