@@ -45,7 +45,8 @@ Function table (Table 8-1):
   1.35 / 1.8 V (≈ 0.3×VCC → ~0.99 V at 3.3 V). RP2040 and HC outputs
   drive these with margin at 3.3 V.
 - **Input transition-rate limit** (SCLS041J §6.3 Δt/Δv): 1000 / 500 /
-  400 ns/V at VCC = 2 / 4.5 / 6 V, with the standard slow-input
+  400 ns at VCC = 2 / 4.5 / 6 V (table unit ns despite the symbol),
+  with the standard slow-input
   double-clocking footnote — a floated or slow-ramped clock pin
   double-clocks. Chain clock/latch lines are push-pull driven; never
   leave them to RC.
@@ -55,6 +56,8 @@ Function table (Table 8-1):
   `QA`–`QH` (§6.5). The scan plane's loads are CMOS select pins and
   FET gates — microamps.
 - Quiescent ICC ≤ 80 µA (front page); input current ≤ 1 µA. A 12-stage
-  chain is ~1 mA worst case.
+  chain is ~1 mA worst case. SCLS041J §6.5 specifies II at VI = VCC
+  or 0 V, VCC = 6 V. Input capacitance is 3 pF typical and 10 pF
+  maximum per input (SCLS041J §6.5).
 - tpd 13 ns typ (front page) — four orders of magnitude under the
   chain's multi-MHz ceiling; chain speed is a firmware choice.

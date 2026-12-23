@@ -70,6 +70,7 @@ Source (canonical PDF in `datasheets/ADCS7476/`):
 | Shutdown             | 0.5 µA typ (SCLK off), 60 µA typ (SCLK on), @5 V; 1.5 µW @3 V SCLK off            | DS §6.5             |
 | Analog input         | 0…VDD range, ±1 µA leakage, 30 pF input capacitance                               | DS §6.5             |
 | Output coding        | Straight (natural) binary                                                         | DS §6.5             |
+| Digital input        | ±1 µA at VIN = 0 V or VDD, 4 pF max, −40 to +85 °C                                | DS §6.5             |
 | Logic levels         | VIH ≥ 2.4 V; VIL ≤ 0.4 V @3 V; VOH ≥ VDD−0.2; VOL ≤ 0.4 V                         | DS §6.5             |
 
 ## Serial interface — the section firmware is written against
