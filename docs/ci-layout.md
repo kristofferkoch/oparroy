@@ -77,6 +77,38 @@ The broadcast estimate **increases** from 1,416 to 1,446 mm. These are
 placement estimates for that capture. Derive fresh candidates for the
 next design.
 
+## X035 CI placement study
+
+Run `uv run python -m design.x035_full build/x035-ci` in the dev shell.
+Use a dedicated output directory. Regeneration replaces the project,
+board, netlist, reference map and bundled footprints. Open
+`x035-ci-placement.kicad_pro` and enable the Drawings layer for tile
+names. All 628 sites are on the front. The 240 × 180 mm outline and
+fixed J0, T0/J1 and USB connector positions follow the legacy sketch.
+
+[The generator](../design/x035_full.py) combines the [local clusters](#x035-local-placement),
+[peripheral sites](../design/x035_periphery.py) and
+[clock tree](../design/x035_clock.py) with the retained fixture parts.
+Move the supervisor island 17 mm right and 40 mm down as a unit to clear
+the boundary tile. Keep the crystal, QSPI flash and local bypasses in
+their relative positions. Assign ViaC28 to flash pin 8. The auxiliary
+and observe bypasses face pin 16. Revisit stitching after routing.
+
+The layout preserves fixture net names. PA3 and PB4 receive on
+`opa_p` and `opa_p_b`. PB3 and PA2 drive `txa_drv` and `txb_drv`.
+Drop the V003 feedback, divider and supervisor OPA output tap. Keep
+the bypass as a control. Trial PB6 drives the watchdog and PB7 senses
+selection on CI only. Confirm the assignment in firmware before use.
+The data and clock gates share the address lines and expose a test
+enable. The pull-down alone cannot qualify power-loss isolation.
+
+Treat this as a placement study. The V003 power-domain proofs do not
+transfer. Resolve the receiver and unpowered-neighbour limits, debug
+interlock and connector access before release. Run the
+[pre-routing comparison](#before-each-routing-pass) on the completed
+electrical capture. An empty DRC violations list leaves the separate
+unconnected-items report open.
+
 ## X035 local placement
 
 Run `uv run python -m design.x035_array build/x035-placement` in the dev

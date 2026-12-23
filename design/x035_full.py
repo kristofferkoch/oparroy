@@ -1,0 +1,231 @@
+"""Generate an unrouted X035 CI placement study from solved DSL captures."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from dataclasses import replace
+from pathlib import Path
+
+import pcbnew
+
+from design import ci_board, ci_pcb, x035_array, x035_clock, x035_periphery
+from design.ci_tiles import MEASUREMENT_TILE
+from design.x035_core import X035Symbols
+from design.x035_pins import G8R6
+from design.x035_tile import Pose
+from oparroy.dsl import (
+    Circuit,
+    KiCadLibraries,
+    annotate,
+    apply_annotation,
+    emit_netlist,
+    emit_pcb,
+    emit_project,
+    raise_on_errors,
+    solve,
+)
+
+_NAME = "x035-ci-placement"
+_LEGACY = Path(__file__).resolve().parents[1] / "boards/ci"
+# Remove the internal comparator divider, feedback and legacy probe set.
+_REPLACED = {
+    "U1",
+    "C1",
+    "C2",
+    "TP1",
+    "TP2",
+    "TP3",
+    "TP4",
+    "PHY1/Rth1",
+    "PHY1/Rth2",
+    "PHY1/Rfb",
+}
+_PORTS = {
+    "rx_a": "opa_p",
+    "rx_b": "opa_p_b",
+    "tx_a": "txa_drv",
+    "tx_b": "txb_drv",
+    "VDD": "3V3N",
+    "sdi_data": "swio",
+}
+_BAND_TOP = 65
+# Keep the stitching pool clear of the moved timer, buzzer, injection and
+# measurement parts. Re-evaluate return transitions after routing.
+_MOVES: dict[str, Pose] = {
+    "ViaC4": (178, 151, 90),
+    "ViaC9": (82, 139, 90),
+    "ViaC10": (70, 44, 0),
+    "ViaC12": (65, 40, 90),
+    "ViaC17": (211, 81, 90),
+    "ViaC26": (197, 75, 90),
+    "ViaC27": (47, 69, 90),
+    # Dedicate this 100 nF 3V3 bypass to flash pin 8.
+    "ViaC28": (80.65, 88.43, 0),
+}
+_TILES = {f"T{i}" for i in range(8)}
+
+
+def _retain(path: str) -> bool:
+    root, _, local = path.partition("/")
+    if root in _TILES:
+        return local not in _REPLACED and not local.startswith("SL1/")
+    return path != "SWIO/RUR"
+
+
+def _bind(name: str) -> str:
+    tile, _, port = name.partition("_")
+    if tile in _TILES and port not in {"boot", "reset", "sdi_clock"}:
+        return f"{tile}/{_PORTS.get(port, port)}"
+    return name
+
+
+def bind_watchdog(tile: str, wiring: dict[str, str]) -> None:
+    """Reserve the trial watchdog drive and bypass sense leads on CI only."""
+    for pad, net in (
+        ("PB6", "ka" if tile == f"T{MEASUREMENT_TILE}" else "ka#a"),
+        ("PB7", "sel"),
+    ):
+        lead = str(G8R6.pad(pad).pin)
+        if lead in wiring:
+            raise ValueError(f"{tile} already uses {pad}")
+        wiring[lead] = f"{tile}/{net}"
+
+
+def capture(libs: KiCadLibraries) -> Circuit:
+    """Join the physical endpoints without inheriting the V003 safety proofs."""
+    result = Circuit(_NAME, X035Symbols(libs))
+    fixture = ci_board.capture(libs)
+    clusters = x035_array.capture(libs)
+    clock = x035_clock.capture(libs)
+    for source in (fixture, clusters, clock):
+        raise_on_errors(solve(source).issues)
+        for path, part in source.flatten().parts.items():
+            if source is fixture and not _retain(path):
+                continue
+            wiring = {pin.number: pin.net.name for pin in part.pins if pin.net}
+            if source is clusters:
+                wiring = {number: _bind(name) for number, name in wiring.items()}
+                if path.endswith("/CORE/U1"):
+                    tile = path.split("/")[0]
+                    # CI-only trial GPIOs for the watchdog drive and bypass sense.
+                    bind_watchdog(tile, wiring)
+            if path == "SWIO/SW1":
+                wiring["4"] = "sdi_data_tree"
+            if path == "SUP/U1":
+                # The G8R6 has no V003 OPA output on the old supervisor tap.
+                wiring = {n: v for n, v in wiring.items() if v != "T0/opo"}
+            result.layout_part(part, wiring)
+    return result
+
+
+def placement() -> dict[str, Pose]:
+    """Keep fixed connectors and move the supervisor island as a unit."""
+    sites = {
+        **x035_array.placement(),
+        **x035_periphery.placement(),
+        **x035_clock.placement(),
+    }
+    original = pcbnew.LoadBoard(str(_LEGACY / "oparroy-ci.kicad_pcb"))
+    paths = json.loads((_LEGACY / "placement-map.json").read_text())
+    for fp in original.GetFootprints():
+        path = paths[fp.GetReference()]
+        if path in sites or not _retain(path):
+            continue
+        x, y = pcbnew.ToMM(fp.GetPosition())
+        if path.startswith("SUP/") and y < _BAND_TOP:
+            x += 17
+            y += 40
+        sites[path] = (x, y, fp.GetOrientationDegrees())
+    # Pin 16 is the upper right pad for both shift register types.
+    for group in ("AUX0", "AUX1", "AUX2", "OBS0", "OBS1"):
+        x, y, _ = sites[f"PLANE/{group}/U1"]
+        sites[f"PLANE/{group}/C1"] = (x + 5.75, y - 4.445, 0)
+    sites.update(_MOVES)
+    return sites
+
+
+def _guides(board: pcbnew.BOARD) -> None:
+    def label(name: str, x: float, y: float) -> None:
+        text = pcbnew.PCB_TEXT(board)
+        text.SetLayer(pcbnew.Dwgs_User)
+        text.SetTextSize(pcbnew.VECTOR2I_MM(1.5, 1.5))
+        text.SetTextThickness(pcbnew.FromMM(0.25))
+        text.SetText(name)
+        text.SetPosition(pcbnew.VECTOR2I_MM(x, y))
+        board.Add(text)
+
+    for tile in range(8):
+        x, y, _ = x035_array.placement()[f"T{tile}/CORE/U1"]
+        box = pcbnew.PCB_SHAPE(board)
+        box.SetShape(pcbnew.SHAPE_T_RECT)
+        box.SetLayer(pcbnew.Dwgs_User)
+        box.SetWidth(pcbnew.FromMM(0.1))
+        box.SetStart(pcbnew.VECTOR2I_MM(x - 27.5, y - 27.5))
+        box.SetEnd(pcbnew.VECTOR2I_MM(x + 27.5, y + 27.5))
+        board.Add(box)
+        role = "INPUT" if tile in ci_board.INPUT_TILES else "OUTPUT"
+        if tile == MEASUREMENT_TILE:
+            role = "MEASUREMENT"
+        if tile == 0:
+            role = "BOUNDARY"
+        label(f"T{tile}  /  {role}", x, 5 if y < _BAND_TOP else 175)
+    label("RP2040", 62, 106)
+    label("SDI", 106, 106)
+    label("UART", 144, 106)
+    label("SCAN", 211, 106)
+
+
+def bundle_libraries(directory: Path, full: Circuit) -> None:
+    """Bundle only the land patterns used, so DRC works without global tables."""
+    footprints = {str(part.footprint) for part in full.parts.values()}
+    entries = [
+        f'  (lib (name "{lib}") (type "KiCad") '
+        f'(uri "${{KIPRJMOD}}/footprints/{lib}.pretty") (options "") (descr ""))'
+        for lib in sorted({name.split(":")[0] for name in footprints})
+    ]
+    table = directory / "fp-lib-table"
+    content = "(fp_lib_table\n  (version 7)\n" + "\n".join(entries) + "\n)\n"
+    if table.exists() and table.read_text() != content:
+        raise FileExistsError(f"Use a separate placement directory to preserve {table}")
+    table.write_text(content)
+    for name in sorted(footprints):
+        lib, item = name.split(":")
+        source = x035_array.library_path(lib) / f"{item}.kicad_mod"
+        dest = directory / "footprints" / source.parent.name / source.name
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(source, dest)
+
+
+def generate(directory: Path) -> Path:
+    """Emit the editable KiCad sketch and a matching capture path index."""
+    full = capture(KiCadLibraries.from_env())
+    refs = annotate(full)
+    annotated = apply_annotation(full, refs)
+    base = ci_pcb.spec()
+    classes = tuple(
+        replace(c, nets=tuple(n for n in c.nets if n in full.nets))
+        for c in base.net_classes
+    )
+    spec = replace(base, name=_NAME, net_classes=classes)
+    directory.mkdir(exist_ok=True, parents=True)
+    bundle_libraries(directory, full)
+    path = directory / f"{_NAME}.kicad_pcb"
+    path.with_suffix(".net").write_text(emit_netlist(annotated))
+    path.with_suffix(".json").write_text(ci_board.placement_map_json(annotated))
+    path.with_suffix(".kicad_pro").write_text(emit_project(spec))
+    path.write_text(emit_pcb(spec))
+    board = pcbnew.LoadBoard(str(path))
+    x035_array.outline(board)
+    _guides(board)
+    x035_array.populate(board, full, refs.refs, placement())
+    if not pcbnew.SaveBoard(str(path), board):
+        raise OSError(path)
+    return path
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    generate(parser.parse_args().directory)
