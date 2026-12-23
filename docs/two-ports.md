@@ -309,6 +309,9 @@ does not cover 3.3 V and the model omits clamps, adjacent traffic,
 component extremes and pattern history. Keep the 3 m eye open for
 verification with the final driver and protection network.
 
+See the [stocked optical receiver screen](x035-optical-parts.md)
+for drive limits with independent current loops.
+
 ## What carries over
 
 Keep the cable, one supervisor with two origins, scan injection,
