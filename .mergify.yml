@@ -17,7 +17,6 @@
 # while Mergify tests the combined changes on a separate branch.
 
 merge_queue:
-  mode: serial
   max_parallel_checks: 3
 
 queue_rules:
