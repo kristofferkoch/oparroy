@@ -30,8 +30,8 @@ infrastructure, by contrast, may cost freely.
 - **Supervisor — RP2040**. Reuse fault injection and measurement
   tooling. Replace the single-wire programming path for X035 tiles.
 - **PHY** — qualify the cable interface, clock training and fault
-  containment on a small two-link fixture. Line coding and external
-  bypass remain open.
+  containment on the eight-tile CI board. Fabricate it first, then
+  build product-form nodes after bring-up.
 - **Segment interconnect** ([DESIGN.md §2.1](DESIGN.md#21-ring-power-rail), [§3](DESIGN.md#3-ring-topology-and-bypass)): 2x5-pin IDC
   connectors (2.54 mm box headers on 3M 3365/10 ribbon) carry both
   counter-rotating data rings plus power — a single 3.3 V
