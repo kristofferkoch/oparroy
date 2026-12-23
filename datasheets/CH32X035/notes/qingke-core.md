@@ -58,3 +58,37 @@ clears bits in CSR 0x800. The synchronization rule also applies to
 a global mask via mstatus. Keep the barrier before stack and vector
 changes. Request Zifencei explicitly from assemblers that split it
 out of the base ISA.
+
+## V4C execution and traps
+
+- [PM](facts.md) Table 1-1 assigns V4C RV32IMAC, the XW extension,
+  a three-stage pipeline, four VTF channels and four PMP regions.
+  Use two hardware stack levels and two nesting levels on X035.
+  The family maximum of three hardware frames in PM §3.4 includes V4F.
+  Hardware stacking saves 16 integer caller-saved registers in private
+  storage. The software stack still needs room for the handler body.
+- PM §§8.1, 8.3 identify CSR 0x800 as gintenr. It mirrors MIE and
+  MPIE in mstatus. The [SDK header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Core/core_riscv.h)
+  clears both with 0x88. Clearing only mstatus.MIE masks normal
+  interrupts without changing the saved enable. Neither operation
+  masks NMI or synchronous exceptions.
+- Inspect mcause and mepc together. For an interrupt, mcause bit 31
+  is set and mepc identifies the next instruction. A synchronous fault
+  records the faulting PC. Returning blindly can repeat the fault.
+  A compressed breakpoint occupies two bytes, a full ebreak four
+  (PM §2.2). The [SDK fault example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/PMP/PMP/User/ch32x035_it.c)
+  prints both registers. The smoke trap parks without returning.
+- PM §3.3 gives smaller priority numbers precedence. The
+  [SDK priority helper](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Core/core_riscv.h) writes a byte
+  to IPRIOR directly. Apply the [implemented priority bits](exti-pfic.md)
+  before comparing priorities.
+
+## Protection regions
+
+PM §§4.1–4.3 pack four region controls into pmpcfg0. Each byte
+selects read, write and execute in bits 0–2, addressing mode in
+bits 4:3 and lock in bit 7. OFF, TOR, NA4 and NAPOT encode 0–3.
+The [SDK PMP example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/PMP/PMP/User/main.c)
+sets the address CSRs before pmpcfg0. Its TOR case uses the
+preceding address register for the lower boundary when the entry
+index is nonzero. Check adjacent entries together.

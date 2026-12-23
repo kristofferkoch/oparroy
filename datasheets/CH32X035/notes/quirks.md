@@ -29,8 +29,8 @@
   The smoke image jumps from zero to +4. Its success cannot
   distinguish the two entry addresses.
 - The same startup writes 0x1F to CSR 0xBC0 for pipelining and
-  prediction. RM §7.5.3 documents only INTSYSCR and MTVEC.
-  Keep this unverified tuning out of minimal startup.
+  prediction. [PM](facts.md) §8.3 names corecfgr but gives no
+  bit breakdown for that value. Keep it out of minimal startup.
 - RM §3.4.2 requires prefetch for divisors greater than one.
   RM §20.3.1 describes only latency in FLASH_ACTLR and the
   [SDK clock setup](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/USART/USART_DMA/User/system_ch32x035.c)
@@ -214,3 +214,23 @@
   reports a negative receive count. The [driver change](https://github.com/openwch/arduino_core_ch32/pull/284)
   uses interrupt buffering. Inspect USART status and receive progress
   directly when reproducing dropped bytes on the DMA path.
+
+## SDK examples and board ports
+
+- [WCH #8](https://github.com/openwch/ch32x035/issues/8#issuecomment-1855076621)
+  discusses PC18/19 on G8U6. Disabling SDI does not make an
+  alternate output follow the GPIO latch. The [GPIO header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_gpio.h)
+  distinguishes Out_PP from AF_PP. Leave both debug pins alone on G8R6.
+- [WCH #27](https://github.com/openwch/ch32x035/issues/27) flags
+  I2C_Send7bitAddress. The [EEPROM example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/I2C/I2C_EEPROM/User/main.c)
+  passes 0xA0 for a write. The [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_i2c.c)
+  edits bit 0 without shifting. Check the byte on the wire against
+  the [address convention](i2c.md) when updating SDK versions.
+- [WCH #16](https://github.com/openwch/ch32x035/issues/16) reports
+  V203 files in an X035 C++ example tree. Check the actual device
+  header and linker ranges against the [memory map](facts.md#memory-map)
+  before reusing project files. This is a historical report.
+- The [PMP example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/PMP/PMP/User/main.c) shifts one control byte
+  into pmp_mode and writes the entire pmpcfg0 CSR. It does not
+  preserve the other unlocked entries. Review the full register
+  image when composing regions (PM §4.2).
