@@ -23,6 +23,20 @@ selects 48 MHz HSI. Calibrated accuracy is −1.7 to +1.6% over 0–70 °C
 and −2.6 to +2.2% over −40–85 °C (DS0 Table 3-9). The SDK example
 does not establish a cable or independent oscillator margin.
 
+## Optional C8T6 evaluation board
+
+The [WCH schematic](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/PUB/CH32X035SCH.pdf) (sheet 4) and
+[C8T-R0 PCB](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/PUB/SCHPCB/CH32X035C8T-R0/CH32X035C-R0.kicad_pcb)
+agree on these 2.54 mm header pads. Check the revision and labels first.
+
+- Connect WCH-LinkE data to P2.6 (PC18), clock to P2.8 (PC19) and
+  ground to P2.4. Use one target supply.
+- For the SDK USART DMA example above, jumper P1.22 (PA2) to P2.18
+  (PB4) and P2.19 (PB3) to P1.26 (PA3). Use short wires.
+- This checks programming and both UARTs on one clock. It cannot
+  establish G8R6 package wiring, clock acquisition between nodes or
+  cable behaviour. Exercise those on the eight-tile board.
+
 ## Power and disconnected neighbours
 
 [DS0](facts.md) Table 3-1 limits VIN to −0.3 through VDD + 0.3 V.
