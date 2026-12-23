@@ -181,7 +181,7 @@ state is **constructed by discipline**, and *that discipline* is the
 equivalence proof's reset-level input:
 
 1. **`/OE` pulled up.** All eleven 595s share a 1 kΩ pull-up to
-   `3V3`. A high level disables their outputs (SCLS041J Table 8-1).
+   `3V3`. A high level [disables their outputs](../datasheets/74HC595/notes/facts.md#input-limits).
    The [release check](ci-reset.md#release-corners) covers the
    settled rail and a passive release from low. Verify the supply
    ramp and supervisor-only reset separately before relying on Hi-Z.
@@ -318,10 +318,12 @@ capture spends no chain bits.
   (instrumented-ci.md §8). 74HCT is unnecessary (nothing here is
   5 V-driven); 74LVC595/165 would work but split the BOM across rarer
   listings for no gain.
-- **Clock/latch lines are push-pull always** — the HC Δt/Δv limit
-  (≤ 500 ns/V at 4.5 V; slow-input double-clocking footnote) forbids
-  RC-graded edges on SRCLK/COMMIT. The only RC in the design is on
-  `/OE`, which is a level, not a clock.
+- **Drive the clock and latch lines push-pull.** The fitted
+  [Nexperia 595](../datasheets/74HC595/notes/facts.md#input-limits)
+  specifies 139 ns/V at 4.5 V. The
+  [TI 595](../datasheets/SN74HC595/notes/facts.md#facts-that-shape-the-scan-plane)
+  gives a 500 ns transition time at that supply. Check the passive
+  [enable release](ci-reset.md#release-corners) separately.
 - **Decoupling:** one 100 nF per stage from the board's C0603 bin;
   quiescent draw of the full plane ≈ 1 mA worst case (13 × 80 µA) —
   noise in the §2.1 rail budget.
