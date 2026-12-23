@@ -1,8 +1,9 @@
-# Two-port node decision experiment
+# X035 two-port qualification
 
-Keep the [V003 baseline](../DESIGN.md#5-mcu-platform) as a control.
-Prototype the CH32X035G8R6 with a left USART2 and a right USART3. Decide
-the topology, receiver and MCU separately. The [package and SDK study](https://github.com/kristofferkoch/oparroy/pull/169)
+The [node MCU is CH32X035](../DESIGN.md#5-mcu-platform). Use the
+G8R6 with left USART2 and right USART3 for the first prototype.
+Qualify the topology, line coding and receiver separately.
+The [package and SDK study](https://github.com/kristofferkoch/oparroy/pull/169)
 covers the G8R6 pins, power limits and cable model. Reproduce the screens
 below with `uv run pytest -q tests/test_two_ports.py`.
 
@@ -262,7 +263,7 @@ measurement chain, fault scripts, IDs, status indicators, host tooling,
 DSL and verification discipline. Preserve the V003 implementation for
 comparison. Rework the node symbol and pin budget, startup and linker
 map, peripheral drivers, timing checks, debug fan-out, power-domain
-checks, board placement and CI fixtures if the G8R6 wins. The CI board
+checks, board placement and CI fixtures for the G8R6. The CI board
 can emulate broken spans. Its single-wire programming tree and V003
 tiles cannot qualify a two-wire X035 board. Build a small two-link
 fixture before funding a full layout change.
