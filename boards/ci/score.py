@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, cast
 
 import pcbnew
 
-from boards.ci.copper import copper_issues
+from boards.ci.copper import copper_issues, stitching_issues
 from boards.ci.coupling import coupling_issues
 from boards.ci.emc import screen
 from boards.ci.freeroute import ConservativeRouting, RouteError, route, router_options
@@ -268,7 +268,8 @@ def _score(output: Path, source: Path) -> dict[str, object]:
         "filled_area_mm2": areas,
         "plane_issues": plane_issues,
         "return_paths": screen(loaded, rules),
-        "copper_issues": copper_issues(loaded),
+        "copper_issues": copper_issues(loaded)
+        + stitching_issues(loaded, rules.stitching_capacitors),
         "coupling_issues": coupling_issues(loaded),
         "measurement_issues": measurement_issues(loaded),
         "vias": len(board.vias),

@@ -8,7 +8,7 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 
-from boards.ci.copper import copper_issues, outer_lobes  # noqa: E402
+from boards.ci.copper import copper_issues, outer_lobes, stitching_issues  # noqa: E402
 
 _SOURCE = Path(__file__).parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 _MM = pcbnew.FromMM
@@ -106,3 +106,21 @@ def test_outer_neck_requires_local_stitches(filled: Path) -> None:
             assert any("B.Cu GND" in issue for issue in copper_issues(board))
     assert not outer_lobes(board)
     assert not copper_issues(board)
+
+
+@pytest.mark.parametrize("net", ["3V3", "GND"])
+def test_stitching_capacitor_needs_both_escapes(filled: Path, net: str) -> None:
+    board = pcbnew.LoadBoard(str(filled))
+    refs = ("C99",)
+    assert not stitching_issues(board, refs)
+    cap = board.FindFootprintByReference("C99")
+    pad = next(pad for pad in cap.Pads() if pad.GetNetname() == net)
+    track = next(
+        item
+        for item in board.GetTracks()
+        if item.GetNetname() == net and item.GetStart() == pad.GetPosition()
+    )
+    board.Remove(track)
+    assert stitching_issues(board, refs) == [
+        f"C99.{pad.GetNumber()} needs a direct ≤1.5 mm escape to {net}"
+    ]

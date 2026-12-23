@@ -203,6 +203,49 @@ def outer_lobes(board: pcbnew.BOARD) -> list[tuple[int, pcbnew.SHAPE_POLY_SET]]:
     return result
 
 
+def stitching_issues(board: pcbnew.BOARD, references: tuple[str, ...]) -> list[str]:
+    """Require both stitching lands to reach their actual reference fills."""
+    planes = {"GND": pcbnew.In1_Cu, "3V3": pcbnew.In2_Cu}
+    fills = {net: _plane(board, layer, net) for net, layer in planes.items()}
+    vias = set()
+    links = []
+    for item in board.GetTracks():
+        net = item.GetNetname()
+        if net not in planes or not item.IsOnLayer(pcbnew.F_Cu):
+            continue
+        if isinstance(item, pcbnew.PCB_VIA):
+            if item.IsOnLayer(planes[net]) and fills[net].Contains(item.GetPosition()):
+                vias.add((net, _xy(item.GetPosition())))
+        elif not isinstance(item, pcbnew.PCB_ARC) and item.GetLength() <= _MM(1.5):
+            links.append((net, _xy(item.GetStart()), _xy(item.GetEnd())))
+    served = {
+        (net, origin)
+        for net, a, b in links
+        for origin, end in ((a, b), (b, a))
+        if (net, end) in vias
+    }
+    issues = []
+    for ref in references:
+        cap = board.FindFootprintByReference(ref)
+        pads = list(cap.Pads()) if cap else []
+        if sorted(pad.GetNetname() for pad in pads) != ["3V3", "GND"]:
+            issues.append(f"{ref} needs 3V3 and GND lands")
+            continue
+        for pad in pads:
+            net = pad.GetNetname()
+            # KiCad's mm conversion can truncate a pad centre by 1 nm.
+            x, y = _xy(pad.GetPosition())
+            if not any(
+                (net, (x + dx, y + dy)) in served
+                for dx in (-1, 0, 1)
+                for dy in (-1, 0, 1)
+            ):
+                issues.append(
+                    f"{ref}.{pad.GetNumber()} needs a direct ≤1.5 mm escape to {net}"
+                )
+    return issues
+
+
 def copper_issues(board: pcbnew.BOARD) -> list[str]:
     """Check fixed TVS escapes and screen plane necks on a refilled CI board."""
     gnd = _plane(board, pcbnew.In1_Cu, "GND")
