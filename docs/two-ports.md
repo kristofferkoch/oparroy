@@ -179,6 +179,35 @@ latch indication and a matching map. Discard incomplete, expired or
 superseded state. A missing marker on one branch can still split the
 update. Measure both branches together and specify failure semantics.
 
+## Intermittent contacts
+
+The [two-port experiment](../tests/test_two_ports.py) tries one
+supervisor rule. On a missed round trip, stop writes. Probe from both
+ends. Shorten each eligible prefix immediately and admit longer paths
+only after three consecutive identical **pairs** of inventories.
+Compare the final staging probes with the actual observation, even
+when a longer path remains on hold. These probes assume fixed physical
+order and complete round trips within a quiet discovery interval.
+
+- One flapping span keeps the same split even with two good samples
+  between failures. All eight nodes remain eligible. One directed
+  open suffices to invalidate a round trip.
+- Alternate cuts at gaps *i* and *j* with *i < j*. The conservative
+  map withholds nodes *i + 1* through *j* indefinitely despite each
+  snapshot having only one cut. Adjacent flaps cost one reachable
+  node. Alternating the end cables can withhold all eight.
+- Three stable snapshots recover the best split even if one cut
+  persists. Budget another quiet stage and verification before writes.
+  Unstable staging gives no wall-clock recovery bound.
+- Lost acknowledgement leaves a write uncertain through reassignment.
+  The replay test preserves an absolute setpoint but a repeated toggle
+  undoes the original effect. A new parent cannot resolve that ambiguity.
+
+Three probes are an experimental threshold. Compare availability
+against measured flap durations before adopting it. This model assumes
+independent receivers and excludes the time to detect silence, drain,
+probe and stage. It does not prove electrical isolation or bypass.
+
 ## Electrical veto
 
 The X035 input absolute maximum is VDD + 0.3 V (WCH DS0 v2.3 Table 3-1).
