@@ -21,9 +21,10 @@ is the equivalence proof's `reset_levels` input.
 The §5 SWIO/debug trees: two 8:1 binary trees of SN74LVC1G3157 ganged
 to the SWIO_A2..A0 select bits (bit weight = node address, one bit per
 tree level). ``SwioTree`` carries the §5 pull-up placement — per-leaf
-10 kΩ to the leaf's own `3V3N` (a ``rail`` port per leaf, so a
-power-cut node has no back-feed path), 4.7 kΩ at the root to the
-always rail; ``DebugTree`` is the same topology bare — its leaves are
+10 kΩ to the leaf's own `3V3N` and 4.7 kΩ to always-on 3V3 at the
+root. A selected cut tile can draw current through both resistors
+(docs/scan-plane.md#swio-power-sweep).
+``DebugTree`` is the same topology bare — its leaves are
 actively driven push-pull, and a selected dead node reads as garbage,
 which the emit-and-forget contract tolerates (§5).
 
@@ -311,8 +312,7 @@ def _capture_tree(circuit: Circuit, *, leaf_pullups: bool) -> None:
             ),
         )
     if leaf_pullups:
-        # §5: per-leaf 10 kΩ to the leaf's own 3V3N (no back-feed into
-        # a power-cut node), 4.7 kΩ at the root to the always rail.
+        # The always-on root pull-up feeds whichever leaf is selected.
         for index, leaf in enumerate(leaves):
             rail = circuit.port(f"rail{index}")
             circuit.power_domain(rail, kind=PowerDomainKind.SWITCHED)

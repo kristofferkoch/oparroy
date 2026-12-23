@@ -284,6 +284,36 @@ SWIO(RP2040) ─┬─ SW ──────┬─ SW ────────�
   reads as garbage, which the emit-and-forget contract already
   tolerates.
 
+### SWIO power sweep
+
+Run `uv run pytest -q tests/test_ci_swio.py`. The
+[path check](../tests/test_ci_swio.py) follows the captured 3157
+throws from GPIO12 to PD1. It checks both pull-up rails, all eight
+addresses and all 256 powered-tile masks. With ideal switches,
+a deselected cut leaf has no path to the root. In 1,024 of the
+2,048 cases the selected tile is off. All eight addresses still feed
+a cut tile with every tile off.
+
+Hold the cut rail at zero and omit clamps and GPIO bias. A released
+root supplies 224 µA through both pull-ups. An ideal driver stuck
+at 3.3 V bypasses R88 and supplies 330 µA through the leaf pull-up.
+Neither value bounds PD1 current. The driven path to the pad passes
+through switches alone. Resolve clamp behavior, off leakage and rail
+decay with the fitted parts before relying on isolation.
+
+Power only the old and new targets. Let each changed select bit move
+once in arbitrary order. Of 120 orders across 56 directed address
+changes, 96 visit a cut tile. For example, 011 → 100 can pass through
+111 and 101. Even a released root retains its pull-up. This exercise
+gives possible paths only. It omits switch overlap, charge injection
+and dwell times.
+
+With a powered leaf, the [TI capacitance estimate](../datasheets/SN74LVC1G3157/notes/facts.md#facts-that-shape-the-bypass-design)
+gives 166 ns for the passive time constant. Adding a hypothetical
+50 pF brings it to 326 ns. Verify both directions with the fitted
+UMW parts, routed loads and receiver thresholds before setting a
+turnaround interval.
+
 ## 6. RP2040 interface
 
 Five pins (feeds the supervisor pin budget):
