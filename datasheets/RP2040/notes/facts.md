@@ -44,5 +44,5 @@ the flash-specific DNF on the QSPI_SS pull-up.
 
 The Pico carrier chapters (AN §3), the rest of the RP2040 datasheet
 proper (peripherals, bootrom, XOSC/PLL details, IO banks, electrical
-specs beyond §5.5.2/§5.5.3.1). Extract per-topic files here as tasks
+specs beyond §5.5.2/§5.5.3.1 and the GPIO limits in [pinout.md](pinout.md#reset-bias-and-gpio-current)). Extract per-topic files here as tasks
 touch them.

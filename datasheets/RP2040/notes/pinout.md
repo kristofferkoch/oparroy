@@ -157,3 +157,19 @@ F8/F9 below; "—" = no function. GPIO26–29 are also ADC inputs
 SWCLK = pad 24, SWD = pad 25, both fault-tolerant, pull-up at reset
 (DS §5.5.2.2 Table 618). SWD gives debug access to both cores and
 code download (DS §1.4.2 Table 1).
+
+## Reset bias and GPIO current
+
+- GPIO pull-down and pull-up resistance are each 50–80 kΩ. Pin input
+  leakage is at most 1 µA (DS §5.5.3.4 Table 625).
+- At 3.3 V IOVDD the pad guarantees VOL ≤ 0.5 V at the selected
+  2, 4, 8 or 12 mA drive current. The GPIO and QSPI bank has separate
+  50 mA aggregate source and sink limits (DS §5.5.3.4 Table 625,
+  §5.5.3.5). The typical curves in Figure 171 do not bound VOL at
+  lighter loads.
+- Cross-check against the Pico SDK 2.2.0
+  [pad registers](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h)
+  confirms GPIO1 and GPIO22 reset with PDE = 1, PUE = 0 and DRIVE = 1
+  (4 mA), consistent with the pull direction in DS §1.4.2 Table 1.
+  [gpio_set_pulls](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/gpio.c)
+  writes only PDE and PUE. The electrical bounds come from Table 625.
