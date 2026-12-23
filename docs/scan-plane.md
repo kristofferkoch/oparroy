@@ -200,35 +200,29 @@ equivalence proof's reset-level input:
 1. **Boot sequence.** The RP2040 powers up with its GPIOs as inputs —
    `/OE` stays pulled high. Firmware shifts the all-zeros control word,
    pulses COMMIT (latching zeros into the storage registers), then
-   drives `/OE` low. The outputs take over from the pull-downs at the
-   same level: no transient fault state exists at any point in the
-   sequence.
+   drives `/OE` low. Check that the outputs take over at the same
+   level as the pull-downs without a transient fault.
 1. **`/SRCLR` tied high.** The zero word shifted in step 3 makes the
    shift-register clear redundant; it is not an RP2040 pin.
 
-Properties this buys:
+Reset assumptions and limits
 
-- **Unpowered-supervisor = plain board.** If the RP2040 never runs
-  (bad flash, held in reset), the board sits in the plain-board state
-  indefinitely — the safe default is the pull-downs', not firmware's.
-- **Proof inputs are static data.** The proof consumes `reset_levels = all-zeros` over the 79-bit map of §3; the discipline above is the
-  hardware argument that all-zeros is what the nets actually see.
-  (This amends the memo's Q2 mechanism — see
-  [docs/instrumentation-equivalence.md](instrumentation-equivalence.md)
-  §4.)
-- **Even the failure mode is safe.** Suppose `/OE` were released with
-  garbage latched: every latched bit pattern is electrically safe
-  (instrumented-ci.md §2's 470 Ω legs), so the worst case is a wrong
-  fault for the microseconds before the zero load — never damage, never
-  a hang.
+- **Supervisor held in reset.** Once the rail settles, the pull-downs
+  select the plain-board state while the 595 outputs remain disabled.
+  The supervisor shares 3V3 with the scan plane.
+- **Static proof inputs.** The [equivalence proof](instrumentation-equivalence.md)
+  consumes `reset_levels = all-zeros` over the 79 used controls.
+  Verify the hardware sequence separately.
+- **Keep outputs disabled until the zero load completes.** The 470 Ω
+  shunt resistors limit their own branch currents. An arbitrary latch
+  pattern can connect a driven SWIO channel to a power-cut tile.
 
-The 165 observe stages need no POR discipline: observe-only, inputs
-only, and a capture at any time defines the register.
+The 165s capture raw watchdog and supply voltages. A capture during a
+threshold crossing can return an indeterminate bit.
 
-The SWIO tree selects power up 000 = tile 0 selected — harmless:
-the RP2040's SWIO pin is an input at reset, deselected nodes idle on
-their pull-ups (§5), and tile 0 is the designated debug DUT anyway
-(instrumented-ci.md §5).
+The selects reset to 000. Tile 0 powers up selected and GPIO12 resets
+as an input with a [pull-down](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current).
+The root pull-up stays connected even when the RP2040 releases the pin.
 
 ## 5. The SWIO flash mux: a 3157 binary tree
 
@@ -260,20 +254,24 @@ SWIO(RP2040) ─┬─ SW ──────┬─ SW ────────�
   3.3 V supply is 50–200 Ω against the tree's ~21 Ω, and it is a new
   BOM line. Also rejected: per-switch control (7 bits) — an 11th 595
   for a multi-select capability nothing uses.
-- **Pull-ups per §6, placed against the tree:** per-node 10 kΩ on each
-  leaf port's target side — to the node's **`3V3N`** domain, not the
-  always rail, so a power-cut node has no back-feed path through its
-  SWIO pull-up (a selected-then-cut leaf would otherwise leak
-  ≈ 0.33 mA into the dead rail; bounded, but free to avoid). The 4.7 kΩ
-  common-port pull-up sits at the tree root. The tree adds
-  ≈ 3 × 17.3 pF on-path capacitance to the common net — inside the
-  §6 rise-time budget the common pull-up already owns, and covered by
-  the §6 flash-fan-out bench checks (deselected-port noise margin, SDI
-  false-trigger recovery), unchanged.
-- **Flash pairing.** `PWR` doubles as the flash-power control
-  (instrumented-ci.md §3): the harness powers a node and selects its
-  leaf under the same transaction discipline; live SWIO debugging parks
-  the tree on tile 0 for the GDB session (§6).
+- **Selected-leaf backfeed.** Each 10 kΩ leaf pull-up returns to its
+  tile's switched `3V3N`. With address 000, the always-on 3V3 rail
+  feeds R88 (4.7 kΩ), U30, U31, U33 and R80 (10 kΩ) into tile 0.
+  Holding its rail at zero gives about 224 µA through the resistors
+  alone at 3.3 V, ignoring switch resistance, GPIO bias and PD1 clamps.
+  Every address selects a leaf. Cutting all eight tiles leaves one
+  connected to the root.
+- **Flash pairing.** Release GPIO12 before changing address or power.
+  Drive only after the selected tile powers up and the switches settle.
+  GPIO12 has no series limiting resistor to the selected PD1. Check
+  clamp current and rail decay with the root released before relying
+  on a power cycle for brick recovery.
+- **Turnaround.** The [TI switch estimate](../datasheets/SN74LVC1G3157/notes/facts.md#facts-that-shape-the-bypass-design)
+  adds 3 × 17.3 pF typical. With the external pull-ups in parallel
+  on a powered tile, that capacitance alone gives a 166 ns time
+  constant. Check the fitted UMW switches, routed capacitance and
+  receiver thresholds against the [SWIO pulse windows](../datasheets/CH32V003/notes/sdi-debug.md#wire-protocol-qdm-ch2)
+  in both directions.
 - **Debug return tree (DESIGN.md §6).** A second 8:1 tree of the same
   stocked 3157 line gangs to `SWIO_A2`/`A1`/`A0` — the debug
   collection point is always the flash-selected node, which is exactly
@@ -327,6 +325,12 @@ capture spends no chain bits.
 - **Decoupling:** one 100 nF per stage from the board's C0603 bin;
   quiescent draw of the full plane ≈ 1 mA worst case (13 × 80 µA) —
   noise in the §2.1 rail budget.
+- **Slow observe inputs.** U11.11 reads tile 0's raw `sel` upstream of
+  the optional U45 Schmitt buffer. R108 and C33 give a nominal 470 µs
+  time constant. An unloaded decay from 0.7 to 0.3 times VCC takes
+  about 398 µs. U11.12 sees the switched rail, which can linger near a
+  threshold under backfeed. Check all 16 inputs against the fitted
+  165's transition limits even when firmware delays capture.
 - **Part picks (inventory-driven, §6):** SOIC-16, HC. Queried
   2026-10-15 against JLCPCB's live parts search:
   **74HC595 = Nexperia 74HC595D,118 (C5947) — Basic tier, $0.1132 @1,
@@ -434,11 +438,13 @@ fitted Nexperia timing, driver and receiver limits before release.
 
 On top of instrumented-ci.md §10's list:
 
-- **POR discipline:** power the board with the RP2040 held in reset —
-  every control line sits at pull-down zero (plain board), no injector
-  engages, all tiles powered. Then release and confirm the zero-load →
-  `/OE`-low sequence never transits a fault state (boundary-node taps
-  watch `opa_p`/`TX_A#b` through boot).
+- **Do not ground RUN on this board.** U28.26 ties directly to 3V3.
+  Pulling it low shorts the shared supply. For normal power-up, use
+  external probes to check that the controls stay low, all tiles
+  receive power and `/OE` stays high through the zero load. Check
+  independent reset only after verifying [RUN isolation](../datasheets/RP2040/notes/flash-crystal.md#reset-run-and-bootsel-wiring)
+  from 3V3. Then hold RUN low with the tiles powered and repeat the
+  checks on release.
 - **Observe round-trip:** commit a known fault pattern, read back the
   expected `sel`/`3V3N` word two transactions later, per tile, with a
   settling interval before the second capture.
