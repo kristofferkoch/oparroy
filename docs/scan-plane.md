@@ -354,6 +354,22 @@ and COMMIT each drive 13 stages. Check the
 [routed edge screen](#routed-edge-screen) before choosing the output
 drive, slew and sample phase.
 
+For X035 CI, call
+[`supervisor::select_slow_scan_edges()`](../firmware/supervisor/scan_pads.hpp)
+after the RP2040 pads leave reset and before enabling SRCLK or COMMIT.
+Keep the outputs disabled while configuring them. The helper restores
+[slow slew](../datasheets/RP2040/notes/pinout.md#scan-output-slew)
+on GPIO18 and GPIO21 without changing drive strength. The supervisor
+startup image still needs to call it.
+
+With no added series resistance on board `6d48b19615d7`, sweep 20/50 Ω
+supervisor sources and independent 4/8 pF loads on each register family.
+At 2, 3 and 4 ns ramps, SRCLK recrosses in 4, 1 and 0 of eight cases.
+COMMIT recrosses in 3, 0 and 0. Check both edges at U37 and the
+[receivers](ci-layout.md#x035-clock-and-latch-distribution). Measure
+the actual slew and check setup and hold before selecting drive current.
+The pad setting alone cannot establish the simulated ramp.
+
 Outside this plane, three more supervisor pins serve the measurement
 tile (instrumented-ci.md §12): `adc_sdata`/`adc_cs`/`adc_sclk` on
 GPIO0/1/2 — all SPI0-capable pads — reached through taps P1–P3. Burst

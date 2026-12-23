@@ -173,3 +173,20 @@ code download (DS §1.4.2 Table 1).
   (4 mA), consistent with the pull direction in DS §1.4.2 Table 1.
   [gpio_set_pulls](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/gpio.c)
   writes only PDE and PUE. The electrical bounds come from Table 625.
+
+## Scan output slew
+
+PADS_BANK0 starts at `0x4001c000`. GPIO n uses offset `4 + 4n`.
+GPIO18 (SRCLK) and GPIO21 (COMMIT) use offsets `0x4c` and `0x58`.
+Bit 0, SLEWFAST, resets to 0 (slow). A 1 selects fast. DRIVE is
+independent at bits 5:4 and resets to 1 (4 mA). Write mask 1 through
+the atomic clear alias at +0x3000 to restore slow slew without changing
+drive, pulls or input/output enables (DS §2.19.6.3, Table 341 and
+DS §2.1.2). Slow selects a pad mode. It does not specify a ramp time
+for the loaded scan tree.
+
+Pico SDK 2.2.0 agrees on the [base and alias](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2040/hardware_regs/include/hardware/regs/addressmap.h)
+and [offsets and masks](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h).
+[GPIO_SLEW_RATE_SLOW](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/include/hardware/gpio.h)
+is zero. [gpio_set_slew_rate](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/gpio.c)
+uses a masked write to SLEWFAST only.
