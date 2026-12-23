@@ -126,3 +126,23 @@ Verify the drill plots and mechanical fit separately.
   the actual part number, side, centroid, pin 1 and polarity. Review both
   the fitted and unassembled lists after any component or rotation change.
   [JLCPCB placement confirmation](https://jlcpcb.com/help/article/how-to-check-and-confirm-parts-placement-before-assembly).
+
+## Economic PCBA
+
+The [X035 placement test](../tests/test_x035_full.py) checks the single
+board against [JLCPCB's Economic limits](https://jlcpcb.com/capabilities/pcb-assembly-capabilities).
+It reads the outline, four copper layers, 1.6 mm thickness, front
+placement, visible references and paste lands from the generated board.
+It checks the chip package families in this design against the 0402
+minimum and measures lead pitch from pad centres. The RP2040 sits at
+the 0.4 mm limit. Review any new package family before use.
+
+The [X035 source](https://jlcpcb.com/partdetail/WCH_Jiangsu_Qin_Heng-CH32X035G8R6/C49118551)
+is Extended. The board has 556 assembler placements, including eight
+X035s. Hand fit J1, J3 and RV1 through RV4. Leave DNPs, test pads
+and mounting holes out of the assembly files.
+
+Select five single boards, standard stackup, green mask and ENIG in
+checkout. Confirm stock, component eligibility and orientation in the
+assembly preview. Keep the legacy quote exporter tied to its own map
+until an X035 export passes the fabrication review.

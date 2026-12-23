@@ -1,8 +1,11 @@
 """Read the saved board back, including the handoff from the old fixture."""
 
 import json
+import math
 import shutil
 import subprocess
+from dataclasses import replace
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -11,9 +14,11 @@ from oparroy.dsl import (
     Board,
     Circuit,
     EdgeKind,
+    Footprint,
     KiCadLibraries,
     LayoutRules,
     Point,
+    Tier,
     annotation_from_pcb,
     check_layout,
     parse_board,
@@ -21,7 +26,7 @@ from oparroy.dsl import (
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order  # noqa: E402
-from design import x035_array, x035_full  # noqa: E402
+from design import ci_dfm, ci_quote, x035_array, x035_full  # noqa: E402
 
 _COUNT = 634
 
@@ -150,6 +155,9 @@ def _check_mechanics(board: Board, path: Path) -> None:
         Point(x, y) for x in (6, 120, 234) for y in (6, 174)
     }
     loaded = pcbnew.LoadBoard(str(path))
+    _check_economic(board, loaded)
+    assert len(ci_dfm.legend_review(loaded)) == 1
+    _challenge_assembly(board, loaded)
     zones = {z.GetZoneName(): z for z in loaded.Zones() if z.GetIsRuleArea()}
     for ref, hole in holes.items():
         (pad,) = hole.pads
@@ -170,3 +178,59 @@ def _check_mechanics(board: Board, path: Path) -> None:
             for f in loaded.GetFootprints()
             if f.GetBoundingBox(False, False).Intersects(box)  # noqa: FBT003
         ] == [ref]
+
+
+def _check_economic(board: Board, loaded: pcbnew.BOARD) -> None:
+    """Single-board, four-layer order in docs/ci-quote.md#economic-pcba."""
+    edges = [e for e in board.edges if e.layer == "Edge.Cuts"]
+    points = [pt for e in edges for pt in (e.start, e.mid, e.end) if pt]
+    xs, ys = [pt.x for pt in points], [pt.y for pt in points]
+    short, long = sorted((max(xs) - min(xs), max(ys) - min(ys)))
+    assert 10 <= short <= 470  # noqa: PLR2004 — single PCB, mm
+    assert long <= 500  # noqa: PLR2004 — single PCB, mm
+    assert len(board.copper_layers) == 4  # noqa: PLR2004 — selected stack
+    assert board.thickness_mm == 1.6  # noqa: PLR2004 — green ENIG option
+    hand = set()
+    for fp in board.footprints:
+        if fp.lib.startswith("MountingHole:"):
+            continue
+        assert fp.layer == "F.Cu"
+        assert any(t.text == fp.ref and t.layer == "F.SilkS" for t in fp.texts), fp.ref
+        if fp.dnp or fp.lib.startswith("TestPoint:"):
+            continue
+        part = loaded.FindFootprintByReference(fp.ref)
+        source = ci_quote.source_for(part.GetValue(), fp.lib)
+        if source.tier == Tier.NONE:
+            hand.add(fp.ref)
+            continue
+        assert source.tier in (Tier.BASIC, Tier.EXTENDED)
+        ci_quote.check_paste(part)
+        _check_package(fp)
+    assert hand == {"J1", "J3", "RV1", "RV2", "RV3", "RV4"}
+
+
+def _check_package(fp: Footprint) -> None:
+    # The current chip passives are all 0603 or larger. Review new families.
+    if fp.lib.startswith(("Capacitor_SMD:", "Resistor_SMD:", "LED_SMD:", "Oparroy:R_")):
+        assert any(size in fp.lib for size in ("_0402_", "_0603_", "_1206_")), fp.ref
+    if fp.lib.startswith("Package_"):
+        assert "BGA" not in fp.lib, "review ball pitch before adding a BGA"
+        pads = [p for p in fp.pads if p.number and "F.Cu" in p.layers]
+        pitch = min(
+            math.hypot(a.at.x - b.at.x, a.at.y - b.at.y)
+            for a, b in combinations(pads, 2)
+            if a.number != b.number
+        )
+        assert round(pitch, 6) >= 0.4, fp.ref  # noqa: PLR2004 — minimum lead pitch, mm
+
+
+def _challenge_assembly(board: Board, loaded: pcbnew.BOARD) -> None:
+    rp = next(fp for fp in board.footprints if "QFN-56-" in fp.lib)
+    # Compress the lead pitch while leaving the library name unchanged.
+    pads = tuple(replace(p, at=Point(p.at.x * 0.9, p.at.y)) for p in rp.pads)
+    with pytest.raises(AssertionError, match=rp.ref):
+        _check_package(replace(rp, pads=pads))
+    with pytest.raises(AssertionError, match=rp.ref):
+        _check_economic(replace(board, footprints=(replace(rp, texts=()),)), loaded)
+    with pytest.raises(AssertionError):
+        _check_economic(replace(board, thickness_mm=0.8), loaded)
