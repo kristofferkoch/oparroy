@@ -390,7 +390,13 @@ The open-drain enable needs its own reset and release model.
   These are screening values for the nominal four-layer layout. Replace
   them with the fab geometry and losses before selecting termination.
 - Sweep 20/50 Ω sources, 1/5 ns linear 3.3 V ramps and 4/8 pF per input.
-  A scenario uses one set of assumptions across drivers and receivers.
+  Choose source resistance and ramp separately for the RP2040
+  (SRCLK, COMMIT, SDO) and the registers (interstage links, SDI).
+  Vary input load independently for the 595, 165 and RP2040.
+  The JSON `case` holds two driver objects (`supervisor`, `register`)
+  and three input loads (`hc595_pf`, `hc165_pf`, `rp2040_pf`).
+  Each family shares a load across pins. Both register types still
+  share one output model and both edge polarities use the same ramp.
   Try 0/33/68 Ω extra at the SRCLK and COMMIT sources. Serial links keep
   their original connections. Drive one pulse with 125 ns between edges
   and a 25 ps maximum time step. Reuse those isolated edge windows for
@@ -421,7 +427,9 @@ all controls and the latest local load release. Compare that bound with
 the shortest physical control-to-sense path. Slowing SRCLK cannot buy
 same-edge hold margin.
 
-On review PCB `02a2af37d6ff`, all twelve 1 ns cases flag both clock
+On review PCB `02a2af37d6ff`, restrict the sweep to the original 24
+uniform cases (equal drivers and equal loads). All twelve 1 ns cases
+flag both clock
 and latch recrossings. Seven of twelve 5 ns cases have no sampled
 recrossing on any net. None of the three source resistor choices clears
 every scenario. Halving both the maximum section length and time step
@@ -433,6 +441,19 @@ control-to-sense bound reaches 8.6 ns at U12.1. These scenario extrema
 identify probe points. Measure SRCLK at U13.11 and U14.11 alongside
 U14.14, COMMIT at U13.12 and U12.1, and SDI at U28.31. Resolve the
 fitted Nexperia timing, driver and receiver limits before release.
+
+Crossing the four supervisor and four register source choices with
+the eight receiver combinations gives 128 cases per series resistance
+on the same PCB. Of those, 42 at 0 Ω, 30 at 33 Ω and 18 at 68 Ω have
+no sampled reverse crossing anywhere. These counts depend on the
+chosen grid. They provide no failure probabilities or resistor choice.
+
+Without extra resistance the tightest 4 MHz interstage setup budget
+falls to 233.8 ns at U10 → U13. Required delay minus hold rises to
+9.44 ns at U13 → U14. Both extrema occur with a 50 Ω, 5 ns supervisor,
+20 Ω, 1 ns register drivers and 8 pF on both register families.
+That combination flags recrossings. The timing bounds alone cannot
+establish correct shifting.
 
 ## 8. Bench-verify additions
 
