@@ -1208,10 +1208,11 @@ finding (visible in the report, not erased, not blocking) and a waiver
 matching nothing warns as stale. A waiver declared inside a
 subcircuit is relative to it; instantiation prefixes the path.
 `design/watchdog_chargepump.py` declares the first contracts (`ka`
-accepts 0..3.6 V, `sel` drives 0..3.3 V). Still open: the bypass-path
-single-fault and watchdog default-state checks, which need the
-board-level captures they inspect, and pin/part-level ranges (today
-only ports carry them — port arrays and bundles not included).
+accepts 0..3.6 V, `sel` drives 0..3.3 V).
+`Circuit.port_array(..., source=…, sink=…)` applies the same limits
+to each element independently. Bundle members alias their nets and
+retain each member's limits. Declare separate scalar ports for a
+bundle with different limits on each signal.
 
 Parts DB: `parts_db.py` holds one record per part — LCSC number,
 JLCPCB Basic/Extended tier, a stock snapshot with its as-of date and

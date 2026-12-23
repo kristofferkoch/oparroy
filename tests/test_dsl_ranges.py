@@ -76,6 +76,28 @@ def test_flatten_preserves_unbound_port_ranges(symbols: StubSymbols) -> None:
     assert flat.nets["VCC"].is_port
 
 
+@pytest.mark.parametrize("bundle", [False, True])
+def test_array_limits_follow_each_binding(
+    symbols: StubSymbols, footprints: StubFootprints, *, bundle: bool
+) -> None:
+    def receiver(circuit: Circuit) -> None:
+        inputs = circuit.port_array("rx", 2, sink=Limits(voltage=Interval(0, 3.6)))
+        if bundle:
+            circuit.bundle("pair", left=inputs[0], right=inputs[1])
+
+    board = Circuit("board", symbols)
+    safe = board.port_array("tx", 2, source=Limits(voltage=Interval(0, 3.3)))
+    high = board.port_array("boost", 2, source=Limits(voltage=Interval(0, 5)))
+    if bundle:
+        board.instance("U1", receiver, pair={"right": high[0], "left": safe[1]})
+    else:
+        board.instance("U1", receiver, rx=[safe[1], high[0]])
+    (issue,) = check(board, footprints=footprints)
+    assert issue.check == RANGE_CONTAINMENT
+    assert issue.path == "U1/rx[1]"
+    assert "boost[0]" in issue.message
+
+
 def test_dump_shows_port_ranges(symbols: StubSymbols) -> None:
     c = Circuit("dump", symbols)
     c.port("vin", sink=Limits(voltage=Interval(0, 3.6)))

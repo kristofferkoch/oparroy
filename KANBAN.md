@@ -190,17 +190,14 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   `firmware/supervisor/pins.py` for exactly this), the freestanding
   C++ image when things screw down later (`pins.hpp` is emitted
   alongside). **Blocked by:** — · **Unblocks:** T12
-- **T8 — DSL constraint checking: board-level property checks.**
-  Partially shipped: range-carrying typed ports, the per-net
-  interval-containment check, and waivers-as-data are landed
-  (DESIGN.md §7). Remaining: **bypass-path continuity under
-  single-fault models** and **watchdog default-state assertions** —
-  both inspect board-level topology (the bypass switch, the
-  supervisor) that only the node-board capture provides. Also
-  **pin/part-level ranges**: a regulator's output range, an MCU pin's
-  input range — declarations fed by the T7c parts DB, extending ranges
-  beyond scalar ports (port arrays, bundles). Promoted to Next: the
-  node-board capture it inspects has landed.
+- **T8b — Check bypass continuity and watchdog defaults.** *Shape: verification.*
+  Check the node capture for bypass-path continuity under single faults
+  and assert the watchdog default state. Break a bypass connection and
+  invert the default in separate negative controls.
+  **Blocked by:** — · **Unblocks:** —
+- **T8c — Declare pin and part limits.** *Shape: implementation.*
+  Feed the regulator output and MCU input ranges from the parts DB
+  into interval containment. Check incompatible and compatible loads.
   **Blocked by:** — · **Unblocks:** —
 - **T27 — Node programming jig.** The bench deliverable of the §6
   programming flow: a pogo jig targeting the node board's
