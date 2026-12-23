@@ -53,6 +53,7 @@ graph TD
     T65[T65 Supervisor reset access] --> T10c
     T66[T66 Boundary drive isolation] --> T10c
     T67[T67 SWIO power and timing] --> T10c
+    T68a[T68a Trace observe inputs] --> T68
     T68[T68 Observe input transitions] --> T10c
     T10c -->|validate node on CI tiles| T22b[T22b node board fab]
     T10c --> T12[T12 test-hw harness]
@@ -356,13 +357,17 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   using routed loads and fitted switch limits. Test a stuck high
   driver and added capacitance. Resolve isolation and pull-ups before fab.
   **Blocked by:** — · **Unblocks:** T10c
+- **T68a — Trace observe pins and screen stalled inputs.** *Shape: verification.*
+  Check all 16 connections and the two watchdog stuffing paths against
+  copper. Exercise a nominal decay and a stalled rail.
+  **Blocked by:** — · **Unblocks:** T68
 - **T68 — Check all 16 observe inputs.** *Shape: verification.*
   Compare [watchdog and rail transitions](docs/scan-plane.md#7-electrical-notes)
   against the fitted Nexperia 74HC165D limits. Include both Schmitt
   stuffing options and rails held near threshold by backfeed. Exercise
   a stalled ramp, condition inputs as needed and define valid capture
   times and scope limits.
-  **Blocked by:** — · **Unblocks:** T10c
+  **Blocked by:** T68a · **Unblocks:** T10c
 - **T10c — CI board layout release + fab.** Split from T10. *Shape:
   chore — the fab step needs a human.* Review the optimized 4-layer
   candidate and finish silkscreen self-documentation (DESIGN.md §6:
