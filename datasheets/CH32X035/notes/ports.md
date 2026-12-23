@@ -52,3 +52,21 @@ possible second port uses USART4 on PC16/17 (17/18), internally paired
 with PC11/10. Check the [remap and boot caveats](quirks.md) and DMA
 requests before relying on that combination (DS0 selection table,
 §2.1–2.3). The SDK dual DMA example needs the G8R6 pin set.
+
+## Training one end per cable
+
+PA3 exposes TIM2 CH4 by default and PB4 can select TIM3 CH1 via
+remap 1 (DS0 §2.1 G8R6, §2.2 Table 2-1 and §2.3 Table 2-3).
+TIMx has 16-bit counts and a 20.8 ns tick at 48 MHz (DS0 Table 3-18).
+The [timer driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_tim.c)
+provides input capture and TIM_GetCapture4. Test PA3 in a dedicated
+training window, then switch to USART2 receive. Concurrent input
+routing on one pad remains unverified.
+
+The [USART driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_usart.c)
+uses PCLK1 for USART2/3 and writes each BRR separately. Its fractional
+generator (DS0 §1.4.14) rounds USARTDIV to sixteenths. With a 48 MHz
+peripheral clock, 1 Mbaud gives BRR 48 and 800 kbaud gives 60. The
+SDK truncates an intermediate to hundredths before rounding. Verify
+the actual register against a nearest-integer tick calculation when
+calibrating. No automatic acquisition is assumed.
