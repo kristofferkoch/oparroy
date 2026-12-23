@@ -80,3 +80,43 @@ activity, supply ramps and open ground. It does not establish 3.3 V
 thresholds from the 3.0 V row. Next measure ground offset at both ends
 under load, qualify input limits over the actual rail range and require
 a bounded startup and discharge sequence at the TX, RX and SDI pads.
+
+## Can a positive bias rescue the gate?
+
+**No fixed receiver-side resistive bias passes the ±100 mV screen.**
+This result uses the same DC hypotheses as the [single-span tests](../tests/test_x035_cable.py).
+It covers a linear bias network tied to fixed local rails at the gate,
+with a floating dead TX and zero rail held at its ground. It excludes
+active switching, isolation, alternate returns and nonlinear clamps.
+
+Replace the bias network by voltage B in series with resistance R.
+Let S = 990.642 Ω include the live driver's 50 Ω, the cable and both
+series resistors. Let k = R / (R + S), D be the maximum ground offset
+and I the leakage magnitude concentrated at the gate. Use the 3 V
+reference and the [buffer limits](../datasheets/SN74LVC2G17/notes/facts.md).
+
+1. With TX off and positive leakage, the dead pad must satisfy
+   B + IR + D ≤ 0.3 V. No current flows through the open TX path.
+1. With TX on and negative leakage, the worst gate voltage for drive
+   U is k(U − D) + (1 − k)(B − IR). Require at least zero for U = 0
+   and at least 2 V for U = 3 V.
+1. Substitute the largest possible B from the first constraint. The
+   two bounds on D are L = 0.3(1 − k) − 2ISk and L + 3k − 2,
+   in volts. At 10 µA the first decreases and the second increases.
+   Their smaller value peaks where they meet, k = 2/3.
+
+Even with perfect resistors and ideal output levels this leaves
+**86.79 mV** at 10 µA, or exactly 100 mV with zero leakage and zero
+margin. A 33 kΩ pull to 3 V and 2.1 kΩ pull to ground, each ±1%,
+illustrate the tradeoff. Sweep both tolerances and both signs of
+offset and leakage independently.
+
+| Offset magnitude | Low above 0 V | High above 2 V | Dead TX headroom |
+| ---------------- | ------------- | -------------- | ---------------- |
+| 50 mV            | 19.4 mV       | 11.2 mV        | 47.2 mV          |
+| 100 mV           | −13.9 mV      | −22.0 mV       | −2.8 mV          |
+
+Each column takes its own worst corner. The 50 mV case only clears
+these three inequalities. Measure return drop before pursuing bias
+changes. Neither row qualifies the ramp, the opposite power cut,
+the TX current budget or the cable eye.
