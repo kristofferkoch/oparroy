@@ -87,6 +87,7 @@ else
 endif
 
 if not meson.is_cross_build()
+  subdir('firmware/x035')
   # ninja klee-proofs: run every KLEE proof (protocol core, node
   # runtime).
   alias_target('klee-proofs', klee_proofs)
