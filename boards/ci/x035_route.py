@@ -99,6 +99,9 @@ def route(path: Path) -> None:
             "ViaC20": ((0, 1), (1, 0)),
             "ViaC27": ((1, 0), (-1, 0)),
             "ViaC30": ((-1, 0), (0, -1)),
+            "ViaC31": ((0, -1), (0, 1)),
+            "ViaC32": ((1, 0), (-1, 0)),
+            "ViaC35": ((-1, 0), (0, -1)),
         }.get(key, (offset, offset))
         _escape(board, pin(key, "1", "3V3"), mm(*a))
         _escape(board, pin(key, "2", "GND"), mm(*b))

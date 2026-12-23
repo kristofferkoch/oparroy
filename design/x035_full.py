@@ -12,6 +12,7 @@ from pathlib import Path
 import pcbnew
 
 from design import ci_board, ci_pcb, x035_array, x035_band, x035_clock, x035_periphery
+from design.bins import C0603
 from design.ci_tiles import MEASUREMENT_TILE
 from design.x035_core import X035Symbols
 from design.x035_models import embed_models
@@ -81,8 +82,19 @@ _MOVES: dict[str, Pose] = {
     # Dedicate this 100 nF 3V3 bypass to flash pin 8.
     "ViaC28": (80.65, 88.43, 0),
 }
-# Place paired 3V3/GND plane drops at the routed layer changes. ViaC28
-# stays at the flash. Apply these sites only to the centre-band layout.
+# The legacy fixture supplies ViaC1..30. Only the X035 needs these extra
+# 100 nF parts for debug and scan transfers (ci-layout.md#x035-return-paths).
+_EXTRA_RETURNS: dict[str, Pose] = {
+    "ViaC31": (121.4, 51.9, 0),
+    "ViaC32": (153.9, 73.8, 90),
+    "ViaC33": (151.4, 26.75, 180),
+    "ViaC34": (183.9, 32.1, 180),
+    "ViaC35": (198.2, 26.75, 0),
+    "ViaC36": (142.1, 153.2, 0),
+    "ViaC37": (93.5, 153.2, 0),
+    "ViaC38": (41.2, 153.1, 0),
+}
+# Pair each routed return with 3V3 and GND drops. ViaC28 stays at the flash.
 RETURN_SITES: dict[str, Pose] = {
     "ViaC1": (58.2, 115.85, 180),
     "ViaC2": (115.45, 95.2, 0),
@@ -106,13 +118,14 @@ RETURN_SITES: dict[str, Pose] = {
     "ViaC20": (139.1, 72.7, 0),
     "ViaC21": (77.1, 132.7, 180),
     "ViaC22": (78.3, 102.1, 90),
-    "ViaC23": (58.5, 62.65, 270),
+    "ViaC23": (54.1, 77.8, 0),
     "ViaC24": (42.45, 75.3, 180),
-    "ViaC25": (217.6, 118.5, 180),
+    "ViaC25": (180, 64.1, 0),
     "ViaC26": (43.7, 26.8, 180),
     "ViaC27": (115.9, 66.1, 90),
-    "ViaC29": (159.3, 82.4, 0),
+    "ViaC29": (99.7, 26.8, 180),
     "ViaC30": (123.65, 106.15, 90),
+    **_EXTRA_RETURNS,
 }
 _TILES = {f"T{i}" for i in range(8)}
 
@@ -181,6 +194,13 @@ def clustered_capture(libs: KiCadLibraries) -> Circuit:
                 # The G8R6 has no V003 OPA output on the old supervisor tap.
                 wiring = {n: v for n, v in wiring.items() if v != "T0/opo"}
             result.layout_part(part, wiring)
+    rails = result.nets
+    for key in _EXTRA_RETURNS:
+        result.part(
+            key,
+            C0603("100n", a=rails["3V3"], b=rails["GND"]),
+            note="X035 signal return stitching",
+        )
     return result
 
 
@@ -213,6 +233,7 @@ def clustered_placement() -> dict[str, Pose]:
         x, y, _ = sites[f"PLANE/{group}/U1"]
         sites[f"PLANE/{group}/C1"] = (x + 5.75, y - 4.445, 0)
     sites.update(_MOVES)
+    sites.update(_EXTRA_RETURNS)
     return sites
 
 

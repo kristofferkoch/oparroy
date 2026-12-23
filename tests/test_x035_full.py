@@ -28,7 +28,7 @@ pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order  # noqa: E402
 from design import ci_dfm, ci_quote, x035_array, x035_full  # noqa: E402
 
-_COUNT = 634
+_COUNT = 642
 
 
 def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:

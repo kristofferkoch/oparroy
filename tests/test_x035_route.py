@@ -119,26 +119,20 @@ def _check_returns(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
     critical = {"srclk", "commit"} | emc.ADC_NETS | emc.SUPERVISOR_NETS
     transfers = [t for t in report["transfers"] if t["net"] in critical]
     assert {"srclk", "commit", "T6/F8_cs"} <= {t["net"] for t in transfers}
-    assert not any(t["too_far"] for t in transfers)
     # Keep the 5 mm target from docs/ci-layout.md#x035-return-paths.
-    _check_transfer_counts(report)
-    # Challenge the two SRCLK transitions beside OBS0 without moving copper.
-    board.FindFootprintByReference(refs["ViaC20"]).SetDNP(True)  # noqa: FBT003
+    _check_transfers(report)
+    # Remove the shared T1/T2 return without changing the copper.
+    board.FindFootprintByReference(refs["ViaC31"]).SetDNP(True)  # noqa: FBT003
     challenged = emc.screen_x035(board)
-    assert any(t["net"] == "srclk" and t["too_far"] for t in challenged["transfers"])
-    with pytest.raises(AssertionError, match="scan"):
-        _check_transfer_counts(challenged)
+    missed = {t["net"] for t in challenged["transfers"] if t["too_far"]}
+    assert {"PLANE/chain_t1", "T1/swio", "T2/swio"} <= missed
+    with pytest.raises(AssertionError, match="distant transfers"):
+        _check_transfers(challenged)
 
 
-def _check_transfer_counts(report: emc.ReturnReport) -> None:
-    far = [str(t["net"]) for t in report["transfers"] if t["too_far"]]
-    scan = [name for name in far if name in emc.X035_SCAN_NETS]
-    clocks = [name for name in far if "clock" in name or name.startswith("CLK/")]
-    serial_limit, oe_limit, clock_limit, data_limit = 4, 0, 10, 11
-    assert len(scan) - scan.count("oe_n") <= serial_limit, "scan transfer regression"
-    assert scan.count("oe_n") <= oe_limit
-    assert len(clocks) <= clock_limit
-    assert len(far) - len(scan) - len(clocks) <= data_limit
+def _check_transfers(report: emc.ReturnReport) -> None:
+    far = [t for t in report["transfers"] if t["too_far"]]
+    assert not far, f"distant transfers: {far}"
 
 
 def _check_standalone_models(path: Path, cli: str) -> None:
