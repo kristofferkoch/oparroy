@@ -7,6 +7,7 @@ the packet on one hop, before the receiving end can act on it.
 """
 
 from dataclasses import dataclass, field
+from enum import Enum, auto
 from itertools import product
 from zlib import crc32
 
@@ -304,3 +305,130 @@ def test_frame_integrity_and_identity() -> None:
     write = _Request(2, 2, uid)
     assert ring.exchange(_A, write, _Flight()) == _Reply(2, uid, 1)
     assert ring.nodes[1].applied == write.sequence
+
+
+# Separate from the packet candidate's scheduled turnaround. Mirror rx_poll
+# in firmware/node/rx.cpp and rx_flip_silence_ticks in firmware/protocol/rx.hpp.
+_FLIP = 120_000
+_HCLK = 48_000_000
+_MASK = (1 << 32) - 1
+
+
+class _Activity(Enum):
+    QUIET = auto()
+    CAPTURE = auto()  # DMA progresses even for an undecodable pulse
+    OVERRUN = auto()  # DMA restarts and resets the timestamp
+
+
+@dataclass
+class _Selector:
+    """One comparator. Observe only the selected input at each modeled poll."""
+
+    source: int = _A
+    last: int = 0
+
+    def poll(self, tick: int, a: _Activity, b: _Activity) -> _Activity:
+        sample = a if self.source == _A else b
+        now = tick & _MASK
+        if sample != _Activity.QUIET:
+            self.last = now
+        elif ((now - self.last) & _MASK) >= _FLIP:
+            self.source = -self.source
+            self.last = now
+        return sample
+
+
+@pytest.mark.parametrize("start", [0, _MASK - _FLIP // 2])
+def test_silent_inputs_alternate_once_per_timeout(start: int) -> None:
+    rx = _Selector(last=start)
+    quiet = _Activity.QUIET
+    for i in range(1, 9):
+        deadline = start + i * _FLIP
+        before = _A if i % 2 else _B
+        rx.poll(deadline - 1, quiet, quiet)
+        assert rx.source == before
+        rx.poll(deadline, quiet, quiet)
+        assert rx.source == -before
+
+
+def test_late_poll_starts_a_new_dwell_at_the_flip() -> None:
+    rx = _Selector()
+    quiet = _Activity.QUIET
+    delay = 600
+    rx.poll(_FLIP + delay, quiet, quiet)
+    assert rx.source == _B
+    rx.poll(2 * _FLIP, quiet, quiet)
+    assert rx.source == _B
+    rx.poll(2 * _FLIP + delay, quiet, quiet)
+    assert rx.source == _A
+
+
+@pytest.mark.parametrize("noise", [_Activity.CAPTURE, _Activity.OVERRUN])
+def test_progress_can_mask_a_healthy_return(noise: _Activity) -> None:
+    rx = _Selector()
+    quiet = _Activity.QUIET
+    healthy = _Activity.CAPTURE
+    # B keeps sending, A produces no complete frames. At the deadline
+    # the DMA check wins, even for an overrun that discards the data.
+    for tick in range(_FLIP, _HCLK + 1, _FLIP):
+        rx.poll(tick - 1, quiet, healthy)
+        assert rx.poll(tick, noise, healthy) == noise
+        assert rx.source == _A
+    # A stops. Flipping cannot recover a capture that already passed on B.
+    assert rx.poll(_HCLK + _FLIP, quiet, healthy) == quiet
+    assert rx.source == _B
+    assert rx.poll(_HCLK + _FLIP + 60, quiet, healthy) == healthy
+    # A reconnects. Clean frames on the unselected line are unobservable.
+    for tick in range(2 * _FLIP, 20 * _FLIP, _FLIP):
+        rx.poll(_HCLK + tick, healthy, healthy)
+        assert rx.source == _B
+    rx.poll(_HCLK + 20 * _FLIP, healthy, quiet)
+    assert rx.source == _A
+
+
+def test_live_origin_hides_a_reply_on_the_other_input() -> None:
+    # In the two-node spur, X retransmits A both ways. The supervisor
+    # hears X even when the reply from Y on B never reaches X's decoder.
+    origin = _Activity.CAPTURE
+    quiet = _Activity.QUIET
+    with_reply = _Selector()
+    without_reply = _Selector()
+    period = _HCLK // 1600
+    for tick in range(period, 8 * _FLIP, period):
+        assert with_reply.poll(tick, origin, quiet) == origin
+        assert without_reply.poll(tick, origin, quiet) == origin
+        assert with_reply.poll(tick + period // 2, quiet, origin) == quiet
+        assert without_reply.poll(tick + period // 2, quiet, quiet) == quiet
+        assert with_reply == without_reply
+        assert with_reply.source == _A
+
+
+def test_one_second_keepalive_can_repeat_in_the_blind_window() -> None:
+    # One A burst starts 0.5 ms into the first B window each second.
+    # Include every cell of an eight-slot ENUM and its trailer.
+    rx = _Selector()
+    quiet = _Activity.QUIET
+    for second in range(3):
+        base = second * _HCLK
+        rx.poll(base + _FLIP, quiet, quiet)
+        assert rx.source == _B
+        for cell in range(8 * 105 + 1):
+            tick = base + _FLIP + _HCLK // 2000 + cell * 60
+            assert tick < base + 2 * _FLIP
+            assert rx.poll(tick, _Activity.CAPTURE, quiet) == quiet
+        for offset in range(2 * _FLIP, _HCLK + 1, _FLIP):
+            rx.poll(base + offset, quiet, quiet)
+        assert rx == _Selector(_A, base + _HCLK)
+
+
+def test_same_timeout_with_and_without_an_actuator_effect() -> None:
+    # The supervisor sees identical results if the last request byte
+    # disappears at the target or the first reply byte disappears on return.
+    for fault, applied in (
+        (_Interruption(1, _FRAME_BYTES - 1), None),
+        (_Interruption(2, 0), 1),
+    ):
+        ring = _ring(2, (_A,) * _NODES)
+        request = _Request(1, 2, ring.nodes[1].uid)
+        assert ring.exchange(_A, request, _Flight(fault)) is None
+        assert ring.nodes[1].applied == applied
