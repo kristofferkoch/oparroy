@@ -2,7 +2,22 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pcbnew
+
+
+@dataclass(frozen=True)
+class _Targets:
+    shunt: str
+    amplifier: str
+    switch: str
+    supply: tuple[str, str]
+    reservoir: str
+    adc: str
+
+
+_LEGACY = _Targets("R234", "U102", "Q13", ("U105", "9"), "C61", "U101")
 
 
 def _pads(items: list[pcbnew.BOARD_ITEM]) -> list[tuple[str, str]]:
@@ -13,10 +28,10 @@ def _pads(items: list[pcbnew.BOARD_ITEM]) -> list[tuple[str, str]]:
     )
 
 
-def _kelvin(board: pcbnew.BOARD) -> list[str]:
-    shunt = board.FindFootprintByReference("R234")
+def _kelvin(board: pcbnew.BOARD, targets: _Targets) -> list[str]:
+    shunt = board.FindFootprintByReference(targets.shunt)
     if not shunt or not shunt.GetDuplicatePadNumbersAreJumpers():
-        return ["R234 requires split lands joined by the fitted resistor"]
+        return [f"{targets.shunt} requires split lands joined by the fitted resistor"]
     # Suppress the component's internal bridges only in a fresh connectivity
     # graph. DRC sees both lands of each termination as electrically common.
     bare = pcbnew.CONNECTIVITY_DATA()
@@ -24,47 +39,56 @@ def _kelvin(board: pcbnew.BOARD) -> list[str]:
     try:
         if not bare.Build(board):
             return ["KiCad could not establish bare-board connectivity"]
-        return _pickups(shunt, bare)
+        return _pickups(shunt, bare, targets)
     finally:
         shunt.SetDuplicatePadNumbersAreJumpers(True)  # noqa: FBT003 — restore jumper model
 
 
-def _pickups(shunt: pcbnew.FOOTPRINT, bare: pcbnew.CONNECTIVITY_DATA) -> list[str]:
+def _pickups(
+    shunt: pcbnew.FOOTPRINT, bare: pcbnew.CONNECTIVITY_DATA, targets: _Targets
+) -> list[str]:
     issues = []
-    for number, pin, load in (("1", "8", ("Q13", "3")), ("2", "1", ("U105", "9"))):
+    for number, pin, load in (
+        ("1", "8", (targets.switch, "3")),
+        ("2", "1", targets.supply),
+    ):
         lands = sorted(
             (p for p in shunt.Pads() if p.GetNumber() == number),
             key=lambda pad: pad.GetPosition().y,
         )
         if len(lands) != 2:  # noqa: PLR2004 — force and sense
-            issues.append(f"R234.{number} needs two lands")
+            issues.append(f"{targets.shunt}.{number} needs two lands")
             continue
         force, sense = lands
         pickup = bare.GetConnectedItems(sense)
-        if _pads(pickup) != [("R234", number), ("U102", pin)]:
-            issues.append(f"R234.{number} needs an isolated pickup to U102.{pin}")
+        if _pads(pickup) != sorted([(targets.shunt, number), (targets.amplifier, pin)]):
+            issues.append(
+                f"{targets.shunt}.{number} needs an isolated pickup "
+                f"to {targets.amplifier}.{pin}"
+            )
         if load not in _pads(bare.GetConnectedItems(force)):
             issues.append(
-                f"R234.{number} force land does not reach {load[0]}.{load[1]}"
+                f"{targets.shunt}.{number} force land does not reach "
+                f"{load[0]}.{load[1]}"
             )
         if any(
             isinstance(t, pcbnew.PCB_VIA) or t.GetLayer() != pcbnew.F_Cu for t in pickup
         ):
-            issues.append(f"R234.{number} pickup must stay on F.Cu")
+            issues.append(f"{targets.shunt}.{number} pickup must stay on F.Cu")
     return issues
 
 
-def _reservoir(board: pcbnew.BOARD) -> list[str]:
+def _reservoir(board: pcbnew.BOARD, targets: _Targets) -> list[str]:
     # Require a direct, short track. A nearby capacitor reached through a
     # pair of vias does not provide the same local charge reservoir.
-    capacitor = board.FindFootprintByReference("C61")
-    adc = board.FindFootprintByReference("U101")
+    capacitor = board.FindFootprintByReference(targets.reservoir)
+    adc = board.FindFootprintByReference(targets.adc)
     if not capacitor or not adc:
-        return ["missing C61 or U101"]
+        return [f"missing {targets.reservoir} or {targets.adc}"]
     a = capacitor.FindPadByNumber("1")
     b = adc.FindPadByNumber("3")
     if not a or not b:
-        return ["missing C61.1 or U101.3"]
+        return [f"missing {targets.reservoir}.1 or {targets.adc}.3"]
     net = "T6/F8_adc_in"
     tracks = [t for t in board.GetTracks() if t.GetNetname() == net]
     if any(
@@ -78,9 +102,21 @@ def _reservoir(board: pcbnew.BOARD) -> list[str]:
         for t in tracks
     ):
         return []
-    return ["C61.1 needs a direct track ≤2 mm to U101.3"]
+    return [f"{targets.reservoir}.1 needs a direct track ≤2 mm to {targets.adc}.3"]
 
 
-def measurement_issues(board: pcbnew.BOARD) -> list[str]:
-    """Report force/sense shorts, opens and ADC filter placement errors."""
-    return _kelvin(board) + _reservoir(board)
+def measurement_issues(
+    board: pcbnew.BOARD, refs: dict[str, str] | None = None
+) -> list[str]:
+    """Read X035 capture paths from refs, or check the archived V003 layout."""
+    targets = _LEGACY
+    if refs is not None:
+        targets = _Targets(
+            refs["T6/FI1/RSH"],
+            refs["T6/FI1/UIM"],
+            refs["T6/FI1/QPW"],
+            (refs["T6/CORE/U1"], "6"),
+            refs["T6/FI1/CFC"],
+            refs["T6/FI1/UAD"],
+        )
+    return _kelvin(board, targets) + _reservoir(board, targets)

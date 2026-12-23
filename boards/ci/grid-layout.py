@@ -722,11 +722,16 @@ class _Routing:
                     pcbnew.ToMM(track.GetStart().x), pcbnew.ToMM(track.GetStart().y)
                 ),
                 _Point(pcbnew.ToMM(track.GetEnd().x), pcbnew.ToMM(track.GetEnd().y)),
-                pcbnew.ToMM(track.GetWidth()),
-                track.GetLayer(),
+                pcbnew.ToMM(
+                    track.GetWidth(pcbnew.F_Cu)
+                    if isinstance(track, pcbnew.PCB_VIA)
+                    else track.GetWidth()
+                ),
+                -1 if isinstance(track, pcbnew.PCB_VIA) else track.GetLayer(),
             )
             for track in self.board.GetTracks()
-            if track.GetLayer() in (pcbnew.F_Cu, pcbnew.B_Cu)
+            if isinstance(track, pcbnew.PCB_VIA)
+            or track.GetLayer() in (pcbnew.F_Cu, pcbnew.B_Cu)
         ]
         self.active_pads = self.pad_obstacles
         self.active_tracks = self.track_obstacles
@@ -1233,10 +1238,10 @@ class _Routing:
         else:
             self.segment(net, start_via, end_via, width, pcbnew.B_Cu)
 
-    def plane_fanout(self) -> None:
+    def plane_fanout(self, *, x035: bool = False) -> None:
         """Escape isolated surface lands to the two internal supply planes."""
         for path, part in sorted(self.parts.items()):
-            if path in _STITCHING:
+            if not x035 and path in _STITCHING:
                 continue  # Dedicated plane connections follow the fixed routes.
             for pad in part.Pads():
                 net = pad.GetNetname()
@@ -1253,7 +1258,10 @@ class _Routing:
                 ):
                     continue
                 width = 0.2 if net == "GND" or path == "SUP/U1" else 0.5
-                if not self.escape_supply(point, net, width):
+                widths = (width,)
+                if x035:
+                    widths = (0.5, 0.25, 0.2) if net == "3V3" else (0.25, 0.2)
+                if not any(self.escape_supply(point, net, w) for w in widths):
                     msg = f"no plane escape for {path}.{pad.GetNumber()} ({net})"
                     raise RuntimeError(msg)
         self.active_tracks = self.track_obstacles
@@ -1928,8 +1936,55 @@ def _add_aux_links(routing: _Routing) -> None:
     )
 
 
+def add_x035_power(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
+    """Feed the tab, bridge both USB supply pairs and escape the X035 lands."""
+    routes = _Routing(board, {ref: path for path, ref in refs.items()})
+    routes.zone("regulator-thermal-tab", "3V3", [pcbnew.F_Cu], _rect(10, 90, 36, 114))
+    for name, rectangle in (
+        *_boundary_areas(),
+        ("usb-connector-keepout", _rect(0.5, 100, 10, 116)),
+    ):
+        routes.zone(
+            name,
+            None,
+            [pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu],
+            rectangle,
+            keepout="vias",
+        )
+    routes.zones = list(board.Zones())
+    _add_cc_routes(routes)
+    routes.polyline(
+        "3V3", [_Point(11.46, 26.8), _Point(11.46, 23), _Point(5.5, 23)], 0.5
+    )
+    routes.via(_Point(5.5, 23), "3V3")
+    routes.segment("5V", _Point(13.225, 100), _Point(13.225, 105.6), 0.5)
+    routes.polyline(
+        "5V",
+        [
+            _Point(11, 105.6),
+            _Point(13.225, 105.6),
+            _Point(15.7, 105.6),
+            _Point(16, 105.3),
+            _Point(18.85, 105.3),
+        ],
+        0.5,
+    )
+    for y in (105.6, 110.4):
+        routes.segment("5V", _Point(7.285, y), _Point(11, y), 0.5)
+        routes.via(_Point(11, y), "5V")
+    routes.segment("5V", _Point(11, 105.6), _Point(11, 110.4), 0.5, pcbnew.B_Cu)
+    for x in (23, 27.3):
+        for y in (101.5, 103, 104.5):
+            routes.via(_Point(x, y), "3V3")
+    routes.plane_fanout(x035=True)
+
+
 def _add_power_entry(routing: _Routing) -> None:
     routing.direct("5V", "PWR/J1", "PWR/Cin", 0.5)
+    _add_cc_routes(routing)
+
+
+def _add_cc_routes(routing: _Routing) -> None:
     routing.polyline(
         "PWR/cc1",
         [

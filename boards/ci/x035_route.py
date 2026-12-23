@@ -1,13 +1,16 @@
-"""Generate the first X035 copper pass in a dedicated output directory."""
+"""Generate X035 CI copper in a dedicated output directory."""
 
 from __future__ import annotations
 
 import argparse
 import json
+from importlib import import_module
 from pathlib import Path
 
 import pcbnew
 
+from boards.ci import x035_local, x035_supervisor
+from boards.ci.x035_copper import complete
 from design import x035_band, x035_full
 
 
@@ -90,6 +93,10 @@ def route(path: Path) -> None:
     _trace(board, pin("SUP/U2", "8", "3V3"), feed)
     _escape(board, pin("ViaC28", "2", "GND"), mm(1, 0))
     _escape(board, pin("SUP/U2", "4", "GND"), mm(1.2, 1.2))
+    x035_local.route(board, refs)
+    x035_supervisor.route(board, refs)
+    import_module("boards.ci.grid-layout").add_x035_power(board, refs)
+    board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     if not pcbnew.SaveBoard(str(path), board):
         raise OSError(path)
@@ -105,4 +112,10 @@ def generate(directory: Path) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    generate(parser.parse_args().directory)
+    parser.add_argument(
+        "--stage", choices=("fixed", "signals", "stitched"), default="stitched"
+    )
+    args = parser.parse_args()
+    output = generate(args.directory)
+    if args.stage != "fixed":
+        complete(output, outer_ground=args.stage == "stitched")
