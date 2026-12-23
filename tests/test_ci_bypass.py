@@ -69,5 +69,50 @@ def test_review_requires_real_fill_and_assigned_capacitor(
     assert report["board_sha256"] == hashlib.sha256(before).hexdigest()
     assert "U29.8 has no assigned bypass" in report["issues"]
     assert "C4 requires fitted 100n" in report["issues"]
+    assert bool(report["oscillator"]["intrusions"]) == (
+        "signal copper enters the oscillator review area" in report["issues"]
+    )
     assert any(i.startswith("U11.8 lacks") for i in report["issues"])
     assert report["pins"]["U11.16"]["escapes"]["U11.8"] is None
+
+
+def test_oscillator_crossing_and_via_rim() -> None:
+    board = pcbnew.LoadBoard(str(_ROOT / "oparroy-ci.kicad_pcb"))
+    mapping = json.loads(_MAP.read_text())
+    original = bypass.oscillator_screen(board, mapping)["intrusions"]
+    board.Add(pcbnew.NETINFO_ITEM(board, "probe"))
+    trace = pcbnew.PCB_TRACK(board)
+    trace.SetNet(board.FindNet("probe"))
+    trace.SetWidth(pcbnew.FromMM(0.2))
+    trace.SetLayer(pcbnew.B_Cu)
+    trace.SetStart(pcbnew.VECTOR2I_MM(30, 50))
+    trace.SetEnd(pcbnew.VECTOR2I_MM(45, 50))
+    board.Add(trace)
+    via = pcbnew.PCB_VIA(board)
+    via.SetNet(board.FindNet("probe"))
+    via.SetWidth(pcbnew.FromMM(0.6))
+    via.SetPosition(pcbnew.VECTOR2I_MM(36.1034, 47.546))
+    board.Add(via)
+    outside = pcbnew.PCB_TRACK(board)
+    outside.SetNet(board.FindNet("probe"))
+    outside.SetWidth(pcbnew.FromMM(0.2))
+    outside.SetLayer(pcbnew.F_Cu)
+    outside.SetStart(pcbnew.VECTOR2I_MM(30, 44))
+    outside.SetEnd(pcbnew.VECTOR2I_MM(45, 44))
+    board.Add(outside)
+    report = bypass.oscillator_screen(board, mapping)
+    hits = report["intrusions"]
+    assert isinstance(hits, list)
+    assert isinstance(original, list)
+    assert sorted((r["net"], r["layer"]) for r in hits if r not in original) == [
+        ("probe", "B.Cu"),
+        ("probe", "via"),
+    ]
+
+
+def test_oscillator_requires_load_network() -> None:
+    board = pcbnew.LoadBoard(str(_ROOT / "oparroy-ci.kicad_pcb"))
+    mapping = json.loads(_MAP.read_text())
+    board.FindFootprintByReference("C16").SetDNP(True)  # noqa: FBT003
+    with pytest.raises(ValueError, match="requires fitted SUP/C2"):
+        bypass.oscillator_screen(board, mapping)

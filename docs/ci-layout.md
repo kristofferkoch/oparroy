@@ -573,3 +573,21 @@ through tracks and vias alone. A plane can still connect the pads.
 `ground_gap_mm` is the straight-line separation of the two ground
 vias. It excludes plane detours, via depth and package paths. Review
 current spreading, loop impedance and coupling separately.
+
+## Oscillator proximity
+
+The [physical review](#physical-bypass-pins) reports `oscillator` on
+the same board hash. Enclose the copper pads of Y1, C16, C17, R73 and
+U28 pins 20 and 21 and every route on the three oscillator nets in
+one axis-aligned rectangle. Expand each side by 0.5 mm as a provisional
+review margin. Check tracks and vias on every layer with KiCad's
+rectangle hit test. Exempt only the oscillator nets, GND, 3V3 and
+SUP/dvdd. Check the fitted parts and expected pad nets before relying
+on the result.
+
+Inspect each `intrusions` row by net, layer and endpoints in mm.
+A via can enter the area even if its center lies outside. Any hit
+blocks a clean review. The rectangle includes empty corners and ignores
+plane shielding. It screens geometry only. Establish actual coupling
+and startup margin separately. This screen leaves connectivity to
+the [return-path review](#single-ended-return-paths).
