@@ -9,7 +9,9 @@
 #include "../../lib/klee.hpp"
 #include "../../lib/range.hpp"
 #include "../bits.hpp"
+#include "../cell.hpp"
 #include "../node.hpp"
+#include "../tx.hpp"
 
 #include <cstdint>
 
@@ -44,9 +46,32 @@ void record_bit(lib::Array<uint8_t, 2>& into, uint32_t i, oparroy::TxAction acti
     into[i / 8] = static_cast<uint8_t>(into[i / 8] | (bit << (7 - (i % 8))));
 }
 
+// One decoded cell at an arbitrary payload count. Empty queue with
+// room for both cells isolates framing from the queue proof.
+void prove_trailer() {
+    uint16_t count = 0;
+    uint8_t selector = 0;
+    klee_make_symbolic(&count, sizeof count, "count");
+    klee_make_symbolic(&selector, sizeof selector, "selector");
+    const auto action = static_cast<oparroy::TxAction>(selector % 3);
+    oparroy::TxCutThrough<2> tx;
+    tx.push_enum(action, count);
+    if (action == oparroy::TxAction::Idle) {
+        KLEE_PROVE(tx.muted() && tx.queued() == 0);
+        return;
+    }
+    KLEE_PROVE(tx.pop() ==
+               (action == oparroy::TxAction::EmitOne ? oparroy::t1h_ticks : oparroy::t0h_ticks));
+    if (count == 8 * 105) {
+        KLEE_PROVE(tx.pop() == oparroy::t0h_ticks);
+    }
+    KLEE_PROVE(tx.queued() == 0);
+}
+
 } // namespace
 
 extern "C" int klee_enum() {
+    prove_trailer();
     lib::Array<uint8_t, 2> frame{}; // 16 bits: two pre-sized slots
     lib::Array<uint8_t, 1> stamp0{};
     lib::Array<uint8_t, 1> stamp1{};
