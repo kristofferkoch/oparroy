@@ -104,6 +104,23 @@ timing. A 32-byte packet takes 320 µs per hop if buffered whole.
 Eight hops take 2.56 ms one way before processing. Use that as a
 degraded-mode reference, not a normal-mode throughput claim.
 
+### MCU capture
+
+Run `uv run python -m design.x035_core > core.net` in the dev shell.
+The [MCU block](../design/x035_core.py) derives one symbol pin per
+[physical QSOP28 lead](../datasheets/CH32X035/notes/ports.md#g8r6-package-and-payload).
+Joined GPIO names share one lead. The eleven unassigned leads produce
+unconnected-pin warnings. The [package test](../tests/test_x035_core.py)
+compares the pin list with the stock QSOP footprint and checks all
+seventeen exported connections after flattening.
+
+Use `X035Symbols(libraries)` as the parent circuit's symbol table and
+instantiate `X035Core()`. Bind `sdi_clock` and `sdi_data` separately from
+`debug_tx`. The parent supplies power, decoupling, reset, BOOT bias,
+payload and cable interfaces. The four UART ports end at the MCU.
+[Qualify isolation](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
+before connecting live neighbours.
+
 ### Clock and cable screen
 
 The [original UART objection](phy-analysis.md#1-line-coding-candidates)

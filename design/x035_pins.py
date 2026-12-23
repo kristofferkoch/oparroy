@@ -2,6 +2,14 @@
 
 from oparroy.dsl import Chip, Pad, PinMap
 
+# Port name, package pad and purpose. The MCU capture wires each reservation.
+RESERVED = (
+    ("sdi_clock", "PC19", "SDI clock"),
+    ("sdi_data", "PC18", "SDI data"),
+    ("boot", "PC17", "BOOT strap"),
+    ("reset", "PC3", "Reset"),
+)
+
 
 def _gpio(pin: int, name: str, **channels: int | None) -> Pad:
     return Pad(name, pin, name[1], int(name[2:]), channels)
@@ -54,10 +62,8 @@ G8R6 = Chip(
 def capture() -> PinMap:
     """Allocate link, diagnostic and demonstrator functions together."""
     gpio = PinMap(G8R6)
-    gpio.reserve("PC19", reason="SDI clock")
-    gpio.reserve("PC18", reason="SDI data")
-    gpio.reserve("PC17", reason="BOOT strap")
-    gpio.reserve("PC3", reason="Reset")
+    for _, pad, reason in RESERVED:
+        gpio.reserve(pad, reason=reason)
     gpio.request(
         "rx_a",
         uses=("usart2_rx", "dma", "tim2_ch"),
