@@ -1,4 +1,4 @@
-# CH32X035G8R6 candidate
+# CH32X035G8R6 node
 
 DS0 is [WCH CH32X035/X033 v2.3](../CH32X035DS0-v2.3.pdf)
 ([vendor listing](https://www.wch.cn/downloads/CH32X035DS0_PDF.html),

@@ -1,6 +1,7 @@
 # Can two ports replace the bypass?
 
-Design study for the [G8R6](../datasheets/CH32X035/notes/facts.md).
+Bypass study for the [selected node family](../DESIGN.md#5-mcu-platform)
+using the [G8R6](../datasheets/CH32X035/notes/facts.md).
 Keep the CI bypass as a control. Test the topology independently of
 the MCU and line coding.
 
