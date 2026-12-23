@@ -432,9 +432,42 @@ layout-derived mapping replaces them.
 If placement optimization uses that freedom, the chosen mapping becomes
 explicit DSL data and regenerates both the netlist and the supervisor's named
 bit map. The PCB must not become an undocumented second source of truth.
-Reset behavior, transaction length, and observe timing do not depend on the
-permutation. This optimization is available, not implemented by the placement
-sketch.
+The transaction stays at 104 clocks. Changing the adjacency of two
+stages can change their setup and hold margins.
+
+Compare the current placement with the [five-stage trial](../boards/ci/candidates/scan-moves.json)
+in a dev shell. Pass a PCB with its placement map in the same directory.
+Omit `--moves` to keep all footprints fixed.
+
+```sh
+python -m boards.ci.scan_order boards/ci/oparroy-ci.kicad_pcb \
+  --moves boards/ci/candidates/scan-moves.json --steps 8000 --seed 0
+```
+
+The trial explores a 2 mm grid for U8–U12 with quarter turns and moves
+C1–C5 and the associated pull-downs with them. The JSON stores one
+candidate as `reference → [x mm, y mm, angle degrees]`. The command
+checks moved footprint boxes against each other, other packages, a 2 mm
+edge margin, rule areas and the regulator tab region. It changes only an
+in-memory copy. The reported pin keys use stage names and physical pin
+numbers. The proposed net names preserve signal identity, including spares.
+
+Compare `baseline`, `placement_only`, `reordered` and `candidate`.
+The [search](../boards/ci/scan_order.py) minimizes serial length exactly
+for fixed positions by dynamic programming over the remaining stages.
+It includes SDO and SDI and keeps the two 165s last for contiguous
+readout. Simulated annealing then swaps parallel signals within the
+595 outputs or within the 165 inputs. It keeps the best score seen.
+The seed controls the swap sequence.
+
+Lengths assume unobstructed horizontal, vertical and 45° travel. Parallel
+and broadcast nets use minimum spanning trees on all pads, including
+pull-downs. Crossings count proper intersections between straight lines
+joining the selected pad pairs. The search charges 2 mm per crossing
+as a heuristic. Inspect the separate length and crossing totals. Board
+obstacles, layer changes, other nets and electrical limits can change
+the ranking. Recheck stage bypass loops, routing, reset, timing and
+signal integrity before adopting a mapping.
 
 ## Board-size and enclosure target
 
