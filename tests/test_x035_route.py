@@ -104,6 +104,18 @@ def _check_oscillator(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
         return {hit["net"] for hit in hits if hit["near_pad_group_or_trace"]}
 
     assert not nearby()
+    screen = bypass.oscillator_screen(board, mapping)
+    assert not screen["nearby_pads"]
+    # Bring the unconnected GPIO12 land into the crystal group without
+    # moving a single track. The track-only screen must stay quiet.
+    chip = board.FindFootprintByReference(refs["SUP/U1"])
+    land = chip.FindPadByNumber("15")
+    old = land.GetPosition()
+    land.SetPosition(board.FindFootprintByReference(refs["SUP/X1"]).GetPosition())
+    assert not nearby()
+    screen = bypass.oscillator_screen(board, mapping)
+    assert screen["nearby_pads"] == [f"{refs['SUP/U1']}.15"]
+    land.SetPosition(old)
     via = pcbnew.PCB_VIA(board)
     via.SetNet(board.FindNet("swio"))
     via.SetWidth(pcbnew.FromMM(0.45))
