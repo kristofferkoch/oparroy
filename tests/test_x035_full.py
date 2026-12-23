@@ -10,6 +10,7 @@ import pytest
 from oparroy.dsl import Circuit, KiCadLibraries, annotation_from_pcb, parse_board
 
 pcbnew = pytest.importorskip("pcbnew")
+from boards.ci import scan_order  # noqa: E402
 from design import x035_array, x035_full  # noqa: E402
 
 _COUNT = 628
@@ -18,6 +19,7 @@ _COUNT = 628
 def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
     path = x035_full.generate(tmp_path)
     names = json.loads(path.with_suffix(".json").read_text())
+    _check_band(path, names)
     text = path.read_text()
     board = parse_board(text)
     circuit = x035_full.capture(kicad_libs)
@@ -105,3 +107,20 @@ def test_missing_connected_pad(kicad_libs: KiCadLibraries) -> None:
     circuit.connect(circuit.net("rail"), part.pin(2))
     with pytest.raises(ValueError, match="missing connected pads"):
         x035_array.populate(pcbnew.BOARD(), circuit, {"R1": "R1"}, {"R1": (2, 2, 0)})
+
+
+def _check_band(path: Path, names: dict[str, str]) -> None:
+    physical = scan_order.layout(pcbnew.LoadBoard(str(path)), names)
+    data = json.loads(path.with_suffix(".scan.json").read_text())
+    assert data["order"] == list(physical.order)
+    assert data["signals"] == {slot: net for slot, (net, _) in physical.slots.items()}
+    summary = scan_order.estimate(physical, physical.order)
+    assert summary.longest_serial_mm == pytest.approx(77.0735, abs=0.001)
+    assert summary.crossings == 626  # noqa: PLR2004 — selected seed
+    header = (path.parent / "x035_scan.hpp").read_text()
+    for direction in ("tx", "rx"):
+        section = header.split(f"namespace {direction} {{")[1].split("}")[0]
+        for index, net in enumerate(data[direction]):
+            if net is not None:
+                key = net.lower().replace("/", "_")
+                assert f"unsigned {key} = {index}U;" in section
