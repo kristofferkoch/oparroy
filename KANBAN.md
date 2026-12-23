@@ -215,11 +215,15 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** — · **Unblocks:** —
 - **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
   rerouting and automatic bypass both need a rule for brief outages.
-  Model two independent receivers. Specify the evidence that latches
-  a fault and clears it. Test a second cut, adjacent flapping links
-  and a lost acknowledgement after an output write. Feed the recovery
-  bounds into the link contract.
-  **Blocked by:** — · **Unblocks:** T79
+  Compare bypass and rerouting against the two-receiver model. Choose
+  recovery thresholds from measured probe times and flap traces.
+  Include time to drain and restage and the cost of withholding service
+  from a reachable node. Feed the bounds into the link contract.
+  **Blocked by:** T13a · **Unblocks:** T79
+- **T13a — Exercise two-receiver fault hysteresis.** Model latching
+  and clearing, a second cut, adjacent flapping links and a lost
+  acknowledgement after an output write.
+  **Blocked by:** — · **Unblocks:** T13
 
 ## Backlog
 
