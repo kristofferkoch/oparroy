@@ -66,25 +66,20 @@ ______________________________________________________________________
   and a regression test. Retain the default limit elsewhere.
   **Blocked by:** — · **Unblocks:** T45
 - **T57 — Check scan timing on routed copper.** *Shape: verification.*
-  Use the filled PCB driver-to-pin paths for SRCLK, COMMIT and data.
-  Check all adjacent stages. The largest clock path differences on the
-  review candidate are −367.5 mm from U10 to U13 and +356.5 mm from
-  U14 to U15 (capture minus launch). Convert lengths to delays. Include
-  device and interconnect delay bounds, clock skew, setup and hold,
-  SRCLK-to-COMMIT separation and the 343.4 mm SDI return to U28.31.
-  At each 165, check the earliest control-to-sense change against
-  COMMIT arrival and hold time. Report worst pins and margins for
-  1 and 4 MHz. Inject skew to prove the checks fail. Record any limits
-  for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
+  Apply fitted Nexperia limits and RP2040 timing to the
+  [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
+  setup, hold, minimum pulse width and control-to-sense delay at each
+  74HC165. Cover the preloaded SDI bit and firmware sample phase. Require
+  positive margins at 1 and 4 MHz and a failing injected-skew case.
+  Record operating limits for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
   **Blocked by:** — · **Unblocks:** T45
 - **T58 — Decide scan termination before release.** *Shape: simulation.*
-  Model the routed clock, latch, enable and serial nets with their
-  actual branch points, stubs, vias, loads and stackup. Sweep plausible
-  edge rates and drive strengths. Check ringing, threshold recrossings
-  and settling at each receiver. Compare the baseline with source
-  damping. Record the assumptions and scope probe points. If needed,
-  add resistor footprints near the drivers and repeat the timing and
-  return checks after rerouting.
+  Replace the [edge sweep](docs/scan-plane.md#routed-edge-screen)
+  assumptions with fab stackup, driver, package, clamps, loads and
+  return paths. Vary driver and receiver corners independently. Include
+  open-drain enable and serial damping. Resolve threshold recrossings
+  and settling at every receiver. If needed, add resistor footprints
+  near the drivers and repeat timing and return checks after rerouting.
   **Blocked by:** — · **Unblocks:** T45
 - **T61 — Check supervisor flash bypass and oscillator clearance.**
   *Shape: verification.* U29.8 lacks a dedicated local bypass. Check

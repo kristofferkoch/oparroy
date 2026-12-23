@@ -299,9 +299,9 @@ Five pins (feeds the supervisor pin budget):
 
 An SPI peripheral covers the shift; COMMIT and `/OE` are plain GPIO.
 The whole plane is also trivially PIO-able — the firmware picks. Clock
-and COMMIT fan out to 13 stages each: fanout and stub length are a
-layout footnote at these speeds (§7 layout-checker territory), not a
-design constraint.
+and COMMIT each drive 13 stages. Check the
+[routed edge screen](#routed-edge-screen) before choosing the output
+drive, slew and sample phase.
 
 Outside this plane, three more supervisor pins serve the measurement
 tile (instrumented-ci.md §12): `adc_sdata`/`adc_cs`/`adc_sclk` on
@@ -363,6 +363,69 @@ a nominal 3.3 V supply. The bench substitutes scripted GPIO, 10 µs RC
 responses and a 300 µA current source for node behavior. The remaining
 six tiles report healthy. Check actual watchdog timing, rail decay,
 backfeed current, clock skew and setup/hold margins on hardware.
+
+### Routed edge screen
+
+Run `python -m boards.ci.scan_si PATH/TO/oparroy-ci.kicad_pcb > edges.json`
+in the dev shell. Keep `placement-map.json` beside the routed PCB.
+The report identifies the PCB by SHA-256. A successful exit means the
+sweep completed. Device margins stay **unchecked** until the fitted parts,
+stackup and supervisor timing are characterized.
+
+[The path extractor](../boards/ci/scan_paths.py) checks the capture and
+retains every branch, open stub, pin and layer change. The
+[ngspice sweep](../boards/ci/scan_si.py) drives each of 16 nets separately.
+The open-drain enable needs its own reset and release model.
+
+- Use a uniform lossless 65 Ω, 6 ps/mm line on both faces. For each
+  section of at most 10 mm, set series L = Z × delay and split shunt
+  C = delay / Z between the ends. Model each via as 1.6 mm plus 0.5 pF.
+  These are screening values for the nominal four-layer layout. Replace
+  them with the fab geometry and losses before selecting termination.
+- Sweep 20/50 Ω sources, 1/5 ns linear 3.3 V ramps and 4/8 pF per input.
+  A scenario uses one set of assumptions across drivers and receivers.
+  Try 0/33/68 Ω extra at the SRCLK and COMMIT sources. Serial links keep
+  their original connections. Drive one pulse with 125 ns between edges
+  and a 25 ps maximum time step. Reuse those isolated edge windows for
+  both shift rates. No package, clamp, coupling, return discontinuity or
+  simultaneous-switching model is included.
+- Normalize falling edges as 3.3 V minus the receiver voltage, including
+  the reported peak and trough. Bracket arrival from the first 30% crossing
+  to the final 70% crossing. Flag reverse crossings at 30%, 50% or 70% in
+  `threshold_returns`. These samples can miss a reversal at another input
+  threshold. Check each flagged receiver before relying on its timing.
+
+For each serial link let A, B and D denote the arrival windows of the
+launch clock, capture clock and data. D spans both data polarities.
+For period P the allowable device delay plus setup is at most
+`P + B.first − A.last − D.last`. The required minimum device delay
+minus hold is at least `B.last − A.first − D.first`. Device delay runs
+from the input transition to the **start of the internal source ramp**.
+Translate any pin-to-pin timing specification to that reference before
+using it. Adding loaded clock-to-Q directly would count part of the
+output transition twice.
+
+The example supervisor launches SDO at half period and samples SDI
+at 80% of the period following each shift. Check the first preloaded bit
+separately. COMMIT rises one idle period after the final shift and one
+period before the next shift. At each 165 the required control delay
+minus parallel hold uses the earliest possible 595 latch edge across
+all controls and the latest local load release. Compare that bound with
+the shortest physical control-to-sense path. Slowing SRCLK cannot buy
+same-edge hold margin.
+
+On review PCB `02a2af37d6ff`, all twelve 1 ns cases flag both clock
+and latch recrossings. Seven of twelve 5 ns cases have no sampled
+recrossing on any net. None of the three source resistor choices clears
+every scenario. Halving both the maximum section length and time step
+leaves the same seven cases clear, while six flagged cases change which
+pin edges recross. In the eight cases with no added series resistance,
+the tightest 4 MHz interstage setup budget is 235.4 ns at U10 → U13.
+The largest required delay minus hold is 9.2 ns at U13 → U14 and the
+control-to-sense bound reaches 8.6 ns at U12.1. These scenario extrema
+identify probe points. Measure SRCLK at U13.11 and U14.11 alongside
+U14.14, COMMIT at U13.12 and U12.1, and SDI at U28.31. Resolve the
+fitted Nexperia timing, driver and receiver limits before release.
 
 ## 8. Bench-verify additions
 
