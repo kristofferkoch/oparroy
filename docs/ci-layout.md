@@ -109,6 +109,40 @@ interlock and connector access before release. Run the
 electrical capture. An empty DRC violations list leaves the separate
 unconnected-items report open.
 
+### Spread the X035 scan groups
+
+Keep the [clustered study](#x035-ci-placement-study) for comparison.
+The [experiment](../boards/ci/x035_spread.py) moves the three AUX and
+two OBS registers with their bypass capacitors and associated pulls.
+`prior` adapts the earlier placement to the X035 keepouts. `band` spreads
+the registers through the centre band. `wide` separates the two observe
+registers horizontally. Replay the two finalists in separate directories.
+
+```sh
+uv run python -m boards.ci.x035_spread build/scan-band band --seed 1
+uv run python -m boards.ci.x035_spread build/scan-wide wide --seed 2
+```
+
+On board `77742f63ca70`, hold the other 604 footprints fixed. For each
+placement, take the shortest legal serial order and anneal same-family
+parallel pins for 8,000 steps with seeds 0–3 and 2 mm per crossing.
+Total includes serial, parallel and broadcast estimates. Crossings count
+straight scan chords only. Values are rounded.
+
+| Placement | Longest hop (mm) | Broadcast (mm) |    Total (mm) | Crossings |
+| --------- | ---------------: | -------------: | ------------: | --------: |
+| Clustered |              154 |          1,325 | 10,092–10,125 |   884–933 |
+| Prior     |              104 |          1,436 |   8,279–8,343 |   669–680 |
+| Band      |               77 |          1,284 |   8,128–8,192 |   615–637 |
+| Wide      |               93 |          1,309 |   8,215–8,263 |   587–611 |
+
+Shortlist band for length and wide for crossings. Read the physical
+order and pad assignments from each generated `.scan.json`. These trials
+change the board netlist only. Regenerate the supervisor map and prove
+shift, latch, reset and readback before adopting either assignment.
+Follow the [routing comparison](#before-each-routing-pass) before
+drawing conclusions about copper.
+
 ## X035 local placement
 
 Run `uv run python -m design.x035_array build/x035-placement` in the dev

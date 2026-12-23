@@ -146,7 +146,7 @@ def placement() -> dict[str, Pose]:
     return sites
 
 
-def _guides(board: pcbnew.BOARD) -> None:
+def _guides(board: pcbnew.BOARD, name: str) -> None:
     def label(name: str, x: float, y: float) -> None:
         text = pcbnew.PCB_TEXT(board)
         text.SetLayer(pcbnew.Dwgs_User)
@@ -174,7 +174,10 @@ def _guides(board: pcbnew.BOARD) -> None:
     label("RP2040", 62, 106)
     label("SDI", 106, 106)
     label("UART", 144, 106)
-    label("SCAN", 211, 106)
+    if name == _NAME:
+        label("SCAN", 211, 106)
+    else:
+        label(name.upper(), 207, 106)
 
 
 def bundle_libraries(directory: Path, full: Circuit) -> None:
@@ -200,7 +203,11 @@ def bundle_libraries(directory: Path, full: Circuit) -> None:
 
 def generate(directory: Path) -> Path:
     """Emit the editable KiCad sketch and a matching capture path index."""
-    full = capture(KiCadLibraries.from_env())
+    return emit(directory, capture(KiCadLibraries.from_env()), placement())
+
+
+def emit(directory: Path, full: Circuit, sites: dict[str, Pose]) -> Path:
+    """Write a named placement study from one capture and its matching sites."""
     refs = annotate(full)
     annotated = apply_annotation(full, refs)
     base = ci_pcb.spec()
@@ -208,18 +215,18 @@ def generate(directory: Path) -> Path:
         replace(c, nets=tuple(n for n in c.nets if n in full.nets))
         for c in base.net_classes
     )
-    spec = replace(base, name=_NAME, net_classes=classes)
+    spec = replace(base, name=full.name, net_classes=classes)
     directory.mkdir(exist_ok=True, parents=True)
     bundle_libraries(directory, full)
-    path = directory / f"{_NAME}.kicad_pcb"
+    path = directory / f"{full.name}.kicad_pcb"
     path.with_suffix(".net").write_text(emit_netlist(annotated))
     path.with_suffix(".json").write_text(ci_board.placement_map_json(annotated))
     path.with_suffix(".kicad_pro").write_text(emit_project(spec))
     path.write_text(emit_pcb(spec))
     board = pcbnew.LoadBoard(str(path))
     x035_array.outline(board)
-    _guides(board)
-    x035_array.populate(board, full, refs.refs, placement())
+    _guides(board, full.name)
+    x035_array.populate(board, full, refs.refs, sites)
     if not pcbnew.SaveBoard(str(path), board):
         raise OSError(path)
     return path
