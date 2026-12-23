@@ -33,18 +33,10 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T69[T69 Power-off interface] --> T72[T72 Two-link fixture]
-    T70[T70 G8R6 boot and debug] --> T72
-    T72 --> T73[T73 Clock training and cable]
-    T72 --> T74[T74 Failure containment]
-    T76[T76 USART and DMA drivers] --> T72
+    T69[T69 Power-off interface] --> T80[T80 X035 CI tiles]
     T39[T39 Partial connector faults] --> T79
-    T73 --> T79[T79 Link and fault contract]
-    T74 --> T79
-    T13[T13 Intermittent faults] --> T79
-    T77[T77 X035 node capture] --> T80[T80 X035 CI tiles]
+    T77[T77 X035 node capture] --> T80
     T78[T78 Two-wire debug fan-out] --> T80
-    T79 --> T80
     T80 --> T45
     T80 --> T10c
     T59[T59 CI fabrication checks] --> T10c
@@ -62,11 +54,24 @@ graph TD
     T66[T66 Boundary drive isolation] --> T10c
     T78 --> T10c
     T68[T68 Observe input transitions] --> T10c
-    T10c -->|validate node on CI tiles| T22b[T22b node board fab]
-    T10c --> T12[T12 test-hw harness]
-    T10c --> T15[T15 X035 cable reach]
+    T10c --> T81[T81 Isolated tile bring-up]
+    T70[T70 Boot and debug tools] --> T81
+    T12[T12 test-hw harness] --> T81
+    T81 --> T72[T72 Two links on CI tiles]
+    T76[T76 USART and DMA drivers] --> T72
+    T72 --> T73[T73 Clock training and cable]
+    T72 --> T74[T74 Failure containment]
+    T73 --> T79[T79 Link and fault contract]
+    T74 --> T79
+    T13[T13 Intermittent faults] --> T79
+    T72 --> T82[T82 Eight-tile fault tests]
+    T72 --> T15[T15 X035 cable reach]
+    T79 --> T22b[T22b Product node fab]
+    T82 --> T22b
+    T15 --> T22b
+    T41 --> T22b
     T32[T32 supervisor firmware] --> T12
-    T10c --> T41[T41 Tile power measurements]
+    T72 --> T41[T41 Tile power measurements]
     T32 --> T41
 ```
 
@@ -74,33 +79,33 @@ ______________________________________________________________________
 
 ## Next
 
-Build the [X035 node](DESIGN.md#5-mcu-platform). Qualify a small
-two-link fixture before committing to the eight-tile board. Reuse
-the V003 simulations and captures as controls. Do not order either
-V003 board. Repeat physical checks on X035 hardware.
+The eight-tile CI board is the first custom [X035](DESIGN.md#5-mcu-platform)
+build. A stock board and probe can help check tooling or trace debug
+traffic early. Neither gates fabrication. Bring up one isolated CI tile,
+then two links, then all eight tiles before ordering product-form nodes.
+Reuse V003 simulations and captures as controls. Do not order either
+V003 board.
 
 - **T69 — Close power-off limits for one X035 cable.** *Shape: simulation.*
   Resolve the [receiver screen](docs/two-ports.md#receiver-screen)
   gaps for TX, RX and disconnected inputs. Bound leakage at each
   pad, negative excursions, idle high, shared ground offset, ramp
-  and lost ground. Capture the revised circuit and derive pull bounds
+  and lost ground, including partial connector faults. Capture the revised circuit and derive pull bounds
   and the 3 m eye from part limits. Reject any unbounded pad voltage.
   Publish fitted count and recurring cost including protection and
-  supply parts. **Blocked by:** — · **Unblocks:** T72
-- **T70 — Boot and recover one G8R6.** Check the RAM marker and reset flags
-  after cold and warm starts. Compare all three UID words across
-  resets and boards. Bring up a stock board with
-  the project toolchain. Prove reset, link map, RAM bounds, two-wire
-  flash, independent watchdog restart, identity read and recovery from
-  a bad image. Check the [pin allocation](design/x035_pins.py) against
-  the stock board wiring. Record any change to the CI programming tree.
-  **Blocked by:** — · **Unblocks:** T72
+  supply parts. **Blocked by:** — · **Unblocks:** T80
+- **T70 — Prepare G8R6 boot and recovery tools.** Check the link map
+  and RAM bounds. Script two-wire flash, identity read, watchdog restart
+  and bad-image recovery. Provide cold and warm reset traces with RAM
+  markers and reset flags. Exercise the decoder on known inputs and
+  reject incomplete reads. For optional stock-board captures, check
+  the [pin allocation](design/x035_pins.py) against the board wiring first.
+  **Blocked by:** — · **Unblocks:** T81
 - **T76 — Exercise two X035 USARTs with DMA.** Drive two separate
-  receive streams and two transmit queues. Compare one-shot completion
-  against repeated transfers on the stock board. Inject a partial train,
-  simultaneous completion and overrun. Measure time to recover one
-  port while the other keeps serving complete frames. Check DMA
-  ownership during timer handover before connecting a cable.
+  receive streams and two transmit queues. Test one-shot and repeated
+  transfers, partial trains, simultaneous completion and overrun in
+  the register model. Check DMA ownership during timer handover and
+  ensure recovery on one port keeps the other serving complete frames.
   **Blocked by:** — · **Unblocks:** T72
 - **T77 — Close the G8R6 node interfaces.** Fit the cable protection
   and payload to the local MCU block. Check the actual bypass values,
@@ -110,14 +115,13 @@ V003 board. Repeat physical checks on X035 hardware.
   live cable, payload or probe when the local rail is cut.
   **Blocked by:** — · **Unblocks:** T80
 - **T78 — Switch both X035 debug wires.** Route clock and bidirectional
-  data to one powered tile at a time. Check measured paths against the
-  [selector contract](docs/x035-debug.md#trace-contract). Bound switching
-  skew and turnaround. Verify high impedance through address changes,
-  power cuts and reset. Recover from a bad image. Use the same keyed
-  probe interface on the node jig. Record verified unique identity
-  against unit serial at flash time.
+  data to one powered tile at a time. Check simulated switch paths
+  against the [selector contract](docs/x035-debug.md#trace-contract).
+  Bound skew, turnaround and leakage from part limits through address
+  changes, power cuts and reset. Use the same keyed probe interface on
+  the node jig.
   **Blocked by:** — · **Unblocks:** T80, T10c
-- **T32 — Exercise the RP2040 supervisor on a stock board.** Provide
+- **T32 — Prepare RP2040 supervisor firmware.** Provide
   USB commands, two link endpoints, timestamped capture and fault
   injection. Test the scan zero load, pre-edge SDI sampling, settling
   and earliest valid response in frame N+2. Use the X035 debug pair for
@@ -230,13 +234,24 @@ Reapply every release check to the X035 capture before selecting a layout.
 
 ## Backlog
 
-- **T72 — Run two independent links through one G8R6.** Use the
-  qualified interface between independently clocked endpoints and
-  a middle node. Reuse supervisor tooling for capture. Stream different
-  sequences on all four DMA channels simultaneously and check every
-  byte. Measure queue high water, relay delay, payload headroom and
-  current. Retain a digital PWM comparison path.
-  **Blocked by:** T69, T70, T76 · **Unblocks:** T73, T74
+- **T81 — Bring up one isolated CI tile at a time.** Start with links
+  disconnected and current limited. Verify rails, reset, supervisor
+  recovery and safe scan defaults. Measure both selector paths against
+  the [trace contract](docs/x035-debug.md#trace-contract) through reset,
+  address changes and power cuts. Verify isolation before driving a
+  neighbour. Flash and recover a bad image on each tile, check cold
+  and warm RAM markers, reset flags and watchdog restart. Compare all
+  three UID words across starts and tiles and log each UID by serial.
+  **Blocked by:** T10c, T70, T12 · **Unblocks:** T72
+- **T72 — Run two independent links through one CI tile.** Verify
+  local loopback and DMA handover before connecting independently
+  clocked neighbours. Stream different sequences on all four DMA
+  channels simultaneously. Compare one-shot and repeated transfers.
+  Time recovery from partial trains, simultaneous completion and overrun
+  while checking every byte on the healthy port. Measure queue high
+  water, relay delay, payload headroom and current. Retain a digital
+  PWM comparison path.
+  **Blocked by:** T81, T76 · **Unblocks:** T73, T74, T82, T15, T41
 - **T73 — Measure link training and latch skew.** Train PA3 in
   parallel on each span, verify the [timing assumptions](docs/two-ports.md#timing-screen)
   at 48 and 36 ticks per bit and sweep drift, supply, 3 m wiring and
@@ -259,14 +274,15 @@ Reapply every release check to the X035 capture before selecting a layout.
   forwarded bit under DMA bursts, including consecutive full frames
   at the shortest legal gap. Reject partial writes and stale replies.
   Compare recurring cost and board area, including protection.
-  **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T80
+  **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
 - **T80 — Replace the CI tiles with X035 nodes.** Bind eight instances
-  of the qualified node and both supervisor ports. Update scan controls,
+  of the captured node and both supervisor ports. Preserve test access
+  for the candidate link and bypass paths. Update scan controls,
   two-wire programming, power domains, observation points and the
   measurement shunt. Verify reset equivalence, trace every control and
   reject a V003 pin map. Regenerate fixtures and repeat the electrical
   and physical reviews against the same board hash.
-  **Blocked by:** T77, T78, T79 · **Unblocks:** T45, T10c
+  **Blocked by:** T69, T77, T78 · **Unblocks:** T45, T10c
 - **T7bd — DSL connection sugar.** Use only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
@@ -342,29 +358,32 @@ Reapply every release check to the X035 capture before selecting a layout.
   times and scope limits.
   **Blocked by:** — · **Unblocks:** T10c
 - **T10c — Release the X035 CI board.** *Shape: chore — needs a human.*
-  Require two-port service, safe programming, verified power isolation,
-  scan timing, assembly and independent supervisor recovery. Match
-  Gerbers, drills, BOM, placement and physical checks to one board hash.
-  Review the order before fabrication. Test recovery on each assembled
-  tile and exercise every fault before accepting the board.
+  Review both port circuits, programming isolation, power switching,
+  scan timing, assembly and independent supervisor recovery against
+  design limits and simulations. Match Gerbers, drills, BOM, placement
+  and physical checks to one board hash. Review the order before fab.
   **Blocked by:** T36, T45, T55, T56, T59, T60, T65, T66, T68, T78, T80 ·
-  **Unblocks:** T22b, T12, T15, T41
-- **T22b — Release the standalone X035 node.** *Shape: chore — needs a human.*
+  **Unblocks:** T81
+- **T22b — Release the product-form X035 node.** *Shape: chore — needs a human.*
   Verify the layout against the tested tile, debug jig, connector and
-  enclosure. Repeat cable, fault and power checks on assembled units.
-  **Blocked by:** T10c and node validation on CI tiles · **Unblocks:** —
-- **T12 — `test-hw` harness.** Local, scriptable test runs against the
-  bench board: flash all nodes, inject faults, assert ring behavior.
-  CI-platform integration is a later card. **Blocked by:** T10c,
-  T32 ·
-  **Unblocks:** —
+  enclosure. Resolve any circuit changes from CI testing before ordering.
+  Repeat cable, fault and power checks on assembled units.
+  **Blocked by:** T79, T82, T15, T41 · **Unblocks:** —
+- **T12 — `test-hw` harness.** Script local runs against the supervisor.
+  Check command sequencing, timeouts, traces and safe shutdown with a
+  simulated target before enabling tile power.
+  **Blocked by:** T32 · **Unblocks:** T81
+- **T82 — Exercise all eight CI tiles.** Flash the full board through
+  the harness, inject every supported fault and check ring behaviour
+  and recovery. CI-platform integration is a later card.
+  **Blocked by:** T72 · **Unblocks:** T22b
 - **T15 — Verify the 3 m X035 segment target.** *Shape: research.*
   Sweep cable length, skew, far-end rail voltage, overshoot and errors
   with independent endpoints. If the design retains bypass, test two
   adjacent 3 m spans with the intervening node off.
-  **Blocked by:** T10c · **Unblocks:** —
+  **Blocked by:** T72 · **Unblocks:** T22b
 - **T41 — Reconcile X035 tile power.** *Shape: research.*
   Calibrate the measurement chain. Compare boot, two-wire programming,
   idle, concurrent relay, inrush and cut-state currents with the budget.
   Measure clamp paths separately from the supply shunt.
-  **Blocked by:** T10c, T32 · **Unblocks:** —
+  **Blocked by:** T72, T32 · **Unblocks:** T22b
