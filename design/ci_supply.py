@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -11,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from design.ci_board import capture
-from oparroy.dsl import Interval, KiCadLibraries
+from oparroy.dsl import Interval, KiCadLibraries, emit_netlist, raise_on_errors, solve
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -124,13 +125,43 @@ def supply(board: Circuit) -> Supply:
     return Supply(vin.voltage, vout.voltage, tuple(sorted(loads)), len(shunts))
 
 
+def _capture_digest(board: Circuit, model: Supply) -> str:
+    """Bind all loads together because the scan and ring signals cross tiles."""
+    # Solve in the hierarchy so generators see the parent rail contracts.
+    raise_on_errors(solve(board).issues)
+    payload = json.dumps([asdict(model), emit_netlist(board)], sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _read_draws(path: Path, digest: str, model: Supply) -> Interval:
+    budget = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(budget, dict) or budget.get("capture_sha256") != digest:
+        raise ValueError("missing or stale capture_sha256, review all 3V3 draws")
+    rows = budget.get("draws_ma")
+    if not isinstance(rows, dict):
+        raise TypeError("expected draws_ma object")
+    draws = {}
+    endpoints = 2
+    for name, pair in rows.items():
+        if not (
+            isinstance(pair, list)
+            and len(pair) == endpoints
+            and all(type(v) in (float, int) and math.isfinite(v) for v in pair)
+        ):
+            raise ValueError(f"expected two finite mA values for {name}")
+        draws[name] = Interval(pair[0] / 1000, pair[1] / 1000)
+    return model.total(draws)
+
+
 def main() -> int:
     """Print trial assumptions and margins. Actual board draws remain open."""
     parser = argparse.ArgumentParser(description=__doc__)
     load = parser.add_mutually_exclusive_group()
     load.add_argument("--load-ma", type=float, default=500)
     load.add_argument(
-        "--draws-ma", type=Path, help="JSON mapping of 3V3 consumer to [min, max] mA"
+        "--draws-ma",
+        type=Path,
+        help="JSON with capture_sha256 and per-consumer draws_ma",
     )
     parser.add_argument(
         "--inlet-v",
@@ -144,7 +175,9 @@ def main() -> int:
     parser.add_argument("--ambient-c", type=float, default=40)
     parser.add_argument("--theta-ja", type=float, default=90)
     args = parser.parse_args()
-    model = supply(capture(KiCadLibraries.from_env()))
+    board = capture(KiCadLibraries.from_env())
+    model = supply(board)
+    digest = _capture_digest(board, model)
     if args.inlet_v is not None:
         window = Interval(*args.inlet_v)
         if not model.input_v.contains(window):
@@ -152,10 +185,10 @@ def main() -> int:
         model = replace(model, input_v=window)
     draws = None
     if args.draws_ma is not None:
-        rows = json.loads(args.draws_ma.read_text(encoding="utf-8"))
-        draws = model.total(
-            {k: Interval(lo / 1000, hi / 1000) for k, (lo, hi) in rows.items()}
-        )
+        try:
+            draws = _read_draws(args.draws_ma, digest, model)
+        except (TypeError, ValueError, OverflowError) as exc:
+            parser.error(str(exc))
     trial = Trial(
         draws.high if draws is not None else args.load_ma / 1000,
         args.source_ma / 1000,
@@ -165,6 +198,7 @@ def main() -> int:
     )
     margins = model.margins(trial)
     report = {
+        "capture_sha256": digest,
         "trial": asdict(trial),
         "trial_margins": margins,
         "trial_draw_a": asdict(draws) if draws else None,
