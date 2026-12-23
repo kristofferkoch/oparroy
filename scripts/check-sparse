@@ -122,7 +122,7 @@ fi
 
 case $gate in
     pytest)
-        (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest')
+        (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest -n 4 --dist=worksteal --max-worker-restart=0 --durations=20')
         ;;
     firmware)
         (

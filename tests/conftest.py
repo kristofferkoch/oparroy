@@ -214,8 +214,9 @@ def circuit(symbols: StubSymbols) -> Circuit:
     return c
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def kicad_libs() -> KiCadLibraries:
+    """Share parsed libraries within each worker. Tests build fresh circuits."""
     try:
         return KiCadLibraries.from_env()
     except LibraryError:

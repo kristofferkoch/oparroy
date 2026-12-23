@@ -15,10 +15,9 @@
 # cost (~a minute, warm cache). The `check` job only aggregates:
 # branch protection and .mergify.yml both require the single context
 # `check`, so it fails when any need fails and stays green otherwise.
-# Intra-job parallelism is already maximal: ninja/meson drive
-# klee-proofs, fuzz, and the unit tests across all cores; the ngspice
-# benches are too slow for that to matter, so they fan out as the
-# `sim` matrix instead.
+# Ninja distributes firmware checks across cores. Pytest uses four workers
+# on the same runner, sharing one Nix setup. The sim matrix runs each
+# ngspice bench separately.
 #
 # Gates are conditional on their declared inputs (see `changes`): a
 # PR that touches none of a gate's inputs skips it, and `check`
@@ -221,7 +220,7 @@ jobs:
           name: oparroy
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - run: nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest'
+      - run: nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest -n 4 --dist=worksteal --max-worker-restart=0 --durations=20'
 
   # Firmware: host build + unit tests, KLEE proofs, bounded fuzz
   # runs. The ngspice subcircuit benches are the `sim` matrix below.
