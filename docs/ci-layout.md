@@ -261,37 +261,45 @@ both 3V3 and GND pads and is fitted. Measure to the **farther** pad
 centre from the signal via. Keep the 5 mm placement target separate
 from actual plane connectivity and loop impedance.
 
-Keep the 30 stitching parts fixed, including the flash bypass. Compare
-the stitched [cleanup baseline](#automatic-route-cleanup) `8a5243a4d1b8`
-to the rerouted board `80c70c773f24`. Both cover 71 nets without gaps or
-incomplete connections. Prefer layer changes inside the intersection
-of the two 5 mm pad circles. Search from both ends of each net, vary the
-via and distance penalties, then choose compatible routes across nets.
-Reject a lower miss count if it introduces a plane gap or a
-[local oscillator hit](#x035-oscillator-and-front-references).
+Compare three stitched boards across the same 71 monitored nets.
+The [cleanup baseline](#automatic-route-cleanup) is `8a5243a4d1b8`.
+Rerouting with fixed capacitors gives `80c70c773f24`. Prefer layer
+changes inside both 5 mm pad circles. Reject any route that introduces
+a plane gap or a [local oscillator hit](#x035-oscillator-and-front-references).
 
-| Transitions beyond 5 mm | Before | Rerouted |
-| ----------------------- | -----: | -------: |
-| Debug data and selects  |     55 |       16 |
-| Debug clocks            |     23 |       12 |
-| Serial scan             |     21 |        7 |
-| Output enable           |      4 |        2 |
-| SRCLK, COMMIT and ADC   |      0 |        0 |
-| Total                   |    103 |       37 |
+On `2fa58e539f98`, share nearby bypasses along three SRCLK branches.
+Keep the flash and local supply bypasses fixed. Move ViaC26 to T0 and
+ViaC19 to T4 for debug clock and data. ViaC27 serves the T0 and T1 SWIO
+crossings as well as T2 debug. ViaC29 covers swio_a2. Route the T5
+serial link near ViaC14 so it shares the part with the OBS1 and T6
+links. Move ViaC17 to the OE bridge and route the adjacent front trace
+around its plane drops.
 
-The total transition count drops from 242 to 221. The 27 transitions
-beyond 10 mm include T0/swio at (44.65, 29) mm, 33.42 mm from the
-farther C15 pad. Use the `too_far` rows in `returns.json` to locate each
-remaining via. No net gains misses. These are geometry findings, not
-measurements of current or impedance.
+| Transitions beyond 5 mm | Baseline | Rerouted | Six caps moved |
+| ----------------------- | -------: | -------: | -------------: |
+| Debug data and selects  |       55 |       16 |             11 |
+| Debug clocks            |       23 |       12 |             10 |
+| Serial scan             |       21 |        7 |              4 |
+| Output enable           |        4 |        2 |              0 |
+| SRCLK, COMMIT and ADC   |        0 |        0 |              0 |
+| Total                   |      103 |       37 |             25 |
 
-Planar copper grows by 173.19 mm across the board. Include 479.01 mm
-and 12 transitions on OE in the [reset review](ci-reset.md#release-corners).
-SRCLK and COMMIT retain their trees. In the
-[edge screen](scan-plane.md#routed-edge-screen) at 4 MHz with no series
-resistor, the tightest interstage setup budget stays at 236.89 ns.
-The largest required delay minus hold rises from 8.99 to 9.04 ns.
-The fast ramp cases still show reversals on SRCLK and COMMIT.
+The six moves and revised routes cut 37 misses in 221 transitions to
+25 in 220. No net gains misses. Of the 21 beyond 10 mm, T1/swio at
+(99.65, 30.15) mm is farthest, 32.58 mm from the farther C16 pad.
+Use the `too_far` rows in `returns.json` to locate the remaining vias.
+This screen measures proximity only. Check return current on hardware.
+
+Planar copper grows 2.18 mm compared with the fixed-capacitor reroute.
+Include 480.93 mm and 12 transitions on OE in the
+[reset review](ci-reset.md#release-corners). The SRCLK receiver path
+spread grows from 102.4 to 106.4 mm. COMMIT stays at 118.3 mm.
+
+In the [edge screen](scan-plane.md#routed-edge-screen) at 4 MHz with
+zero added series resistance, the tightest interstage setup budget
+falls from 236.89 to 236.59 ns. The largest required delay minus hold
+rises from 9.04 to 9.21 ns. Sampled SRCLK reversals fall from 368 to
+328\. COMMIT stays at 336. Both clear at the 5 ns supervisor ramp.
 Check the [supervisor pad configuration](scan-plane.md#6-rp2040-interface)
 and measure both edges on hardware before release.
 
