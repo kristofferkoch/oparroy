@@ -14,9 +14,6 @@ real work — **move**, don't copy. Reference, don't duplicate.
 
 ## Fault tolerance
 
-- Bypass topology — settled: counter-rotating dual ring with symmetric
-  rebroadcast. See DESIGN.md §3. Intermittent-fault
-  policy stays open.
 - Capacitance characterization of data lines — a node measures line
   capacitance (e.g. charge-time / step-response via the
   comparator) to estimate cable length to its neighbor and to localize
