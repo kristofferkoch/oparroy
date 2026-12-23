@@ -24,6 +24,7 @@ x035_vectors:
 .global x035_reset
 x035_reset:
     csrci mstatus, 8
+    fence.i  /* WCH RM 7.5.2, synchronize the global interrupt mask. */
     .option push
     .option norelax
     la gp, __global_pointer$

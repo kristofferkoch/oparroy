@@ -15,8 +15,10 @@ _FLASH = 62 * 1024
 _RAM = 0x20000000
 _TOP = _RAM + 20 * 1024
 _STACK = 2048
-_RESERVED = {0, 1, 4, 6, 7, 10, 11, 13, 15, 19}
+_RESERVED = {1, 4, 6, 7, 10, 11, 13, 15, 19}
 _RESET = 0x0040006F  # jal x0, +4
+_MASK = 0x30047073  # csrci mstatus, 8
+_FENCE_I = 0x0000100F
 _SEED = 0x13579BDF
 _STATIC_BYTES = (1 + 1 + 7) * _WORD  # seed, status and seven probe words
 
@@ -55,17 +57,27 @@ def _check_loads(report: str, elf: bytes, image: bytes, load: int) -> None:
             raise ValueError("ELF and binary disagree")
 
 
-def _check_image(image: bytes, symbols: dict[str, int]) -> None:
-    """Pin the reset jump, vector contents and initialized RAM load copy."""
+def _check_entry(image: bytes, symbols: dict[str, int]) -> None:
+    """Check both documented power-up entry paths."""
     if len(image) > _FLASH or symbols["x035_reset"] != _WORD or symbols["x035_entry"]:
         raise ValueError("unexpected user flash layout")
     if struct.unpack_from("<I", image)[0] != _RESET:
         raise ValueError("first instruction must jump to reset")
+    if struct.unpack_from("<II", image, _WORD) != (_MASK, _FENCE_I):
+        raise ValueError("reset must mask interrupts and synchronize")
+
+
+def _check_image(image: bytes, symbols: dict[str, int]) -> None:
+    """Pin the reset sequence, vector contents and initialized RAM load copy."""
+    _check_entry(image, symbols)
     base = symbols["x035_vectors"]
     trap = symbols["x035_trap"]
     if base % 256 or not 0 < trap < base or not 0 < symbols["x035_smoke"] < base:
         raise ValueError("unexpected code or vector address")
-    for slot, address in enumerate(struct.unpack_from("<55I", image, base)):
+    entry, *handlers = struct.unpack_from("<55I", image, base)
+    if entry != symbols["x035_entry"]:
+        raise ValueError("vector zero must point to the entry")
+    for slot, address in enumerate(handlers, start=1):
         if address != (0 if slot in _RESERVED else trap):
             raise ValueError(f"wrong X035 vector at slot {slot}")
     load = symbols["data_load"]
