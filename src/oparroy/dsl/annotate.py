@@ -44,6 +44,7 @@ DEFAULT_PREFIX_RULES: tuple[tuple[str, str], ...] = (
     ("Device:Buzzer*", "BZ"),
     ("Device:R_Potentiometer*", "RV"),
     ("Device:Crystal*", "Y"),
+    ("Mechanical:MountingHole", "H"),
     ("Switch*:*", "SW"),
     ("Diode*:*", "D"),
     ("Transistor*:*", "Q"),

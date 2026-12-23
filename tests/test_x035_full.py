@@ -7,13 +7,23 @@ from pathlib import Path
 
 import pytest
 
-from oparroy.dsl import Circuit, KiCadLibraries, annotation_from_pcb, parse_board
+from oparroy.dsl import (
+    Board,
+    Circuit,
+    EdgeKind,
+    KiCadLibraries,
+    LayoutRules,
+    Point,
+    annotation_from_pcb,
+    check_layout,
+    parse_board,
+)
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order  # noqa: E402
 from design import x035_array, x035_full  # noqa: E402
 
-_COUNT = 628
+_COUNT = 634
 
 
 def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
@@ -22,6 +32,7 @@ def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
     _check_band(path, names)
     text = path.read_text()
     board = parse_board(text)
+    _check_mechanics(board, path)
     circuit = x035_full.capture(kicad_libs)
     assert annotation_from_pcb(circuit, text).refs == {v: k for k, v in names.items()}
     assert len(board.footprints) == _COUNT
@@ -124,3 +135,38 @@ def _check_band(path: Path, names: dict[str, str]) -> None:
             if net is not None:
                 key = net.lower().replace("/", "_")
                 assert f"unsigned {key} = {index}U;" in section
+
+
+def _check_mechanics(board: Board, path: Path) -> None:
+    arcs = [e for e in board.edges if e.layer == "Edge.Cuts" and e.kind == EdgeKind.ARC]
+    assert len(arcs) == 4  # noqa: PLR2004 — one radius per corner
+    assert not check_layout(board, LayoutRules(min_corner_radius_mm=4))
+    holes = {
+        fp.ref: fp
+        for fp in board.footprints
+        if fp.lib == "MountingHole:MountingHole_3.2mm_M3"
+    }
+    assert {fp.at for fp in holes.values()} == {
+        Point(x, y) for x in (6, 120, 234) for y in (6, 174)
+    }
+    loaded = pcbnew.LoadBoard(str(path))
+    zones = {z.GetZoneName(): z for z in loaded.Zones() if z.GetIsRuleArea()}
+    for ref, hole in holes.items():
+        (pad,) = hole.pads
+        assert pad.kind == "np_thru_hole"
+        assert pad.drill == Point(3.2, 3.2)
+        zone = zones[f"{ref} standoff"]
+        assert zone.GetDoNotAllowTracks()
+        assert zone.GetDoNotAllowVias()
+        assert zone.GetDoNotAllowZoneFills()
+        assert all(
+            zone.IsOnLayer(loaded.GetLayerID(layer)) for layer in board.copper_layers
+        )
+        box = zone.GetBoundingBox()
+        assert pcbnew.ToMM(box.GetCenter()) == (hole.at.x, hole.at.y)
+        assert pcbnew.ToMM(box.GetSize()) == pytest.approx((9, 9))
+        assert [
+            f.GetReference()
+            for f in loaded.GetFootprints()
+            if f.GetBoundingBox(False, False).Intersects(box)  # noqa: FBT003
+        ] == [ref]

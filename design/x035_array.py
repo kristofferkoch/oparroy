@@ -30,6 +30,9 @@ _NAME = "x035-ci-clusters"
 _COLUMNS = 4
 _MARGIN = 10
 _BAND = 50
+WIDTH = 2 * _MARGIN + _COLUMNS * x035_tile.CELL_MM
+HEIGHT = 2 * _MARGIN + 2 * x035_tile.CELL_MM + _BAND
+_RADIUS = 4
 
 
 def capture(libs: KiCadLibraries) -> Circuit:
@@ -64,15 +67,28 @@ def placement() -> dict[str, x035_tile.Pose]:
 
 def outline(board: pcbnew.BOARD) -> None:
     """Keep the same CI envelope for both sketches."""
-    edge = pcbnew.PCB_SHAPE(board)
-    edge.SetShape(pcbnew.SHAPE_T_RECT)
-    edge.SetLayer(pcbnew.Edge_Cuts)
-    edge.SetWidth(pcbnew.FromMM(0.05))
-    edge.SetStart(pcbnew.VECTOR2I(0, 0))
-    width = 2 * _MARGIN + _COLUMNS * x035_tile.CELL_MM
-    height = 2 * _MARGIN + 2 * x035_tile.CELL_MM + _BAND
-    edge.SetEnd(pcbnew.VECTOR2I_MM(width, height))
-    board.Add(edge)
+    r = _RADIUS
+    # Walk clockwise. Each quarter circle joins two tangent straight edges.
+    for x, y, dx, dy in (
+        (WIDTH - r, r, 1, 0),
+        (WIDTH - r, HEIGHT - r, 0, 1),
+        (r, HEIGHT - r, -1, 0),
+        (r, r, 0, -1),
+    ):
+        arc = pcbnew.PCB_SHAPE(board)
+        arc.SetShape(pcbnew.SHAPE_T_ARC)
+        arc.SetCenter(pcbnew.VECTOR2I_MM(x, y))
+        arc.SetStart(pcbnew.VECTOR2I_MM(x + r * dy, y - r * dx))
+        arc.SetArcAngleAndEnd(pcbnew.EDA_ANGLE(90, pcbnew.DEGREES_T))
+        line = pcbnew.PCB_SHAPE(board)
+        line.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        line.SetStart(arc.GetEnd())
+        span = (HEIGHT if dx else WIDTH) - 2 * r
+        line.SetEnd(line.GetStart() + pcbnew.VECTOR2I_MM(-dy * span, dx * span))
+        for edge in (line, arc):
+            edge.SetLayer(pcbnew.Edge_Cuts)
+            edge.SetWidth(pcbnew.FromMM(0.05))
+            board.Add(edge)
 
 
 def library_path(lib: str) -> Path:
