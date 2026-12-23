@@ -264,3 +264,22 @@ for enable in (True, False):
     print(enable, cases, misses)
     assert misses == (0 if enable else cases)
 ```
+
+## CI tile placement
+
+[Local placement](../design/x035_tile.py) uses a 55 mm cell from the
+[CI grid](ci-layout.md#placement-sketch). Rotate the whole cluster 180°
+on the return row, keeping top-emitting LEDs on the front. The seven
+1.5 mm square lands run reset, BOOT, reference, ground, clock, data and
+debug TX from left to right on the top row. The proposed 3 mm pitch
+clears the library's 2.59 mm courtyard. Confirm the mating drawing before
+ordering any fixture.
+
+[Measure the two rows](../tests/test_x035_tile.py) with
+`uv run pytest tests/test_x035_tile.py` in the dev shell. With pad 1
+toward pin 6 and pad 2 toward pin 7, each pad-centre span is 2.21 mm
+for C1 and 4.19 mm for C2. Turning C1 end for end raises both spans
+to 2.42 mm and crosses the escape order. Rotating only the QSOP moves
+the C1 supply and return spans to 7.80 and 7.44 mm. These are straight
+distances before routing. Recheck against the front end, scan chain,
+power switching and actual supply and return copper on the complete board.
