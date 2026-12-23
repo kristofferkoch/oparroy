@@ -1,0 +1,337 @@
+"""Sweep routed scan edges with ngspice. All device parameters are scenarios.
+
+Run python -m boards.ci.scan_si PATH/TO/oparroy-ci.kicad_pcb in the dev shell.
+See docs/scan-plane.md#routed-edge-screen for the assumptions and limits.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import shutil
+import subprocess
+import sys
+from dataclasses import asdict, dataclass
+from itertools import pairwise, product
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pcbnew
+
+from boards.ci.scan_paths import Distance, Route, scan_routes
+
+_VDD = 3.3
+_START_NS = 2
+_DWELL_NS = 125
+_STEP_NS = 0.025
+_VIA_MM = 1.6
+_VIA_PF = 0.5
+_Z_OHM = 65
+_PS_PER_MM = 6
+_MAX_SECTION_MM = 10
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """Common driver and receiver assumptions for a sweep point."""
+
+    driver_ohm: int
+    ramp_ns: int
+    load_pf: int
+    series_ohm: int
+
+
+@dataclass(frozen=True)
+class Edge:
+    """Arrival envelope and threshold reversals for a single normalized step."""
+
+    first_ns: float
+    settled_ns: float
+    reversals: int
+    peak_v: float
+    trough_v: float
+
+
+def edge(times: list[float], levels: list[float]) -> Edge:
+    """Bracket every upward 30-70% crossing, count returns at 30/50/70%."""
+    if len(times) != len(levels) or not times or not all(map(math.isfinite, levels)):
+        raise ValueError("missing or invalid samples")
+    low, high = 0.3 * _VDD, 0.7 * _VDD
+    if levels[0] >= low or levels[-1] <= high:
+        raise ValueError("edge does not span the input band")
+    # Round out to the bracketing sample, preserving the full timing window.
+    first = next(i for i, v in enumerate(levels) if v >= low)
+    last = max(i for i, v in enumerate(levels) if v <= high)
+    returns = sum(
+        a >= threshold > b
+        for a, b in pairwise(levels)
+        for threshold in (low, _VDD / 2, high)
+    )
+    return Edge(times[first - 1], times[last + 1], returns, max(levels), min(levels))
+
+
+def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
+    """Build an LC pi ladder on the measured tree including dangling stubs."""
+    if route.tree is None:
+        raise ValueError("route has no measured tree")
+    anchors = route.tree.anchors
+    nodes = {
+        p: i for i, p in enumerate(sorted({p for e in route.tree.edges for p in e}))
+    }
+    source = nodes[anchors[route.driver]]
+    lines = [f"Rsrc src p{source} {case.driver_ohm + case.series_ohm}"]
+    outputs = []
+    for pin in route.paths:
+        node = nodes[anchors[pin]]
+        lines.append(f"Cin{len(outputs)} p{node} 0 {case.load_pf}p")
+        outputs.append(f"v(p{node})")
+    index = 0
+    for a, b in route.tree.edges:
+        via = a[2] != b[2]
+        length = _VIA_MM if via else Distance().along(a, b).length_mm
+        count = math.ceil(length / _MAX_SECTION_MM)
+        delay_ps = _PS_PER_MM * length / count
+        half_pf = (delay_ps / _Z_OHM + (_VIA_PF if via else 0)) / 2
+        start = f"p{nodes[a]}"
+        for k in range(count):
+            end = f"p{nodes[b]}" if k == count - 1 else f"x{index}"
+            lines.extend(
+                [
+                    f"Ca{index} {start} 0 {half_pf}p",
+                    f"L{index} {start} {end} {delay_ps * _Z_OHM}p",
+                    f"Cb{index} {end} 0 {half_pf}p",
+                ]
+            )
+            start = end
+            index += 1
+    return lines, outputs
+
+
+def _waves(route: Route, case: Scenario, directory: Path) -> list[list[float]]:
+    lines, outputs = _network(route, case)
+    width = _DWELL_NS - case.ramp_ns
+    end = _START_NS + 2 * _DWELL_NS
+    deck = [
+        "Single scan pulse",
+        (
+            f"Vsrc src 0 pulse(0 {_VDD} {_START_NS}n "
+            f"{case.ramp_ns}n {case.ramp_ns}n {width}n 1u)"
+        ),
+        *lines,
+        ".control",
+        "set wr_singlescale",
+        f"tran {_STEP_NS}n {end}n 0 {_STEP_NS}n",
+        "wrdata waves " + " ".join(outputs),
+        "quit",
+        ".endc",
+        ".end",
+    ]
+    spice = shutil.which("ngspice")
+    if not spice:
+        raise FileNotFoundError("ngspice")
+    (directory / "scan.cir").write_text("\n".join(deck) + "\n")
+    run = subprocess.run(  # noqa: S603 — resolved ngspice and generated numeric deck
+        [spice, "-n", "-b", "scan.cir"],
+        cwd=directory,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    path = directory / "waves"
+    if not path.exists():
+        raise ValueError(f"missing ngspice results: {run.stderr}")
+    rows = [list(map(float, line.split())) for line in path.read_text().splitlines()]
+    if not rows or rows[-1][0] * 1e9 < end - _STEP_NS:
+        raise ValueError(f"incomplete ngspice results: {run.stderr}")
+    return [list(v) for v in zip(*rows, strict=True)]
+
+
+type Pulse = dict[str, Edge]
+
+
+def simulate(route: Route, case: Scenario) -> dict[str, Pulse]:
+    """Record rise and fall at every receiver in one switching cycle."""
+    with TemporaryDirectory() as tmp:
+        time, *waves = _waves(route, case, Path(tmp))
+    ns = [s * 1e9 - _START_NS for s in time]
+    split = next(i for i, t in enumerate(ns) if t >= _DWELL_NS)
+    return {
+        pin: {
+            "rise": edge(ns[:split], wave[:split]),
+            "fall": edge(
+                [t - _DWELL_NS for t in ns[split:]], [_VDD - v for v in wave[split:]]
+            ),
+        }
+        for pin, wave in zip(route.paths, waves, strict=True)
+    }
+
+
+type Signals = dict[str, dict[str, Pulse]]
+
+
+@dataclass(frozen=True)
+class Budget:
+    """Allowed device delays after subtracting simulated interconnect windows."""
+
+    launch: str
+    capture: str
+    max_delay_plus_setup_ns: float
+    min_delay_minus_hold_ns: float
+
+
+def _budget(
+    launch: tuple[str, Edge],
+    capture: tuple[str, Edge],
+    data: Pulse,
+    period: int,
+) -> Budget:
+    a, clk_a = launch
+    b, clk_b = capture
+    earliest = min(edge.first_ns for edge in data.values())
+    latest = max(edge.settled_ns for edge in data.values())
+    return Budget(
+        a,
+        b,
+        period + clk_b.first_ns - clk_a.settled_ns - latest,
+        clk_b.settled_ns - clk_a.first_ns - earliest,
+    )
+
+
+def shift_budgets(
+    routes: dict[str, Route], signals: Signals, period: int
+) -> dict[str, Budget]:
+    """Use half-period SDO setup and sample SDI at 80% of each period."""
+    clocks = {
+        p.split(".")[0]: (p, wave["rise"]) for p, wave in signals["srclk"].items()
+    }
+    budgets = {}
+    for net, route in routes.items():
+        if net in {"srclk", "commit", "oe_n"}:
+            continue
+        (pin,) = route.paths
+        if net == "sdo":
+            t = period / 2
+            launch = (route.driver, Edge(t, t, 0, 0, 0))
+        else:
+            launch = clocks[route.driver.split(".")[0]]
+        if net == "sdi":
+            # Receiver sample just before the *next* shift, relative to it.
+            t = -0.2 * period
+            capture = (pin, Edge(t, t, 0, 0, 0))
+        else:
+            capture = clocks[pin.split(".")[0]]
+        budgets[net] = _budget(launch, capture, signals[net][pin], period)
+    return budgets
+
+
+def commit_budgets(signals: Signals, period: int) -> dict[str, dict[str, float | str]]:
+    """Bound separation at each latch and the earliest possible observe change."""
+    clocks = {p.split(".")[0]: wave["rise"] for p, wave in signals["srclk"].items()}
+    commits = {pin: pulse["rise"] for pin, pulse in signals["commit"].items()}
+    controls = {pin: e for pin, e in commits.items() if pin.endswith(".12")}
+    observes = {pin: e for pin, e in commits.items() if pin.endswith(".1")}
+    if not controls or not observes or len(controls) + len(observes) != len(commits):
+        raise ValueError("unexpected COMMIT pins")
+    # Proposed transaction schedule leaves one full idle period on each side.
+    first = min(controls, key=lambda p: controls[p].first_ns)
+    return {
+        pin: {
+            "last_shift_to_commit_ns": period
+            + e.first_ns
+            - clocks[pin.split(".")[0]].settled_ns,
+            "commit_to_next_shift_ns": period
+            + clocks[pin.split(".")[0]].first_ns
+            - e.settled_ns,
+            **(
+                {
+                    "earliest_control": first,
+                    "min_control_delay_minus_hold_ns": e.settled_ns
+                    - controls[first].first_ns,
+                }
+                if pin in observes
+                else {}
+            ),
+        }
+        for pin, e in commits.items()
+    }
+
+
+def timing(
+    routes: dict[str, Route], signals: Signals, period: int
+) -> dict[str, object]:
+    """Report each requirement and the limiting adjacent stages separately."""
+    shifts = shift_budgets(routes, signals, period)
+    links = {n: b for n, b in shifts.items() if n.startswith("PLANE/chain_")}
+    setup = {n: b.max_delay_plus_setup_ns for n, b in links.items()}
+    hold = {n: b.min_delay_minus_hold_ns for n, b in links.items()}
+    return {
+        "period_ns": period,
+        "shift": shifts,
+        "tightest_setup_link": min(setup, key=setup.__getitem__),
+        "tightest_hold_link": max(hold, key=hold.__getitem__),
+        "commit": commit_budgets(signals, period),
+    }
+
+
+def main() -> None:
+    """Write the routed edge sweep with board identity."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("board", type=Path)
+    args = parser.parse_args()
+    digest = hashlib.sha256(args.board.read_bytes()).hexdigest()
+    mapping = json.loads(args.board.with_name("placement-map.json").read_text())
+    routes = scan_routes(pcbnew.LoadBoard(str(args.board)), mapping)
+    if hashlib.sha256(args.board.read_bytes()).hexdigest() != digest:
+        parser.exit(1, "board changed during extraction\n")
+    cases = []
+    for driver, ramp, load in product((20, 50), (1, 5), (4, 8)):
+        data = {
+            n: simulate(r, Scenario(driver, ramp, load, 0))
+            for n, r in routes.items()
+            if n not in {"srclk", "commit", "oe_n"}
+        }
+        for series in (0, 33, 68):
+            case = Scenario(driver, ramp, load, series)
+            signals = {
+                **data,
+                **{n: simulate(routes[n], case) for n in ("srclk", "commit")},
+            }
+            cases.append(
+                {
+                    "case": case,
+                    "signals": signals,
+                    "threshold_returns": [
+                        f"{net} {pin} {direction}"
+                        for net, pins in signals.items()
+                        for pin, pulse in pins.items()
+                        for direction, e in pulse.items()
+                        if e.reversals
+                    ],
+                    "timing": [
+                        timing(routes, signals, period) for period in (1000, 250)
+                    ],
+                }
+            )
+    report = {
+        "board_sha256": digest,
+        "device_margin": "unchecked",
+        "model": {
+            "line_ohm": _Z_OHM,
+            "ps_per_mm": _PS_PER_MM,
+            "via_mm": _VIA_MM,
+            "via_pf": _VIA_PF,
+            "max_section_mm": _MAX_SECTION_MM,
+            "max_step_ns": _STEP_NS,
+            "vdd": _VDD,
+            "dwell_ns": _DWELL_NS,
+        },
+        "scenarios": cases,
+    }
+    sys.stdout.write(json.dumps(report, default=asdict, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -55,12 +55,21 @@ class Distance:
 
 
 @dataclass
+class Tree:
+    """Pad anchors and undirected edges used to measure the route."""
+
+    anchors: dict[str, Node]
+    edges: list[Segment]
+
+
+@dataclass
 class Route:
     """Single-driver route with every pin and geometric branch or stub."""
 
     driver: str
     paths: dict[str, Distance]
     junctions: list[dict[str, object]]
+    tree: Tree | None = None
 
 
 def _orientation(a: Node, b: Node, c: Node) -> int:
@@ -143,6 +152,7 @@ def measure(
             if len(graph[p]) > 2  # noqa: PLR2004 — a branch has at least three edges
             or (len(graph[p]) == 1 and p not in pins)
         ],
+        Tree(anchors, sorted((a, b) for a in graph for b in graph[a] if a < b)),
     )
 
 
