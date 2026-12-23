@@ -1,6 +1,7 @@
 # CI supply screen
 
-Run `python -m design.ci_supply` in the dev shell. The JSON reports signed
+Run `python -m design.ci_supply --x035` in the dev shell for the eight-tile
+fixture. Omit `--x035` for the hierarchical V003 control. The JSON reports signed
 margins for the instrumented capture. Negative values fail. Exit 1 means
 a missing load budget or a failed margin. Exit 2 rejects invalid input. Exit 0 covers only the supplied
 steady-state scenario. Host permission, startup, stability and final
@@ -43,7 +44,7 @@ supported supply and environment.
 
 ## Load evidence
 
-Run without a file to get `capture_sha256` and the twelve names in
+Run the V003 control without a file to get `capture_sha256` and the twelve names in
 `unbudgeted_ports`. For each operating state, use `--draws-ma FILE`
 with a JSON object containing two keys.
 
@@ -83,6 +84,93 @@ fault combinations. Verify startup and restart with transient analysis.
 The [ceramic output capacitor](../datasheets/AMS1117/notes/quirks.md)
 still requires a supported stability solution or a reviewed rework
 plan with load-step limits. Verify the complete populated rail.
+
+## X035 DC budget
+
+Use the same [load file](#load-evidence) with the digest from `--x035`.
+The [X035 layout capture](../design/x035_full.py) flattens the hierarchy.
+The screen obtains the original voltage contracts from the power entry
+and checks the actual regulator, shunts and rail connections in the flat
+netlist. Each `rail:part` key counts a fitted attachment once per rail,
+including connectors and logic inputs. Exclude the regulator, bypasses
+and bare test pads. For probes that draw power, extend the budget first.
+
+The board with eight extra return capacitors has 202 keys. Of these,
+138 sit on 3V3, 61 on the eight 3V3N rails and three on the measurement
+shunt input. Budget the load once at its consumer. For example, include
+the MCU at `T6/3V3N:T6/CORE/U1`. Do not count the same load again in
+series through QPW and RSH. Include leakage and driver currents at the
+appropriate sources. Each 165 needs its separate VCC and switched sense
+input contributions. Recheck all entries on a digest change.
+
+The [MCU active numbers](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
+give 8 × 4.2 = 33.6 mA **typical** at the stated peripheral-on condition.
+The [measurement amplifier](../datasheets/INA241/notes/facts.md) reaches
+3.2 mA at zero sense voltage and the
+[ADC](../datasheets/ADCS7476/notes/facts.md) 1.6 mA at 1 MSPS.
+These examples leave the supervisor, cable drives, indicators, other
+loads and operating states open. Never use typical draws as upper bounds.
+
+Read `dc_load_ceiling_a` as the largest 3V3 current that clears the
+[DC margins](#dc-limits) for the supplied assumptions. A null result
+means even zero load fails. The declared 4.5 V floor fails this screen.
+With `--inlet-v 5 5.25 --loop-ohm 0.4 --load-ma 300`, at most
+(5.0 − 4.9) / 0.4 − 0.011 = 0.239 A remains. The 300 mA trial misses
+the operating differential by 24.4 mV. Reducing the loop to 0.2 Ω
+moves the bottleneck to the assumed thermal limit of 432.5 mA.
+This does not establish host permission, available current or regulation.
+
+On routed board `0aeb7c394996`, U30 is PWR/U1. The front
+`regulator-thermal-tab` fill totals 236.81 mm². Only the 224.99 mm²
+polygon containing both pin-2 centres includes the tab. Eight 3V3 via
+centres fall inside that polygon. Use the filled F.Cu polygon areas
+and point containment in KiCad to reproduce the measurement. The other
+11.82 mm² island and the internal plane need a spreading model. Do not
+assign the [2500 mm² example](../datasheets/AMS1117/notes/facts.md#electrical-quick-table)
+to this footprint. Resolve the [ceramic stability risk](../datasheets/AMS1117/notes/quirks.md)
+before release. Qualify a regulator and output network for the full
+parallel ceramic bank and input range. Test populated load steps in
+both directions, record VIN and 3V3 at the tab and supervisor, and
+reject departures from 3.2–3.4 V, sustained ringing or reset.
+
+## X035 restart
+
+Run `python -m design.x035_restart`. Exit 1 flags a rail floor or
+last-tile endpoint failure on the fitted switch model. The
+[ngspice screen](../design/x035_restart.py) checks all eight AO3401A
+paths, 47 kΩ gate pulls to ground and the T6 82 mΩ shunt. With scan
+outputs disabled the pulls request **all tiles on**. Cold plug therefore
+needs its own check. Nominal 3V3 capacitance is 31 µF plus eight
+10.1 µF banks, or 369 µC to reach 3.3 V, before load current.
+
+Start with a steady 3.3 V bulk bank and discharged selected branches.
+Use the [single-tile switch and source assumptions](#tile-restart)
+with a 0.1 µs ramp, 10 mΩ per bank and 200 mA spare after 2 µs.
+The source stays available after that initial delay. Give each tile a
+resistive load drawing 10 mA at 3.3 V. Include T6's shunt in series.
+Observe through 2 ms after the last command. Compare ideal 50 mA
+forward current limits per branch as a hypothetical hardware change.
+
+| Trial                                           | Minimum 3V3 |
+| ----------------------------------------------- | ----------: |
+| One ordinary tile                               |     2.504 V |
+| One ordinary tile, 100 µs ramp                  |     2.610 V |
+| Measurement tile                                |     2.520 V |
+| Eight together                                  |     0.922 V |
+| Eight, 1.5 ms apart                             |     2.504 V |
+| Eight, 1.5 ms apart, 100 µs ramp and 100 mΩ ESR |     2.617 V |
+| Eight together, limited                         |     1.394 V |
+| Eight, 1.5 ms apart, limited                    |     3.288 V |
+| Same, 90 mA spare and half capacitance          |     3.103 V |
+
+Spacing alone cannot protect the first restart. Evaluate default-off
+switches with controlled turn-on before fab. Check the scan reset truth
+table and injection paths before changing gate bias. The limited trial
+shows sensitivity to available current. It cannot select a component.
+`peak_a` measures combined branch current in the resistive proxy.
+The deck omits actual FET saturation, USB current, input impedance,
+regulator dynamics, backfeed and brownout behavior. Use the minima as
+risk indicators and scope triggers only.
 
 ## Tile restart
 
