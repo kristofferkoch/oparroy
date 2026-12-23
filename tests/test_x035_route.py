@@ -72,3 +72,12 @@ def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
     assert routes["PLANE/chain_obs1"].driver == f"{refs['PLANE/OBS1/U1']}.9"
     assert routes["sdi"].driver == f"{refs['PLANE/OBS0/U1']}.9"
     assert len(scan_paths.adjacent_clocks(routes)) == len(x035_band.ORDER) - 1
+
+    # Guard the centre-fed trees against reverting to the supervisor fork.
+    # Both original trees spread receivers over more than 160 mm of path.
+    for net in ("srclk", "commit"):
+        tree = routes[net]
+        assert len(tree.paths) == len(x035_band.ORDER)
+        assert all(j["degree"] != 1 for j in tree.junctions)
+        lengths = [distance.length_mm for distance in tree.paths.values()]
+        assert max(lengths) - min(lengths) < 120  # noqa: PLR2004 — mm
