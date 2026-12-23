@@ -67,3 +67,39 @@
   [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_iwdg.c) exposes PVU and RVU
   update flags. The example does not poll either. Check the first
   timeout separately from subsequent intervals.
+
+## GPIO and analog cross-checks
+
+- DS0 Table 3-14 quotes 50 mA sink on PA/PB at 3.3 V, while
+  Table 3-1 limits each pin to 40 mA. Keep the lower absolute
+  ceiling. See [port limits](gpio-pinout.md#port-limits).
+- RM §8.3.1.7 labels LCKK read-only but prescribes a write sequence.
+  [GPIO_PinLockConfig](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_gpio.c)
+  writes bit 24 three times and reads twice. Keep PA3 unlocked
+  across the capture-to-UART handoff.
+- RM §8.3.2.1 groups USART4 remaps 5 and 7 as 1x1 with TX PC17,
+  RX PC16. The [SDK constant](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_gpio.h)
+  selects 7. The numeric difference from DS0 Table 2-3's 5 does
+  not by itself establish a different route. Keep PC17 for BOOT.
+- DS0 Table 2-1 note 3 excludes ADC channels 3, 7, 11 and 15
+  when the fifth digit from the end of the lot number is zero.
+  Record the lot before using any of them.
+- RM §10.3.15 lists CLK_DIV = 000110101 (0x35) for divide by six.
+  The [ADC header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_adc.h)
+  defines ADC_CLK_Div6 as 0x25. ADC_CLKConfig copies it into bits
+  8:0. Measure conversion cadence before trusting that divisor.
+  Both sources give 0x37 for divide by eight.
+- DS0 Table 3-23 prints 3.5 clocks for sampling. Table 3-24, RM
+  §§10.3.4–10.3.5 and the [sample-time constants](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_adc.h)
+  give the programmable range as 4–11 clocks.
+- [OPA_CMP_Init and OPA_CMP_Cmd](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_opa.c)
+  construct whole CTLR2 writes from a zero-initialized CTLR2_tmp
+  shadow. RM §17.3.4 marks the fields readable. Avoid mixing
+  shadowed and direct updates across comparators.
+- RM §17.3.3 prohibits PSEL = 11. The [SDK polling example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/OPA/OPA_Poll/User/main.c)
+  selects CHP_OFF (3) with three-way positive-input polling.
+  The manual does not state that polling overrides this prohibition.
+- The [PWR driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_pwr.c)
+  clears SCTLR bit 2 after Stop. Its Standby helper returns from
+  WFI without clearing either SLEEPDEEP or PDDS. Restore the desired
+  mode before the next sleep (RM §§2.3.2–2.3.5).
