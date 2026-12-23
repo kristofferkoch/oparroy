@@ -27,10 +27,10 @@ lists the Extended part. Confirm stock and assembly tier before ordering.
 
 ## CI substitution trial
 
-Run `python -m design.ci_power --tlv1117lv` for the alternate inlet.
+Run `python -m design.ci_power --tlv1117lv` for the X035 inlet.
 The [parts table](../../../design/parts_db.py) reuses KiCad's TLV1117-33
-pin map. Order **TLV1117LV33DCYR**, including the LV. The default board
-still fits [AMS1117](../../AMS1117/notes/facts.md).
+pin map. Order **TLV1117LV33DCYR**, including the LV. The V003 control
+fits [AMS1117](../../AMS1117/notes/facts.md).
 
 - Keep Cin (C19702, 10 µF 10 V X5R) and Cout (C59461, 22 µF 6.3 V
   X5R). Cout needs to retain more than 2.27% of nominal (use the

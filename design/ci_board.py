@@ -58,7 +58,7 @@ from typing import TYPE_CHECKING
 
 from design.bins import C0603
 from design.ci_instrumentation import ci_transform_plan
-from design.ci_power import CiPower
+from design.ci_power import CiPower, X035Power
 from design.ci_tiles import (
     MEASUREMENT_TILE,
     InputNode,
@@ -163,7 +163,9 @@ def declare_segment_crossings(board: Circuit, segments: int) -> None:
             board.crossing(f"SEG{index}_B", ring_back_feed("ring-B traffic", 1, "Rbt"))
 
 
-def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
+def capture(
+    symbols: SymbolTable, *, instrumented: bool = True, tlv1117lv: bool = False
+) -> Circuit:
     """Build the CI board; ``instrumented`` selects the proof side."""
     board = Circuit("oparroy-ci", symbols)
     rails = {
@@ -187,7 +189,7 @@ def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
     board.power_domain(v5, kind=PowerDomainKind.ALWAYS)
     board.instance(
         "PWR",
-        CiPower(),
+        X035Power() if tlv1117lv else CiPower(),
         **{
             "5V": v5,
             "3V3": rails["v3v3"],

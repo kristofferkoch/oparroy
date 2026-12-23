@@ -50,9 +50,34 @@ def test_x035_cli(
     assert ci_supply.main() == 1
     report = json.loads(capsys.readouterr().out)
     assert "T6/3V3N:T6/CORE/U1" in report["unbudgeted_ports"]
-    assert report["trial_margins"]["operating_v"] == pytest.approx(-0.4)
+    assert report["regulator"]["value"] == "TLV1117LV33DCYR"
+    assert report["trial_margins"]["dropout_v"] == pytest.approx(0.4)
+    assert "operating_v" not in report["trial_margins"]
+    assert "dissipation_w" not in report["trial_margins"]
+    assert report["ground_current_basis"] == "stress assumption"
     assert report["trial_margins"]["junction_c"] == pytest.approx(-23.945)
     assert report["stability"] == "not checked"
+
+
+def test_x035_regulator(kicad_libs: KiCadLibraries) -> None:
+    board = x035_capture(kicad_libs)
+    source = capture(kicad_libs, tlv1117lv=True)
+    model = ci_supply.x035_supply(board, source)
+    assert board.parts["PWR/U1"].value == "TLV1117LV33DCYR"
+    trial = ci_supply.Trial(0.3, 0.5, 0.4, 40, 90)
+    assert model.margins(trial)["dropout_v"] == pytest.approx(0.2756)
+    assert model.load_ceiling(trial) == pytest.approx((85 / 90 - 5.5 * 0.011) / 2.3)
+    assert model.load_ceiling(replace(trial, loop_ohm=2)) == pytest.approx(0.189)
+    assert model.margins(replace(trial, loop_ohm=2))["dropout_v"] < 0
+    for cap in ("Cin", "Cout"):
+        part = board.parts[f"PWR/{cap}"]
+        part.dnp = True
+        with pytest.raises(ValueError, match=cap):
+            ci_supply.x035_supply(board, source)
+        part.dnp = False
+    board.parts["PWR/U1"].value = "AMS1117-3.3"
+    with pytest.raises(ValueError, match="regulator"):
+        ci_supply.x035_supply(board, source)
 
 
 def test_switches_and_banks(kicad_libs: KiCadLibraries) -> None:

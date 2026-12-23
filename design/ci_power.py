@@ -4,7 +4,9 @@
 (DESIGN.md §6 "Board power and host link"; §2.1 ring rail): one USB-C
 receptacle is both the power inlet and the supervisor's host link. No
 PD negotiation — two 5.1 kΩ Rd pull-downs on CC1/CC2 mark a sink, 5 V
-only. An AMS1117-3.3-class SOT-223 LDO turns VBUS into the board's
+only. The X035 fixture uses TLV1117LV33DCYR with the same ports.
+See docs/ci-supply.md#x035-dc-budget for its separate limits.
+The V003 figures below apply to the AMS1117-3.3 that feeds the board's
 always-on ``3V3`` rail. The §2.1 UNREG payload rail is omitted on this
 board: no 5 V net exists past the regulator input. D+/D- pass straight
 through as ports for the supervisor capture to pick up. The per-tile
@@ -48,7 +50,7 @@ BAT54S, and this module's behavior is DC bookkeeping, not dynamics —
 Usage (in the nix dev shell):
 
     python -m design.ci_power            # check + netlist
-    python -m design.ci_power --tlv1117lv  # standalone alternate only
+    python -m design.ci_power --tlv1117lv  # X035 inlet
     python -m design.ci_power --dot      # Graphviz view
 """
 
@@ -220,8 +222,8 @@ class CiPower(Subcircuit):
         circuit.part("Cout", C0603("22u", a=v3v3, b=gnd), note="output cap for {U1}")
 
 
-class TlvPowerTrial(CiPower):
-    """Keep the same port requirements for the stand-alone TI trial."""
+class X035Power(CiPower):
+    """Keep the same port requirements for the X035 fixture."""
 
     regulator = Tlv1117lv33
 
@@ -229,7 +231,7 @@ class TlvPowerTrial(CiPower):
 def capture(symbols: SymbolTable, *, tlv1117lv: bool = False) -> Circuit:
     """Build the standalone CI power-tree IR."""
     circuit = Circuit("ci-power-tlv1117lv" if tlv1117lv else "ci-power", symbols)
-    power = TlvPowerTrial() if tlv1117lv else CiPower()
+    power = X035Power() if tlv1117lv else CiPower()
     power.capture(circuit)
     return circuit
 
@@ -245,7 +247,7 @@ def main() -> None:
     parser.add_argument(
         "--tlv1117lv",
         action="store_true",
-        help="emit the alternate TLV1117LV33DCYR power tree for evaluation",
+        help="emit the X035 TLV1117LV33DCYR power tree for evaluation",
     )
     args = parser.parse_args()
     libs = KiCadLibraries.from_env()

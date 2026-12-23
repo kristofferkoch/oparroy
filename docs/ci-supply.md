@@ -15,7 +15,7 @@ full 4.5–5.5 V inlet and 3.2–3.4 V output windows from
 The CC pull-downs cannot establish which load the host supports.
 
 Use the [AMS1117 operating limits](../datasheets/AMS1117/notes/facts.md#electrical-quick-table)
-for the fitted C6186. The model checks the regulator value and wiring
+for the V003 control C6186. The model checks the regulator value and wiring
 and rejects additional VBUS consumers.
 
 - **Current.** Add 11 mA maximum ground current to the output load.
@@ -81,7 +81,7 @@ before exercising faults.
 
 Bound each host state, programming, normal operation and permitted
 fault combinations. Verify startup and restart with transient analysis.
-The [ceramic output capacitor](../datasheets/AMS1117/notes/quirks.md)
+The V003 [ceramic output capacitor](../datasheets/AMS1117/notes/quirks.md)
 still requires a supported stability solution or a reviewed rework
 plan with load-step limits. Verify the complete populated rail.
 
@@ -111,14 +111,29 @@ The [measurement amplifier](../datasheets/INA241/notes/facts.md) reaches
 These examples leave the supervisor, cable drives, indicators, other
 loads and operating states open. Never use typical draws as upper bounds.
 
-Read `dc_load_ceiling_a` as the largest 3V3 current that clears the
-[DC margins](#dc-limits) for the supplied assumptions. A null result
-means even zero load fails. The declared 4.5 V floor fails this screen.
-With `--inlet-v 5 5.25 --loop-ohm 0.4 --load-ma 300`, at most
-(5.0 − 4.9) / 0.4 − 0.011 = 0.239 A remains. The 300 mA trial misses
-the operating differential by 24.4 mV. Reducing the loop to 0.2 Ω
-moves the bottleneck to the assumed thermal limit of 432.5 mA.
-This does not establish host permission, available current or regulation.
+Fit [TI TLV1117LV33DCYR](../datasheets/TLV1117LV/notes/facts.md#ci-substitution-trial)
+on PWR/U1. Use **C15578, Extended**. The non-LV symbol supplies the pin
+map only. Keep the SOT-223 footprint and both ceramics. The TI part
+accepts zero ESR and avoids the V003 operating differential shortfall.
+The screen rejects a value substitution or a missing input or output
+capacitor. Review the assembler quote and loaded current before release.
+
+Use `python -m design.ci_supply --x035 --loop-ohm 0.4 --load-ma 300`.
+Keep 11 mA for regulator ground current as an explicit comparison
+allowance. TI specifies the IQ maximum at zero load only. At the
+4.5 V low corner, subtract 311 mA × 0.4 Ω, 3.4 V and the 700 mV
+dropout screen. That leaves 275.6 mV. Treat this as a 25 °C screen
+with the test-device caveat in the TI notes. At the 5.5 V high corner
+there is no positive input surge margin. Limit the source and
+measure at the pins.
+
+Read `dc_load_ceiling_a` as the largest load clearing all DC margins
+for the supplied trial. At 40 °C and 90 °C/W the junction limit
+dominates at 384.3 mA with the stated allowance. A 300 mA load
+projects 107.55 °C, and 500 mA projects 148.95 °C. At a 2 Ω loop
+the low corner caps the load at 189 mA. These bounds assume the
+source permits 500 mA. A null result rejects even zero load. The
+AMS-specific 1.2 W and 1.5 V limits apply only to V003.
 
 On routed board `0aeb7c394996`, U30 is PWR/U1. The front
 `regulator-thermal-tab` fill totals 236.81 mm². Only the 224.99 mm²
@@ -127,8 +142,8 @@ centres fall inside that polygon. Use the filled F.Cu polygon areas
 and point containment in KiCad to reproduce the measurement. The other
 11.82 mm² island and the internal plane need a spreading model. Do not
 assign the [2500 mm² example](../datasheets/AMS1117/notes/facts.md#electrical-quick-table)
-to this footprint. Resolve the [ceramic stability risk](../datasheets/AMS1117/notes/quirks.md)
-before release. Qualify a regulator and output network for the full
+to this footprint. Check effective local output capacitance above 0.5 µF over bias, tolerance,
+temperature and aging. Qualify a regulator and output network for the full
 parallel ceramic bank and input range. Test populated load steps in
 both directions, record VIN and 3V3 at the tab and supervisor, and
 reject departures from 3.2–3.4 V, sustained ringing or reset.

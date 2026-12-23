@@ -116,7 +116,7 @@ def main() -> int:
     libs = KiCadLibraries.from_env()
     board = x035_capture(libs)
     raise_on_errors(solve(board).issues)
-    floor = x035_supply(board, capture(libs)).output_v.low
+    floor = x035_supply(board, capture(libs, tlv1117lv=True)).output_v.low
     tiles = tuple(branch(board, index) for index in range(TILE_COUNT))
     bulk = capacitance(board, "3V3")
     cases = {
