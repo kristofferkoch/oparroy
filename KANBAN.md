@@ -116,10 +116,9 @@ V003 board. Repeat physical checks on X035 hardware.
   and earliest valid response in frame N+2. Use the X035 debug pair for
   programming. Keep one-wire SWIO only in the V003 comparison.
   **Blocked by:** — · **Unblocks:** T12, T41
-- **T39 — Model an X035 partial connector fault.** Open each ground
-  and supply path with both data wires active. Sweep drive polarity,
-  return resistance and reconnect order. Bound floating rails and pad
-  injection. Use the results to choose fixture fault positions.
+- **T39 — Bound X035 floating rails and pad injection.** Include
+  nonlinear protection, the second feed, stored charge and reconnect
+  timing. Use the [DC fixture positions](docs/x035-contacts.md).
   **Blocked by:** — · **Unblocks:** T79
 
 ### Shared CI and DSL work
