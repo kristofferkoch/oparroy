@@ -231,3 +231,64 @@ current from before the command through recovery. Check reset cause
 and scan state. Resolve back-feed, source limits and regulator
 stability before using the result to choose gate damping or restart
 spacing.
+
+## X035 plug and cut cycle
+
+Run `python -m design.x035_inrush` for the
+[coupled ngspice trial](../design/x035_inrush.py). Exit 1 flags a missed
+rail or discharge target. Keep hot restart disabled on the routed fixture.
+
+- Fit the eight [switched banks](#x035-restart) and local 10 µF input.
+  Start with all tiles connected. Ramp the source from zero to 4.5 V
+  over 1 ms through a 0.4 Ω loop, limited to 500 mA, with no reverse
+  current. Count 100 mA of always-on loads and 10 mA per powered tile
+  at 3.3 V as resistances. Give each 3V3 bank 10 mΩ ESR.
+- Model the [TI regulator](#x035-dc-budget) as an instantaneous
+  unidirectional series element. Target the lower of 3.3 V and
+  VIN − 0.7 V through 0.1 Ω, clipping forward current at 1 A.
+  Ramp the 11 mA ground-current allowance linearly up to 2 V VIN.
+  This approximation runs through undervoltage. The device's actual
+  transfer, current clamp, reverse feed, temperature and loop response
+  are unknown. Numbers near dropout indicate risk only.
+- Sample cold rails at 14 ms. At 15 ms open T0 or all switches.
+  Credit no off-state tile load. Reconnect after 16 ms with a 0.1 µs
+  conductance ramp. Check T0 below 100 mV just before reconnect.
+  Check the main rail minimum from reconnect through 3 ms and the T0
+  and measurement tile endpoints at 2 ms against 3.2 V.
+- With no bleed or injection, T0 retains **3.281 V**. The circuit
+  cannot guarantee a reset by opening the pass device alone.
+  Other trials assume a **switched 250 Ω** discharge and up to
+  **321 µA** feed per cut tile. This stress budget reserves 271 µA
+  for the [two-port candidate](x035-bias.md) and 50 µA elsewhere.
+  The model tapers the feed to zero over the last 10 mV below 3.3 V.
+  Neither the discharge path nor the current cap is fitted. Confirm
+  actual leakage including probe, scan and measurement paths.
+
+| Trial                                          | Cold peak mA | Restart peak mA | VIN min V at restart | 3V3 min V at restart |
+| ---------------------------------------------- | -----------: | --------------: | -------------------: | -------------------: |
+| T0                                             |          500 |             500 |                3.831 |                3.006 |
+| Eight together                                 |          500 |             500 |                2.109 |                1.005 |
+| Eight, 100 µs ramp                             |          500 |             500 |                2.107 |                1.162 |
+| Eight, half bulk and tile C, 100 mΩ ESR        |          477 |             500 |                2.395 |                0.739 |
+| T0, 5.25 V, 0.1 Ω, 1 A source                  |          819 |            1000 |                5.121 |                3.006 |
+| T0, 1 Ω, 250 mA existing                       |          500 |             500 |                3.776 |                2.990 |
+| T0, ideal 50 mA branch limit, 10 ms inlet ramp |          243 |             230 |                4.408 |                3.278 |
+| Eight, ideal 50 mA each, 1 ms inlet ramp       |          500 |             500 |                3.926 |                3.177 |
+
+Source current hitting the ceiling leaves demand above it unresolved.
+The 100 mA source trial reaches only 1.629 V at the 14 ms rail sample.
+For the nominal bleed case, the residual reaches 85.9 mV. Raising
+the tile capacitance 20% leaves 96.6 mV. Include initial voltage,
+tolerance and all cut paths when sizing the bleed. A 100 µs switch
+ramp cannot rescue the eight-tile trial. With eight fast switches,
+the main rail reads 1.541 V after 100 µs but 3.282 V after 2 ms.
+A final voltage alone misses the disturbance.
+
+Reserve controlled turn-on and discharge per tile. Require a qualified
+source, one-at-a-time restart and a measured power-good interlock.
+Observe VIN, cable current, supervisor 3V3, 3V3N and reset cause
+through startup, cut and repeated restart. Reject a source collapse,
+rail below 3.2 V after regulation, incomplete discharge or reset.
+The model excludes line inductance, controller UVLO, active loads,
+gate charge, actual switch delays and brownout feedback. A 10 ms inlet
+ramp is an external-source hypothesis, outside firmware control.
