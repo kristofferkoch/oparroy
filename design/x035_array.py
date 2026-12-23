@@ -62,7 +62,8 @@ def placement() -> dict[str, x035_tile.Pose]:
     return result
 
 
-def _outline(board: pcbnew.BOARD) -> None:
+def outline(board: pcbnew.BOARD) -> None:
+    """Keep the same CI envelope for both sketches."""
     edge = pcbnew.PCB_SHAPE(board)
     edge.SetShape(pcbnew.SHAPE_T_RECT)
     edge.SetLayer(pcbnew.Edge_Cuts)
@@ -74,7 +75,23 @@ def _outline(board: pcbnew.BOARD) -> None:
     board.Add(edge)
 
 
-def _populate(board: pcbnew.BOARD, flat: Circuit, refs: dict[str, str]) -> None:
+def library_path(lib: str) -> Path:
+    """Resolve project land patterns alongside the pinned KiCad libraries."""
+    root = (
+        Path(__file__).resolve().parents[1] / "boards/lib"
+        if lib == "Oparroy"
+        else Path(os.environ["OPARROY_KICAD_FOOTPRINT_DIR"])
+    )
+    return root / f"{lib}.pretty"
+
+
+def populate(
+    board: pcbnew.BOARD,
+    flat: Circuit,
+    refs: dict[str, str],
+    positions: dict[str, x035_tile.Pose],
+) -> None:
+    """Install the capture footprints and pad nets on an empty board."""
     nets = {}
     for name in flat.nets:
         net = board.FindNet(name)
@@ -82,16 +99,20 @@ def _populate(board: pcbnew.BOARD, flat: Circuit, refs: dict[str, str]) -> None:
             net = pcbnew.NETINFO_ITEM(board, name)
             board.Add(net)
         nets[name] = net
-    positions = placement()
     if positions.keys() != flat.parts.keys():
         raise ValueError("CI cluster placement differs from capture")
-    root = Path(os.environ["OPARROY_KICAD_FOOTPRINT_DIR"])
+    templates = {}
     for path, part in flat.parts.items():
         lib, item = str(part.footprint).split(":")
-        fp = pcbnew.FootprintLoad(str(root / f"{lib}.pretty"), item)
+        if part.footprint not in templates:
+            templates[part.footprint] = pcbnew.FootprintLoad(
+                str(library_path(lib)), item
+            )
+        fp = pcbnew.Cast_to_FOOTPRINT(templates[part.footprint].Duplicate(False))  # noqa: FBT003 — standalone copy
         fp.SetFPID(pcbnew.LIB_ID(lib, item))
         fp.SetReference(refs[path])
         fp.SetValue(part.value)
+        fp.SetDNP(part.dnp)
         fp.Reference().SetVisible(False)  # noqa: FBT003 — pcbnew positional API
         fp.Value().SetVisible(False)  # noqa: FBT003 — pcbnew positional API
         fp.SetPath(pcbnew.KIID_PATH("/" + str(part_tstamp(flat.name, path))))
@@ -99,9 +120,13 @@ def _populate(board: pcbnew.BOARD, flat: Circuit, refs: dict[str, str]) -> None:
         fp.SetPosition(pcbnew.VECTOR2I_MM(x, y))
         fp.SetOrientationDegrees(angle)
         board.Add(fp)
-        for pin in part.pins:
-            if pin.net:
-                fp.FindPadByNumber(pin.number).SetNet(nets[pin.net.name])
+        wiring = {pin.number: pin.net.name for pin in part.pins if pin.net}
+        for pad in fp.Pads():
+            if pad.GetNumber() in wiring:
+                pad.SetNet(nets[wiring[pad.GetNumber()]])
+        missing = wiring.keys() - {pad.GetNumber() for pad in fp.Pads()}
+        if missing:
+            raise ValueError(f"{path} missing connected pads {sorted(missing)}")
 
 
 def generate(directory: Path) -> Path:
@@ -128,8 +153,8 @@ def generate(directory: Path) -> Path:
     path.with_suffix(".kicad_pro").write_text(emit_project(spec))
     path.write_text(emit_pcb(spec))
     board = pcbnew.LoadBoard(str(path))
-    _outline(board)
-    _populate(board, array.flatten(), annotation.refs)
+    outline(board)
+    populate(board, array.flatten(), annotation.refs, placement())
     if not pcbnew.SaveBoard(str(path), board):
         raise OSError(path)
     return path
