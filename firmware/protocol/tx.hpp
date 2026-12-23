@@ -37,6 +37,7 @@
 #include "../lib/array.hpp"
 #include "bits.hpp"
 #include "cell.hpp"
+#include "enum.hpp"
 #include "node.hpp"
 
 #include <cstdint>
@@ -97,6 +98,16 @@ public:
         case TxAction::Idle:
             m_muted = true;
             break;
+        }
+    }
+
+    // Full eight-slot ENUM only. The rising edge of a sacrificial zero
+    // completes the last payload bit. RX discards that zero at the next
+    // gap, so each hop must regenerate it before the gap arrives.
+    constexpr void push_enum(TxAction action, uint16_t decoded_bits) {
+        push(action);
+        if (decoded_bits == enum_frame_bits) {
+            push(TxAction::EmitZero);
         }
     }
 

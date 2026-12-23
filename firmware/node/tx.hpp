@@ -6,13 +6,16 @@
 
 #include "../protocol/node.hpp" // TxAction
 
+#include <cstdint>
+
 // Configure TIM1's PWM channels, the BKIN brake, and the compare DMA
 // rings; call once from node_main before the loop.
 void tx_init();
 
 // Feed one decoder result to the TX sequencer (rx.cpp's drain loop —
 // see its comment for which decoder calls map here vs to tx_break()).
-void tx_push(oparroy::TxAction action);
+// Pass the payload count after decoding this cell.
+void tx_push(oparroy::TxAction action, uint16_t decoded_bits);
 
 // The decoder delivered a break (the in-stream marker or the on_silence
 // backstop): resync the cut-through sequencer and re-arm its idle run.
