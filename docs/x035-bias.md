@@ -195,9 +195,96 @@ in the eye test.
 A held-zero rail absorbs up to 96.57 µA through each receiver pull
 and 24.37 µA through each transmitter feed in this sweep. Budget
 242 µA for their four contributions together, before buffer, debug,
-payload or protection paths. Do not extrapolate that zero-rail current
+payload or protection paths. See the [floating-rail screen](#floating-rail-and-discharge). Do not extrapolate that zero-rail current
 to a floating rail. Verify active discharge or isolation, both ramps
 and connector sequencing, including a missing ground with signals
 still attached. Check the actual 3.3 V threshold range, Y load and
 partial-power behaviour, both ends dead, multiwire switching and
 transient clamps. The settled screen cannot qualify any of those.
+
+## Floating rail and discharge
+
+**A cut supply can charge through the cable.** Run
+`uv run pytest -q tests/test_x035_split_bias.py` in the dev shell.
+Hold both neighbours at 3.3 V, driving high through the assumed
+50 Ω. Float both local TX pads and use a common ground. Include
+the three captured capacitors (10.2 µF nominal). Omit all other rail
+loads, clamps and leakage for this first calculation.
+
+The [span model](../tests/test_x035_split_bias.py) gives 235.82 µA
+into a discharged rail. The slope of net injected current with rail
+voltage is −278.51 µA/V. The two-port ngspice circuit and the
+independent one-pole solution agree. Releasing a discharged rail
+crosses 100 mV in 4.60 ms. Starting at either 0 or 3.3 V gives
+0.847 V after 400 ms. A switched 250 Ω discharge path held on after
+cut reaches 100 mV from 3.3 V in 10.21 ms and settles at 55 mV.
+The 100 mV target screens residual charge. It does not guarantee reset.
+
+To size that path, take the [node's trial rail range](x035-node.md#local-node-capture)
+of 3.3 V ±3%, both ground offsets, all resistor endpoints, ±10 µA at
+each of four sites, open wires, high, low and floating neighbours
+including a dead neighbour. Independently maximize each feed at zero
+local supply. With fixed sources, raising local VDD reduces reverse
+current in each resistive branch. Positive leakage maximizes it.
+The TX feed reaches 26.50 µA and the RX pull 108.90 µA rounded up,
+or **271 µA** across both ports. This covers settled resistor currents
+in the model. It excludes cable charge, output drive and clamp paths.
+
+- Reserve 50 µA for everything else and allow 20% extra capacitance
+  (12.24 µF). Both are assumptions to check. With a constant upper
+  bound I on backfeed, a shunt R gives a floor bound IR and time
+  RC ln((3.399 − IR) / (0.1 − IR)) to 100 mV if IR < 0.1 V.
+- Require **≤250 Ω** including switch, tolerance and traces. At 321 µA
+  the floor bound is 80.25 mV and the time bound is 15.7 ms. Allow at
+  least 16 ms from confirmed discharge engagement and verify local
+  voltage before restart. 330 Ω fails the floor check. A permanent
+  250 Ω shunt would draw 13.2 mA at 3.3 V. Switch it only after
+  supply isolation, keep it on through the cut and interlock it with
+  re-enable. The trial omits the switch and its control.
+
+### Receiver output through a ramp
+
+The [receiver limits](../datasheets/SN74LVC2G17/notes/facts.md) leave
+Y unspecified below 1.65 V. Suppose Y floats there with total leakage
+bounded by 10 µA. From a discharged start, the 10.1 kΩ worst pull
+holds Y within ±101 mV through a monotone rise. For a linear fall from
+1.65 V to zero, start Y high at 1.65 V. The worst Y minus VDD occurs
+at one endpoint because exponential decay minus a line is convex.
+With 10, 50 or 100 pF assumed Y load, 2.1 µs clears the
+[pad limit](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
+and 0.2 µs fails all three. These times cover only the last 1.65 V.
+
+Even the light-load high specification cannot qualify this pull.
+At 3.399 V, 3.299 V across the shunt alone requires at least 33.32 kΩ
+nominal to keep within 100 µA at −1%. The off-state leakage hypothesis
+requires at most 29.70 kΩ at +1%. Obtain a stronger guaranteed drive
+point over the actual supply range and a partial-power model, or
+change the interface. Never enable a weak MCU pull-up in this test.
+
+## Partial connector faults
+
+**Reject a shared return for hot unplug with the split bias.** Group
+the [segment connector](../design/segment.py) by surviving ground
+count (0–5), 3V3 count (0–2) and both data contacts independently.
+Each of 512 contact subsets maps to one of 72 DC circuits at equal
+wire resistance. Run each with the remote driver high and low.
+Leave UNREG unused and the second cable unplugged. Test a 3.3 V
+source, 3.3 kΩ local load, floating local TX and nominal bias.
+Use 0.642 Ω per surviving wire and 1 TΩ per open path. Omit clamps,
+leakage, contact resistance and capacitive transients.
+
+Four of 144 grouped cases cross the buffer's −0.5 V absolute floor.
+All five ground contacts open, at least one power contact survives
+and the incoming wire stays connected to a driven low. With both
+power contacts present the model puts A at −1.681 V with both data
+wires and −1.995 V with only the incoming wire. Supply current finds a
+return through the signal network. Real clamps could conduct before
+either predicted voltage. No clamp current rating or recovery follows
+from this linear screen. A surviving return and power contact keep
+the two monitored pins inside absolute limits in this DC example.
+This does not establish the recommended range or logic levels.
+
+Keep power off when mating or breaking these connectors. A ground
+measurement before attachment cannot guarantee a return through
+contact bounce. Require a maintained independent return or isolate
+the data and its protection paths before testing powered disconnect.
