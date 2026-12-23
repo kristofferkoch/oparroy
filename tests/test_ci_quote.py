@@ -92,6 +92,7 @@ def test_export_quote(tmp_path: Path) -> None:
     assert "J2" in refs
     assert not {"J1", "J3", "RV1", "TP1", "U87"}.intersection(refs)
     review = (out / "review.txt").read_text()
+    assert "603 total, 0 undersized before plotting." in review
     assert "Trial foil 120 um, 0 openings for review" in review
     assert "CHECK U28 56 x 0.200 by 0.875 mm R0.05 area 0.558 aspect 1.333" in review
     assert "R234 4 x 0.350 by 0.800 mm R0.0875 area 0.848 aspect 2.333" in review

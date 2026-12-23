@@ -142,8 +142,8 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
   Review plotted mask, paste, silk and copper against the intended
-  stackup, finish and assembly tier. Resolve the 199 undersized legends
-  on the stitched trial. Check connector pin 1, polarity, probe access,
+  stackup, finish and assembly tier. Check plotted field clipping
+  and pad clearance, connector pin 1, polarity, probe access,
   J2 shell slots, edge clearance and plug fit. Confirm the eight plated
   1.80 × 2.10 mm potentiometer slots with the fab or revise them against
   the tabs and annular rings. Check mounting and fixture clearance,

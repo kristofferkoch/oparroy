@@ -501,7 +501,7 @@ def _place_references(board: pcbnew.BOARD) -> None:
     """Pack visible front references around the component bodies in board units."""
     edge = board.GetBoardEdgesBoundingBox()
     margin = pcbnew.FromMM(0.4)
-    gap = pcbnew.FromMM(0.1)
+    gap = pcbnew.FromMM(0.15)
     step = pcbnew.FromMM(0.4)
     footprints = list(board.GetFootprints())
     boxes = []
@@ -532,9 +532,9 @@ def _place_references(board: pcbnew.BOARD) -> None:
             for a, b, c, d in boxes
             if a < x + radius and c > x - radius and b < y + radius and d > y - radius
         ]
-        size = pcbnew.FromMM(0.9)
+        size = pcbnew.FromMM(1.0)
         ref.SetTextSize(pcbnew.VECTOR2I(size, size))
-        ref.SetTextThickness(pcbnew.FromMM(0.14))
+        ref.SetTextThickness(pcbnew.FromMM(0.15))
         rect = ref.GetBoundingBox()
         w = rect.GetWidth() // 2
         h = rect.GetHeight() // 2

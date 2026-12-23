@@ -20,6 +20,10 @@ _MIN_ASPECT = 1.5
 _MIN_SLOT_MM = 0.35
 _MIN_SLOT_RATIO = 2
 
+# docs/ci-quote.md#fabrication-and-assembly-review
+_MIN_HEIGHT_MM = 1.0
+_MIN_STROKE_MM = 0.15
+
 
 @dataclass(frozen=True, order=True)
 class Aperture:
@@ -141,10 +145,38 @@ def slot_review(board: pcbnew.BOARD) -> list[str]:
     return lines
 
 
+def legend_review(board: pcbnew.BOARD) -> list[str]:
+    """Check visible silkscreen fields before mask clipping in the plotter."""
+    issues = []
+    count = 0
+    for fp in board.GetFootprints():
+        for field in fp.GetFields():
+            if not field.IsVisible() or field.GetLayer() not in (
+                pcbnew.F_SilkS,
+                pcbnew.B_SilkS,
+            ):
+                continue
+            count += 1
+            height = pcbnew.ToMM(field.GetTextHeight())
+            stroke = pcbnew.ToMM(field.GetTextThickness())
+            if height < _MIN_HEIGHT_MM or stroke < _MIN_STROKE_MM:
+                issues.append(
+                    f"  CHECK {fp.GetReference()} {field.GetName()} "
+                    f"height {height:g} mm stroke {stroke:g} mm"
+                )
+    return [
+        (
+            f"Visible silk fields on staged PCB, {count} total, "
+            f"{len(issues)} undersized before plotting."
+        ),
+        *sorted(issues),
+    ]
+
+
 def fabrication_review(board: Path, plots: Path) -> list[str]:
     """Compare both paste layers with the board after assembly exclusions."""
     staged = pcbnew.LoadBoard(str(board))
-    report = slot_review(staged)
+    report = slot_review(staged) + legend_review(staged)
     for layer, name in (
         (pcbnew.F_Paste, "ci-F_Paste.gtp"),
         (pcbnew.B_Paste, "ci-B_Paste.gbp"),
