@@ -732,6 +732,22 @@ PARTS = PartsDb(
             ),
         ),
         PartRecord(
+            name="tps22917",
+            kind="load-switch",
+            lcsc="C2681320",
+            symbol="Power_Management:TPS22917DBV",
+            footprint="Package_TO_SOT_SMD:SOT-23-6",
+            value="TPS22917DBVR",
+            tier=Tier.EXTENDED,
+            stock=Stock(
+                25_142,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
+            datasheet="datasheets/TPS22917",
+            note="Active-high X035 switch trial only. CT connects to VIN.",
+        ),
+        PartRecord(
             name="ldo-ams1117-3v3",
             kind="voltage-regulator",
             lcsc="C6186",
