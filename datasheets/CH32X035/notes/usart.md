@@ -45,3 +45,20 @@ RM §14.10.1 and the SDK USART_ClearFlag comments distinguish these cases.
   data. Capture status before clearing it. Use the status-then-data
   sequence with DMA quiescent so software cannot steal a byte. PE
   requires RXNE before clearing. See the [SDK caveats](quirks.md#serial-interfaces-and-timers).
+
+## Reset-clock crossed loopback
+
+Keep the [reset clock](startup.md#clock-transition) for a short
+stock-board test. RCC_CFGR0 (+4) bits 7:4 = 0101 divide HSI by six
+(RM §3.4.2, [SDK RCC_SYSCLK_Div6](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_rcc.h)).
+BRR = 80 at nominal 8 MHz gives 100 kbit/s (RM §14.3). Both ports
+share the same HCLK error. This cannot test clock mismatch.
+
+Gate AFIO (APB2PCENR bit 0) to check that PCFR1 bits 11:7 still
+select the [default routes](gpio-pinout.md). Pulse both USART reset
+bits high then low as in [RCC_APB1PeriphResetCmd](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_rcc.c)
+(RM §§3.4.4, 3.4.6, 8.3.2.1). The example's TX mode produces CFGLR
+nibble 9, RX nibble 4. [GPIO_Init](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_gpio.c)
+uses the low four mode bits and ORs in speed 1 for outputs
+(RM §8.3.1.1, [SDK encodings](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_gpio.h)).
+Wire PA2 to PB4 and PB3 to PA3 for the two separate paths.

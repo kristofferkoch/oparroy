@@ -59,6 +59,33 @@ an unfinished transfer. Reset before another trial. The host models
 register values only. Hardware must establish timing, error retention
 through DMA reads, shutdown latency, electrical margins and throughput.
 
+## Crossed loopback on an isolated G8R6
+
+`x035-loopback.elf` and `x035-loopback.bin` are separate bench
+artifacts. Only this image drives PA2 and PB3. Use a stock G8R6
+with both TX pads free of other drivers. With power off connect PA2
+to PB4 and PB3 to PA3 with short jumpers. Leave live cables and
+neighbour supplies disconnected. Check the board schematic for
+conflicts first. See [reset clock and pins](../../datasheets/CH32X035/notes/usart.md#reset-clock-crossed-loopback).
+
+The [bench entry](loopback.cpp) keeps reset HCLK, pulses both USART
+resets and uses 100 kbit/s nominal. Each transmitter sends eight
+distinct bytes. The [trial](loopback.hpp) waits at most 32768 polls
+for all four DMA completions and both final stop bits. It stops
+each pair, checks its payload, releases the pins and restores
+the gates before parking for the probe. Check `x035_loopback::result`
+after observing a fresh start. Values 1–8 mean running, wrong clock
+divider, busy gates or reset, occupied pads or remap, arm failure,
+timeout, bad transfer and pass respectively.
+
+Run `meson test -C build/host x035-loopback` for the register model.
+It crosses the buffers in software and checks missing completions,
+corrupted bytes and cleanup. Run `ninja -C build/host klee-loopback`
+to check arbitrary corruption masks over both eight-byte packets
+under clean completion flags. Verify pin waveforms, the negative
+control with one jumper absent and the probe result on hardware.
+This shared clock cannot qualify a cable or independent peers.
+
 ## Stock-board reset test
 
 For the stock-board test, first verify the [reset and debug wiring](../../datasheets/CH32X035/notes/startup.md#reset-and-debug-access).
