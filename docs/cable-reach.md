@@ -10,8 +10,9 @@ needs the test board — see §6.
 
 ## 1. Cable and model
 
-Candidate cable: **3M 3365 28 AWG flat ribbon**, 6-way for the §3
-segment pinout. The pinout flanks every data wire with GND pins, which
+The [3 m design target](../DESIGN.md#3-ring-topology-and-bypass)
+uses **3M 3365/10 28 AWG flat ribbon**. The longer sweeps characterize
+one actively driven span. The pinout flanks every data wire with GND pins, which
 is the datasheet's "unbalanced" (ground-signal-ground) configuration
 (facts: `datasheets/3M3365/notes/facts.md`, TS-0080 §Electrical):
 
@@ -117,76 +118,30 @@ not distributed along the span.
 
 ## 5. Power-loop drop — the §2.1 check
 
-§2.1 deferred its loop-drop check to this doc's cable numbers. 28 AWG
-at 0.214 Ω/m, §3 pinout (one 3V3 conductor, two GND): 0.321 Ω/m of
-segment in the power loop. 8-node ring, uniform per-node current I:
-
-- **Intact ring** (supervisor feeds one point, current splits both
-  ways): worst-case drop at the far midpoint ΔV = 8I × 0.321 × L
-  (half-loop segment currents 3.5I + 2.5I + 1.5I + 0.5I).
-  I = 10 mA → 0.6 V budget (3.3 V → 2.7 V floor) allows **L ≈ 23 m**;
-  I = 20 mA → **≈ 12 m**.
-- **Broken loop** (worst single connector fault — the ring becomes one
-  spur, all 8 nodes fed from one end): ΔV at the far end =
-  8I × 0.321 × 8L / 2. I = 10 mA → **L ≈ 5.8 m**; I = 20 mA →
-  **≈ 2.9 m**.
-
-**Power, not signal, binds segment length in the broken-loop worst
-case**: 3–6 m at plausible node currents vs the 10 m signal reach.
-Past that, a single connector break browns out the far end of the
-spur — the §2.1-documented fix (supervisor-side second-tap injection)
-applies, or segments stay ≤ ~5 m for full single-fault power
-integrity at 10 mA nodes. UNREG is a separate, payload-dependent
-budget — out of scope here.
+The [segment pinout](../DESIGN.md#3-ring-topology-and-bypass) uses two
+3V3 and five ground conductors. With equal sharing and no payload
+current the loop resistance is 0.214 × (1/2 + 1/5) ≈ 0.150 Ω/m.
+A break next to the supervisor leaves eight nodes fed from one end.
+For equal segment length L and equal node current I, the far-end drop
+is (8 + 7 + … + 1) × I × 0.150 × L. At 3 m per segment that gives
+0.162 V at 10 mA per node or 0.324 V at 20 mA. Allow separately for
+connector resistance, supply tolerance, load steps and shared ground
+current from payloads.
 
 ## 6. What remains (bench half of the work)
 
-- Long-cable measurement on the test board (needs the CI board):
-  3365/06 reels at 5/10/15/25 m, per-segment error counting under the
-  §6 fault-injection harness, far-end overshoot and edge shapes on
-  the §6 instrumented boundary node's PIO taps. Confirms the 10 m
-  number and the 4.4 Vpk doubling against real TVS clamps.
-- Comparator offset behavior on real silicon at staircase edge rates
-  (sim sweeps ±13 mV; the offset spec is a fast-edge number).
-- Skin/dielectric refinement only if > 50 m passive spans ever matter.
+Measure the [target configuration](../DESIGN.md#9-open-design-questions)
+with real clamps and comparator thresholds. A single active span cannot
+establish bypass reach. The intermediate node adds two 470 Ω resistors,
+the bypass switch and the RX tap between the two cables.
 
-## 7. Amplifier guidance (for DESIGN.md §2)
+## 7. Amplifier guidance
 
-1. **Segments ≤ 10 m: nothing needed.** Current BOM (470 Ω protection,
-   no termination) decodes with ≥ 165 ns margin including
-   tb_noise-class crosstalk. Wearable/instrument scale is covered.
-1. **Longer reach: insert a re-timing node per ≤ 10 m span** — the §2
-   cut-through re-timing makes every node a re-driver for free. A
-   dedicated re-timer with no node function is a per-segment spend and
-   argues against §1; prefer placing a real node.
-1. **Do not build analog re-slice repeaters** — simulated, and they
-   *reduce* protected reach (10 m total vs 12 m unamplified, §3).
-1. **If a long passive span is unavoidable**: drop the TX series R
-   toward 50–100 Ω — decode held past 200 m in sim — at the cost of
-   the §7 injection-current protection (±4 mA/pin wants ≥ ~825 Ω into
-   a 3.3 V fault; this trade needs a protection redesign, e.g.
-   driver-side Schottky clamps). Not recommended by default.
-1. Power budget binds first for single-fault integrity: ≤ ~5 m
-   segments at 10 mA nodes, or second-tap injection (§2.1).
-
-## 8. Proposed DESIGN.md §2 text (to land when the reach work ships)
-
-> **Cable reach (sim; bench confirmation open):
-> 10 m per segment** on 3M 3365-class 28 AWG ribbon (GND-flanked data
-> wires, Z0 = 102 Ω, 47.5 pF/m) with the §7 470 Ω protection, ≥ 165 ns
-> decode margin including tb_noise-class crosstalk; 12 m on a quiet
-> line. The 470 Ω TX series R, not the cable, sets the limit — a
-> 50 Ω-class driver decodes past 200 m in simulation. The unterminated
-> far end doubles to ≤ 4.4 Vpk; the 470 Ω RX series R holds pin
-> injection ≤ 2 mA. Longer reach comes from re-timing nodes (≤ 10 m
-> per span; the cut-through PHY makes every node a re-driver), never
-> from analog re-slice repeaters — simulated, and they reduce
-> protected reach. Power, not signal, binds segment length under a
-> connector break: ~3–6 m at 10–20 mA nodes on 28 AWG; past that the
-> §2.1 second-tap injection applies. Analysis:
-> `docs/cable-reach.md` (link it as
-> `[docs/...](docs/cable-reach.md)` when pasting into
-> DESIGN.md — plain text here so this file's own link check passes).
+For longer runs, place a re-timing node within the segment limit.
+Analog re-slicing reduces
+protected reach. Lowering the TX resistor toward 50–100 Ω extends the
+simulated span but requires redesigning pin protection. Retain the
+470 Ω network for the target cable length.
 
 Related: the IDEAS.md line-capacitance self-survey (charge-time length
 estimation) now has its calibration constant — 47.5 pF/m G-S-G on the

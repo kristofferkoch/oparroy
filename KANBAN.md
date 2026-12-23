@@ -368,21 +368,16 @@ ______________________________________________________________________
   CI-platform integration is a later card. **Blocked by:** T10c,
   T32 ·
   **Unblocks:** —
-- **T15 — Cable reach: bench confirmation and §2 adoption.** *Shape:
-  research.* Sim half landed (`docs/cable-reach.md`): 10 m per segment
-  on 3M 3365
-  ribbon with the §7 470 Ω protection, the 470 Ω TX series R (not the
-  cable) sets the limit, analog re-slice repeaters *reduce* reach,
-  power (not signal) binds under a connector break. Remaining:
-  long-cable bench measurement on the test board — 3365/10 reels at
-  5/10/15/25 m, per-segment error counting under the §6
-  fault-injection harness, far-end overshoot vs real TVS clamps on
-  the instrumented boundary node's PIO taps — plus comparator offset
-  on real silicon at staircase edge rates (sim swept the ±13 mV
-  fast-edge spec). On shipping: adopt the doc's proposed DESIGN.md §2
-  block, resolve the §9 cable-reach open question, and decide the
-  broken-loop power policy (≤ 5 m segments vs §2.1 second-tap
-  injection). **Blocked by:** T10c · **Unblocks:** —
+- **T15 — Verify the [3 m segment target](DESIGN.md#3-ring-topology-and-bypass).**
+  *Shape: research.* Test 3365/10 from short jumpers through 3 m. Check
+  bit errors, capture margin, comparator offset and overshoot on the
+  boundary node. Use a separate two-span fixture for one bypassed node
+  with up to 3 m on each side. The CI board has one cable insertion point.
+  Compare with the [reach model](docs/cable-reach.md#1-cable-and-model)
+  including the intermediate RX and TX resistors. Measure far-end 3V3
+  under load with the power loop open at one end. Record supported
+  current and length limits and resolve the design question.
+  **Blocked by:** T10c · **Unblocks:** —
 - **T39 — Partial-connector phantom power: sim + fault-model
   decision.** *Shape: research.* The deliberate per-node power cut
   already covers VCC-lost-with-IO-live (bounded back-feed,

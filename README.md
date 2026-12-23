@@ -45,10 +45,9 @@ infrastructure, by contrast, may cost freely.
   connectors (2.54 mm box headers on 3M 3365/10 ribbon) carry both
   counter-rotating data rings plus power — a single 3.3 V
   rail that is both the signaling rail and node power, and a raw
-  5–18 V rail for payloads with their own buck. On 3M 3365 ribbon,
-  segments reach **10 m unamplified**; the 470 Ω TX series resistor,
-  not the cable, sets the limit (simulation:
-  [docs/cable-reach.md](docs/cable-reach.md)).
+  5–18 V rail for payloads with their own buck. The [design target](DESIGN.md#3-ring-topology-and-bypass)
+  is **up to 3 m per segment** on 3M 3365/10 ribbon. Bench confirmation
+  remains open, including two adjacent spans joined by one bypass.
 - **Node I/O**: potmeter, buttons/matrix, capacitive touch, I2C
   accelerometer, LEDs, buzzer — nodes are smart peripherals serving
   cooked data (Bela/Trill pattern, see
