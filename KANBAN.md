@@ -43,6 +43,7 @@ graph TD
     T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45[T45 Final CI layout]
     T58[T58 Scan signal integrity] --> T45
+    T61a[T61a Oscillator screen] --> T61
     T61[T61 Physical bypasses and oscillator] --> T45
     T45 --> T10c[T10c CI layout release + fab]
     T36[T36 CI rail current and dropout] --> T10c
@@ -116,18 +117,10 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   and settling at every receiver. If needed, add resistor footprints
   near the drivers and repeat timing and return checks after rerouting.
   **Blocked by:** — · **Unblocks:** T45
-- **T61 — Close scan and flash bypasses and oscillator clearance.**
-  *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins).
-  Route each 595 bypass to pin 16. Pin 10 ties clear high and cannot
-  substitute for VCC. Verify both 165 loops too. Assign a capacitor
-  to U29.8 and check its return to U29.4. Resolve any shared path
-  with measured evidence. Require a clean pin review before choosing
-  the final layout. Check switching tracks and vias near
-  Y1, its load network and the oscillator pins, starting with the
-  T3/POT_PWM via at (36.1034, 47.546) mm. Test with a removed bypass
-  and a switching trace through the oscillator area. Include SWIO
-  and debug reference changes in the routed review.
-  **Blocked by:** — · **Unblocks:** T45
+- **T61a — Screen oscillator proximity.** Check switching tracks and vias
+  near Y1, its load network and both RP2040 oscillator pins. Exercise
+  the known trial via and a crossing trace.
+  **Blocked by:** — · **Unblocks:** T61
 - **T55 — Close CI reset transients and driven-low levels.** *Shape: verification.*
   Start with the [release margins](docs/ci-reset.md#release-corners).
   Bound the load on `oe_n` from the selected stackup and routed trace,
@@ -261,6 +254,16 @@ the eventual choice in DESIGN.md before replacing any board baseline.
 
 ## Backlog
 
+- **T61 — Close scan and flash bypasses and oscillator clearance.**
+  *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins).
+  Route each 595 bypass to pin 16. Pin 10 ties clear high and cannot
+  substitute for VCC. Verify both 165 loops too. Assign a capacitor
+  to U29.8 and check its return to U29.4. Resolve any shared path
+  with measured evidence. Require a clean pin review before choosing
+  the final layout. Resolve oscillator
+  screen findings on the routed board. Test with a removed bypass. Include SWIO
+  and debug reference changes in the routed review.
+  **Blocked by:** T61a · **Unblocks:** T45
 - **T72 — Run two independent links through one G8R6.** Use the
   qualified interface between independently clocked endpoints and
   a middle node. Reuse supervisor tooling for capture. Stream different
