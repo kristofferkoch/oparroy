@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pcbnew
 
-from design import ci_board, ci_pcb, x035_array, x035_clock, x035_periphery
+from design import ci_board, ci_pcb, x035_array, x035_band, x035_clock, x035_periphery
 from design.ci_tiles import MEASUREMENT_TILE
 from design.x035_core import X035Symbols
 from design.x035_pins import G8R6
@@ -94,6 +94,13 @@ def bind_watchdog(tile: str, wiring: dict[str, str]) -> None:
 
 
 def capture(libs: KiCadLibraries) -> Circuit:
+    """Bind the selected physical pin assignment without running the optimizer."""
+    return x035_band.remap(
+        clustered_capture(libs), libs, _NAME, x035_band.ORDER, x035_band.signals()
+    )
+
+
+def clustered_capture(libs: KiCadLibraries) -> Circuit:
     """Join the physical endpoints without inheriting the V003 safety proofs."""
     result = Circuit(_NAME, X035Symbols(libs))
     fixture = ci_board.capture(libs)
@@ -121,6 +128,11 @@ def capture(libs: KiCadLibraries) -> Circuit:
 
 
 def placement() -> dict[str, Pose]:
+    """Distribute the AUX and observe groups across the centre band."""
+    return clustered_placement() | x035_band.moves("band")
+
+
+def clustered_placement() -> dict[str, Pose]:
     """Keep fixed connectors and move the supervisor island as a unit."""
     sites = {
         **x035_array.placement(),
@@ -175,7 +187,7 @@ def _guides(board: pcbnew.BOARD, name: str) -> None:
     label("SDI", 106, 106)
     label("UART", 144, 106)
     if name == _NAME:
-        label("SCAN", 211, 106)
+        label("CENTRE BAND", 207, 106)
     else:
         label(name.upper(), 207, 106)
 
@@ -203,7 +215,16 @@ def bundle_libraries(directory: Path, full: Circuit) -> None:
 
 def generate(directory: Path) -> Path:
     """Emit the editable KiCad sketch and a matching capture path index."""
-    return emit(directory, capture(KiCadLibraries.from_env()), placement())
+    path = emit(directory, capture(KiCadLibraries.from_env()), placement())
+    frame = {
+        "order": x035_band.ORDER,
+        "signals": x035_band.signals(),
+        "tx": x035_band.TX,
+        "rx": x035_band.RX,
+    }
+    path.with_suffix(".scan.json").write_text(json.dumps(frame, indent=2) + "\n")
+    (directory / "x035_scan.hpp").write_text(x035_band.header())
+    return path
 
 
 def emit(directory: Path, full: Circuit, sites: dict[str, Pose]) -> Path:
