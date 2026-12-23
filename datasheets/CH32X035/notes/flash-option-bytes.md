@@ -86,4 +86,7 @@ WPR (+0x20) uses active-low protection in groups of eight pages
 (2 KiB). Bits 0–30 cover user flash and bit 31 covers the loader
 (RM §20.3.8 and Table 20-4). Read protection also protects pages
 0–7 against writes. Releasing read protection erases user flash
-(RM §20.2.2). Preserve the stock settings during bring-up.
+and requires a power-on reset to reload options (RM §§20.2.2,
+20.5.4). The [SDK status helper](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_flash.c)
+only tests RDPRT. Check OBERR separately. Preserve the stock settings
+during bring-up.
