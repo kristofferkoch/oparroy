@@ -193,6 +193,26 @@ reports threshold recrossings. Device timing margins, reference changes
 at signal vias and plane current distribution still need review before
 fabrication.
 
+### X035 clock and latch distribution
+
+Run SRCLK and COMMIT to the centre band before branching. Keep the
+[serial order and bit map](../design/x035_band.py). The four arms feed
+U19/U29/U17/U22, U23, U24/U20/U18/U25 and U28/U21/U27/U26 on board
+`6d48b19615d7`. The first forks sit 45.2 and 51.9 mm along the traces
+from U37.29 and U37.32. The receiver path spread drops from 172.9 to
+102.4 mm on SRCLK and from 163.1 to 118.3 mm on COMMIT compared with
+`66157fd535e9`. The two trees cost 25 extra vias and 182 mm more track.
+
+Use the [routed edge screen](scan-plane.md#routed-edge-screen) to compare
+timing. At zero added series resistance, sampled reversals across both
+directions and all receivers fall from 2,840 to 704 over 128 cases.
+All 64 cases with 1 ns supervisor ramps still flag a return. All 64 at
+5 ns clear the sampled thresholds. At 4 MHz the tightest interstage
+setup budget rises from 233.36 to 236.89 ns and the largest required
+delay minus hold falls from 11.04 to 8.99 ns. Probe U22.11 and U23.11
+on SRCLK and U23.12 on COMMIT. Verify actual slew, hold and return paths
+before release. A slower shift rate alone cannot fix a double clock.
+
 ## X035 local placement
 
 Run `uv run python -m design.x035_array build/x035-placement` in the dev
