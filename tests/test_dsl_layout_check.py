@@ -39,6 +39,7 @@ from oparroy.dsl import (
     sheet_parts_rules,
     terminal_protection_rules,
 )
+from oparroy.dsl.layout_check import via_escapes
 
 if TYPE_CHECKING:
     from conftest import StubSymbols
@@ -1717,3 +1718,31 @@ def test_pair_rejects_unmatched_negative_run() -> None:
     assert [issue.message for issue in issues] == [
         "USB: USB_DM has no parallel USB_DP segment at 0.15 ± 0.05 mm on B.Cu"
     ]
+
+
+def test_plane_escape_requires_the_named_pad_and_filled_contact() -> None:
+    board = _pin_bypass_board()
+    pins = [("U1", "1"), ("U1", "2")]
+    far = Point(0, -1)
+    near = Point(4, -1)
+    paths = via_escapes(board, "3V3", pins, "In2.Cu", {near, far})
+    contact = paths["U1", "1"]
+    assert contact is not None
+    assert contact[0] == near
+    assert contact[1].length_mm == pytest.approx(1)
+    assert paths["U1", "2"] is None
+    # The nearest barrel lacks contact. The route to the other via
+    # must include the detour on B.Cu and a layer change.
+    detour = via_escapes(board, "3V3", pins, "In2.Cu", {far})["U1", "1"]
+    assert detour is not None
+    assert detour[0] == far
+    assert detour[1].length_mm == pytest.approx(5)
+    assert detour[1].vias == 1
+    assert via_escapes(board, "3V3", pins, "In2.Cu", set())["U1", "1"] is None
+    blind = dataclasses.replace(
+        board,
+        vias=tuple(
+            dataclasses.replace(v, layers=("F.Cu", "In1.Cu")) for v in board.vias
+        ),
+    )
+    assert via_escapes(blind, "3V3", pins, "In2.Cu", {near})["U1", "1"] is None
