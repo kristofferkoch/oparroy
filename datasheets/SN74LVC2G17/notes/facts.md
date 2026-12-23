@@ -22,3 +22,6 @@ See the [pin table discrepancy](quirks.md).
 - At VCC = 3.3 ± 0.3 V and −40 to 85 °C, A to Y propagation
   delay is 2.2–5.4 ns under the test load and stimulus
   (SCES381O §5.6 and Fig. 6-1).
+- At VCC = 3 V, the ±16 mA rows give VOH ≥ 2.4 V and VOL ≤ 0.4 V
+  (SCES381O §5.5). Check the actual load line separately. These rows
+  do not specify the disabled output as VCC falls.
