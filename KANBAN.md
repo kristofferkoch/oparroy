@@ -37,8 +37,16 @@ graph TD
     T70[T70 G8R6 boot and debug] --> T72
     T72 --> T73[T73 Clock training and cable]
     T72 --> T74[T74 Failure containment]
-    T73 --> T75[T75 Platform decision]
-    T74 --> T75
+    T76[T76 USART and DMA drivers] --> T72
+    T39[T39 Partial connector faults] --> T79
+    T73 --> T79[T79 Link and fault contract]
+    T74 --> T79
+    T13[T13 Intermittent faults] --> T79
+    T77[T77 X035 node capture] --> T80[T80 X035 CI tiles]
+    T78[T78 Two-wire debug fan-out] --> T80
+    T79 --> T80
+    T80 --> T45
+    T80 --> T10c
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45[T45 Final CI layout]
@@ -52,21 +60,24 @@ graph TD
     T56 --> T10c
     T65[T65 Supervisor reset access] --> T10c
     T66[T66 Boundary drive isolation] --> T10c
-    T67[T67 SWIO power and timing] --> T10c
+    T78 --> T10c
     T68[T68 Observe input transitions] --> T10c
     T10c -->|validate node on CI tiles| T22b[T22b node board fab]
     T10c --> T12[T12 test-hw harness]
-    T10c --> T15[T15 cable reach: bench + §2 adoption]
+    T10c --> T15[T15 X035 cable reach]
     T32[T32 supervisor firmware] --> T12
+    T10c --> T41[T41 Tile power measurements]
+    T32 --> T41
 ```
 
 ______________________________________________________________________
 
 ## Next
 
-Prioritize the [two-port experiments](docs/two-ports.md) for the
-platform decision. Keep the V003 cards as the comparison path. Track
-the eventual choice in DESIGN.md before replacing any board baseline.
+Build the [X035 node](DESIGN.md#5-mcu-platform). Qualify a small
+two-link fixture before committing to the eight-tile board. Reuse
+the V003 simulations and captures as controls. Do not order either
+V003 board. Repeat physical checks on X035 hardware.
 
 - **T69 — Close power-off limits for one X035 cable.** *Shape: simulation.*
   Resolve the [receiver screen](docs/two-ports.md#receiver-screen)
@@ -82,27 +93,41 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   a bad image. Check the [pin allocation](design/x035_pins.py) against
   the stock board wiring. Record any change to the CI programming tree.
   **Blocked by:** — · **Unblocks:** T72
-- **T62b — Bound ring recovery and convergence.** *Shape: verification.*
-  Build a deterministic event model of the
-  [dual ring](DESIGN.md#3-ring-topology-and-bypass) with independent clocks,
-  one selected RX per node, both TX wires, bounded queues, watchdog bypass
-  and a supervisor schedule. Start with eight nodes and all nine cable cuts.
-  Trace a command and a fresh reply per surviving UNIID. In a two-node
-  spur the inner node ignores the outer node's reply while listening to
-  the supervisor. Reproduce that failure and compare scheduled RX turnaround
-  with symmetric rebroadcast. Report convergence time or a repeating loop.
-  Extend the [byte interruption sweep](tests/test_ring_recovery.py) to
-  clocked mid-frame opens, reconnects and resets, including discovery and
-  return to normal circulation. Check that commands never reach the wrong
-  actuator and incomplete frames never commit outputs.
-  **Blocked by:** — · **Unblocks:** —
-- **T62c — Verify bit-exact forwarding across the ring.** *Shape: verification.*
-  Compare the real RX, node and TX code against an independent expectation.
-  For every legal frame and supported clock skew, each healthy hop preserves
-  frame length and every untouched bit. The supervisor must receive exactly
-  the expected rewritten frame. Exercise repeated full ENUM frames at the
-  minimum gap and catch a dropped trailer or a discarded FIFO tail.
-  **Blocked by:** — · **Unblocks:** —
+- **T76 — Exercise two X035 USARTs with DMA.** Drive two separate
+  receive streams and two transmit queues. Reproduce partial trains,
+  overrun and simultaneous completion. Demonstrate bounded recovery
+  without blocking the healthy port. Include register setup and
+  loopback on the stock board before connecting a cable.
+  **Blocked by:** — · **Unblocks:** T72
+- **T77 — Capture a G8R6 node.** Bind both ports, timer capture, LEDs,
+  payload, reset and debug by physical pin. Emit the firmware header
+  and netlist. Include supply bypasses, boot straps, protection and
+  test access. Reject pin aliases and backfeed into a cut node.
+  **Blocked by:** — · **Unblocks:** T80
+- **T78 — Switch both X035 debug wires.** Route clock and bidirectional
+  data to one powered tile at a time. Require high impedance through
+  address changes, power cuts and reset. Check turnaround and recovery
+  with a bad image. Provide the same keyed probe interface on the node
+  jig. Record verified unique identity against unit serial at flash time.
+  **Blocked by:** — · **Unblocks:** T80, T10c
+- **T32 — Exercise the RP2040 supervisor on a stock board.** Provide
+  USB commands, two link endpoints, timestamped capture and fault
+  injection. Test the scan zero load, pre-edge SDI sampling, settling
+  and earliest valid response in frame N+2. Use the X035 debug pair for
+  programming. Keep one-wire SWIO only in the V003 comparison.
+  **Blocked by:** — · **Unblocks:** T12, T41
+- **T39 — Model an X035 partial connector fault.** Open each ground
+  and supply path with both data wires active. Sweep drive polarity,
+  return resistance and reconnect order. Bound floating rails and pad
+  injection. Use the results to choose fixture fault positions.
+  **Blocked by:** — · **Unblocks:** T79
+
+### Shared CI and DSL work
+
+Use the existing board to exercise the review tools. Treat reference
+designators and component counts below as V003 regression inputs.
+Reapply every release check to the X035 capture before selecting a layout.
+
 - **T57 — Check scan timing on routed copper.** *Shape: verification.*
   Apply fitted Nexperia limits and RP2040 timing to the
   [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
@@ -127,7 +152,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   with measured evidence. Require a clean pin review before choosing
   the final layout. Resolve the [oscillator screen](docs/ci-layout.md#oscillator-proximity)
   findings, including the T3/POT_PWM via at (36.1034, 47.546) mm.
-  Test with a removed bypass. Include SWIO and debug reference changes
+  Test with a removed bypass. Include both debug wires and reference changes
   in the routed review.
   **Blocked by:** — · **Unblocks:** T45
 - **T55 — Close CI reset transients and driven-low levels.** *Shape: verification.*
@@ -173,23 +198,6 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   over the supported load range. Resolve any shortfall in the capture
   and document the required supply.
   **Blocked by:** — · **Unblocks:** T56, T10c
-- **T32 — Supervisor firmware (RP2040).** The RP2040 image that makes
-  the CI board scriptable: USB CDC command channel to the host (the
-  T12 harness is its client); the PIO SWIO flash engine — pipelined
-  round-robin through the flash mux, ≈1.6 s for all 8 nodes (§6); the
-  scan-chain driver — shift/latch primitives plus the
-  [reset-state load at boot](docs/scan-plane.md#4-power-on-reset-the-constructed-zero-state-proof-input).
-  Test that a command latched in frame N returns its settled response
-  in N+2 at the earliest. Allow settling before the next capture and
-  sample SDI before each rising shift edge. Include PIO logic-analyzer
-  capture + glitch stimulus on the boundary node's taps (§6).
-  Developed against a stock Pico-class board from the first commit —
-  the PIO programs and scan driver are board-agnostic — so it does not
-  wait for T10c hardware. **Stack undecided:** bringup and rapid
-  development in MicroPython first (the supervisor pin map emits
-  `firmware/supervisor/pins.py` for exactly this), the freestanding
-  C++ image when things screw down later (`pins.hpp` is emitted
-  alongside). **Blocked by:** — · **Unblocks:** T12
 - **T8b — Check bypass continuity and watchdog defaults.** *Shape: verification.*
   Check the node capture for bypass-path continuity under single faults
   and assert the watchdog default state. Break a bypass connection and
@@ -199,24 +207,11 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   Feed the regulator output and MCU input ranges from the parts DB
   into interval containment. Check incompatible and compatible loads.
   **Blocked by:** — · **Unblocks:** —
-- **T27 — Node programming jig.** The bench deliverable of the §6
-  programming flow: a pogo jig targeting the node board's
-  TP1/TP2/TP3 (SWIO/3V3/GND) strip, a WCH-LinkE driving — **the probe
-  powers the board**, jig 3V3 never from the ring (brick recovery is a
-  power cycle through reset, quirks). Flashes the single node image,
-  writes the option bytes — **USER.RST_MODE=11b on every node** (PD7
-  ships as NRST; `minichlink -D` rewrites the option-byte region, so
-  it lands before the personality write) plus the personality **Data0**
-  type byte where a board carries one — and reads the
-  factory UNIID at flash time and logs it against the handwritten
-  unit serial (§7 checklist). Bring-up measurements on first
-  silicon, via the jig: the real EXTEN_CTR reset value (quirks.md
-  §OPA — RM v1.9 contradicts itself) and the OPO→TIM2_CH1 capture
-  band placement at the §6 opo/PD4 tap (the §2 measured block's
-  low-band shortfall makes it a contract input). Bela lesson
-  (docs/bela-lessons.md §5): the test rig is a first-class
-  deliverable with its own schedule risk — budget for it. Promoted to
-  Next: the jig targets the landed node board.
+- **T27 — Check probe registration for the X035 jig.** Compare the
+  keyed connector or pogo pattern against the actual probe drawing.
+  Measure pad pitch and clearance for both debug signals, ground and
+  target reference. Check orientation and mechanical tolerances before
+  ordering the jig. Use the V003 strip as a pitch mismatch control.
   **Blocked by:** — · **Unblocks:** —
 - **T63b — Route nested instrumentation through parent ports.**
   *Shape: implementation.* For a tile at `GRP/T0`, `apply_transforms`
@@ -226,29 +221,12 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   pins after flattening. Include siblings and the existing depth-one case.
   **Blocked by:** — · **Unblocks:** —
 - **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
-  re-route vs hardware auto-bypass vs both (DESIGN.md §3, §9).
-  **Postponed:** the decision is unratifiable before the
-  substrate it polices exists — no frame format, no firmware
-  prototype, no node schematic. PR #6's analysis
-  (`docs/intermittent-fault-strategy.md`, on the retained
-  branch `t13-intermittent-fault-strategy`; PR closed unmerged) is
-  the starting point on pickup: it recommends a layered split —
-  protocol re-route with anti-flap hysteresis for segment faults, the
-  §4 charge-pump bypass for MCU death, deliberate self-bypass as the
-  escalation rung, no new hardware. Open questions recorded in PR
-  #6's closing discussion, to be answered before ratification:
-  hysteresis observability under one-direction RX source select,
-  flap-latch semantics on subsequent faults, flap contagion between
-  adjacent nodes, escalation-command delivery over the flapping
-  fabric, and ring-level convergence as a proof obligation. Direction
-  to design for, landed with the ENUM slice: **protocol-level
-  keepalive** — a healthy line
-  is never silent longer than ~1 s — so silence is an unambiguous
-  fault signal and flip policy keys on edge presence, not decode
-  quality. T5's detection hooks: supervisor frame-echo comparison,
-  illegal-cell detection, and the pull-down-parked idle-low segment
-  (§2 measured block). Promoted to Next: the personality firmware it
-  waited on has landed. **Blocked by:** — · **Unblocks:** —
+  rerouting and automatic bypass both need a rule for brief outages.
+  Model two independent receivers. Specify the evidence that latches
+  a fault and clears it. Test a second cut, adjacent flapping links
+  and a lost acknowledgement after an output write. Feed the recovery
+  bounds into the link contract.
+  **Blocked by:** — · **Unblocks:** T79
 
 ## Backlog
 
@@ -258,35 +236,42 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   sequences on all four DMA channels simultaneously and check every
   byte. Measure queue high water, relay delay, payload headroom and
   current. Retain a digital PWM comparison path.
-  **Blocked by:** T69, T70 · **Unblocks:** T73, T74
+  **Blocked by:** T69, T70, T76 · **Unblocks:** T73, T74
 - **T73 — Measure link training and latch skew.** Train PA3 in
   parallel on each span, verify the [timing assumptions](docs/two-ports.md#timing-screen)
   at 48 and 36 ticks per bit and sweep drift, supply, 3 m wiring and
   neighbour activity. Remove training as a control. Measure errors,
   worst forwarding delay, settle time and retraining interval. Feed
   measured bounds into the eight-node model. Compare PWM if margins fail.
-  **Blocked by:** T72 · **Unblocks:** T75
+  **Blocked by:** T72 · **Unblocks:** T79
 - **T74 — Bound a failed neighbour's impact.** Inject a silent or
   stuck transmitter, continuous garbage and valid-looking oversized
   trains while servicing the opposite port. Verify quarantine, clamp
   limits, watchdog recovery and bounded CPU use. Compare with a
   V003 scanning relay and the independent bypass where available.
-  **Blocked by:** T72 · **Unblocks:** T75
-- **T75 — Select node architecture and replan CI.** *Shape: decision.*
-  Decide bypass removal, always-active ports and coding separately.
-  Compare assembled area, cost, surviving service and reset behaviour.
-  Specify normal and degraded deadlines, permitted sample skew and
-  power-fault coverage. Record the choice in DESIGN.md. If changing MCU,
-  replace superseded V003 cards here with slices for startup, drivers,
-  node capture, physical verification, dual-wire debug fan-out,
-  supervisor harness, layout and fault acceptance. Retain reusable
-  [verification work](docs/two-ports.md#what-carries-over).
-  **Blocked by:** T73, T74 · **Unblocks:** platform-specific rollout
-- **T7bd — DSL connection sugar.** Split out of T7b; added only as the
+  **Blocked by:** T72 · **Unblocks:** T79
+- **T79 — Freeze link and fault requirements.** *Shape: decision.*
+  Choose line coding and external bypass policy from the two-link
+  evidence. Specify normal and degraded deadlines, latch skew, retry
+  semantics and intermittent fault hysteresis. Require convergence
+  across reconnects, a failed neighbour and every single cable cut.
+  Sweep mid-frame cuts, resets and independent clocks. Check every
+  forwarded bit under DMA bursts, including consecutive full frames
+  at the shortest legal gap. Reject partial writes and stale replies.
+  Compare recurring cost and board area, including protection.
+  **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T80
+- **T80 — Replace the CI tiles with X035 nodes.** Bind eight instances
+  of the qualified node and both supervisor ports. Update scan controls,
+  two-wire programming, power domains, observation points and the
+  measurement shunt. Verify reset equivalence, trace every control and
+  reject a V003 pin map. Regenerate fixtures and repeat the electrical
+  and physical reviews against the same board hash.
+  **Blocked by:** T77, T78, T79 · **Unblocks:** T45, T10c
+- **T7bd — DSL connection sugar.** Use only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
   is the tapped RX-in-bypass semantics, §4) — requires port direction
-  tags on T7ba's ports — named connections naming nets, a
+  tags on scalar ports — named connections naming nets, a
   lexically-scoped `with`-block for implicit power/ground (scope stays
   explicit — the no-implicit-global-circuit rule holds). **Blocked
   by:** — · **Unblocks:** T26
@@ -320,7 +305,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   timing margins.
   Compare via count and copper length between qualifying candidates.
   Archive the inputs, score and layer renders for fabrication review.
-  **Blocked by:** T57, T58, T61 · **Unblocks:** T56, T10c
+  **Blocked by:** T57, T58, T61, T80 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
   board. The routed candidate gives U21 only
@@ -349,13 +334,6 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   Isolate drives or enforce the [command sequence](design/ci_boundary.py)
   in firmware. Test conflicting commands with protection disabled and restored.
   **Blocked by:** — · **Unblocks:** T10c
-- **T67 — Verify SWIO power isolation and turnaround.** Sweep all
-  [tree paths](docs/scan-plane.md#5-the-swio-flash-mux-a-3157-binary-tree)
-  with selected and deselected cuts, all tiles off and address changes.
-  Bound PD1 injection and rail decay. Check pulse widths at both ends
-  using routed loads and fitted switch limits. Test a stuck high
-  driver and added capacitance. Resolve isolation and pull-ups before fab.
-  **Blocked by:** — · **Unblocks:** T10c
 - **T68 — Check all 16 observe inputs.** *Shape: verification.*
   Compare [watchdog and rail transitions](docs/scan-plane.md#observe-input-screen)
   against the fitted Nexperia 74HC165D limits. Include both Schmitt
@@ -363,84 +341,30 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   the stalled ramp, condition inputs as needed and define valid capture
   times and scope limits.
   **Blocked by:** — · **Unblocks:** T10c
-- **T10c — CI board layout release + fab.** Split from T10. *Shape:
-  chore — the fab step needs a human.* Review the optimized 4-layer
-  candidate and finish silkscreen self-documentation (DESIGN.md §6:
-  connector pinout voltages, test-point labels — layout-checkable per
-  §7). Bench-verify at the cheapest rework stage (post-SMT,
-  pre-through-hole — docs/bela-lessons.md §5): the §6 CI flash fan-out
-  (deselected-port noise margin with the per-node 10 kΩ pull-ups
-  fitted, SDI false-trigger recovery — a false-triggered node drives
-  its own stub and must resync clean on reselect) plus the
-  docs/instrumented-ci.md §10 and docs/scan-plane.md §8 lists, before
-  the control plane is committed. Fabs **first**, ahead of the
-  standalone node board. On the fully populated CI board, verify
-  scan and ADC reset levels, input current, rail droop, regulator
-  temperature and load-step stability against the release limits.
-  **Blocked by:** T36, T45, T55, T56, T59, T60, T65, T66, T67, T68 ·
-  **Unblocks:** T12, T15, T41, T22b after bench validation
-- **T22b — Node board fab.** *Shape: chore — needs a human.* Split
-  from T22: everything past the settled design. BAT54S verified
-  2026-10-04: KEXIN C369929, Extended tier, 1,181 in stock at
-  $0.0158 @1 — the parts DB now binds it (`design/parts_db.py`); the
-  never-queried TWGMC C727126 listing is dropped. Remaining: re-check
-  C22385222 header stock before ordering (buy-ahead deferred); the
-  node board's silkscreen nudges and JLCPCB's NPTH-to-copper
-  capability check at quote time (fab-prep leftovers inherited from
-  the node-board design — the board's DRC violations, over a hundred
-  including the status-LED holes inside the connector courtyards,
-  stay deliberately unfixed until then), then fab via JLCPCB (§6):
-  assemble 2, the minimum; blanks hand-solderable.
-  Hold fabrication until bench tests on the CI board's eight tiles
-  validate the node design. **Blocked by:** T10c and node validation
-  on the CI board · **Unblocks:** —
+- **T10c — Release the X035 CI board.** *Shape: chore — needs a human.*
+  Require two-port service, safe programming, verified power isolation,
+  scan timing, assembly and independent supervisor recovery. Match
+  Gerbers, drills, BOM, placement and physical checks to one board hash.
+  Review the order before fabrication. Test recovery on each assembled
+  tile and exercise every fault before accepting the board.
+  **Blocked by:** T36, T45, T55, T56, T59, T60, T65, T66, T68, T78, T80 ·
+  **Unblocks:** T22b, T12, T15, T41
+- **T22b — Release the standalone X035 node.** *Shape: chore — needs a human.*
+  Verify the layout against the tested tile, debug jig, connector and
+  enclosure. Repeat cable, fault and power checks on assembled units.
+  **Blocked by:** T10c and node validation on CI tiles · **Unblocks:** —
 - **T12 — `test-hw` harness.** Local, scriptable test runs against the
   bench board: flash all nodes, inject faults, assert ring behavior.
   CI-platform integration is a later card. **Blocked by:** T10c,
   T32 ·
   **Unblocks:** —
-- **T15 — Verify the [3 m segment target](DESIGN.md#3-ring-topology-and-bypass).**
-  *Shape: research.* Test 3365/10 from short jumpers through 3 m. Check
-  bit errors, capture margin, comparator offset and overshoot on the
-  boundary node. Use a separate two-span fixture for one bypassed node
-  with up to 3 m on each side. The CI board has one cable insertion point.
-  Compare with the [reach model](docs/cable-reach.md#1-cable-and-model)
-  including the intermediate RX and TX resistors. Measure far-end 3V3
-  under load with the power loop open at one end. Record supported
-  current and length limits and resolve the design question.
+- **T15 — Verify the 3 m X035 segment target.** *Shape: research.*
+  Sweep cable length, skew, far-end rail voltage, overshoot and errors
+  with independent endpoints. If the design retains bypass, test two
+  adjacent 3 m spans with the intervening node off.
   **Blocked by:** T10c · **Unblocks:** —
-- **T39 — Partial-connector phantom power: sim + fault-model
-  decision.** *Shape: research.* The deliberate per-node power cut
-  already covers VCC-lost-with-IO-live (bounded back-feed,
-  [instrumented-ci.md §3](docs/instrumented-ci.md#3-per-node-power-cut--and-the-tile-rail-split);
-  the §10 bench-verify list measures it directly), and
-  [cable-reach §5](docs/cable-reach.md#5-power-loop-drop--the-21-check)
-  covers a full power-loop break. Not covered: **partial contact
-  loss** — a node's GND (or 3V3) pin open while its A/B IO pins stay
-  connected, phantom-powering the node through its ESD clamps onto a
-  floating rail. The connector pinout's interleaved redundant GNDs
-  (DESIGN.md §3) mitigate but don't eliminate it (multi-pin fretting,
-  cable-side strand break). Work: an ngspice bench in the phy-segment
-  capture modeling the floating-GND node
-  (`circuits/lib/ch32v003.spi` already models the clamp diodes),
-  asserting decode margin on the bypass route — the sim precursor of
-  the §10 back-feed bench item — then the fault-model decision: a
-  GND-cut position in the §6 fault complement, or a recorded DESIGN.md
-  note on why the redundant-GND pinout suffices.
-  **Blocked by:** — · **Unblocks:** —
-- **T41 — Tile power reconciliation (bench half).** *Shape: research.*
-  On the fabbed CI board: supervisor burst-capture firmware for the
-  measurement tile ([instrumented-ci.md §12](docs/instrumented-ci.md#12-tile-power-measurement-chain);
-  extends T32's scope — PIO SPI + DMA into SRAM,
-  USB upload after the burst), then the signature catalog: boot,
-  SWIO flash programming, idle-listen vs relaying, per-frame activity
-  at 800 kbit/s, the F8-turn-on inrush ([instrumented-ci.md §10](docs/instrumented-ci.md#10-bench-verify-list-feeds-the-test-bench-harness)),
-  and the cut-state clamp back-feed. Measure each input resistor drop
-  directly. The supply shunt misses clamp current consumed on the
-  isolated tile. Check for amplifier clipping on inrush and confirm
-  ADC settling at the actual acquisition interval. Compare injection to
-  [§3's ≈5.7 mA bound](docs/instrumented-ci.md#3-per-node-power-cut--and-the-tile-rail-split).
-  Reconcile against the rail budget (`design/ci_power.py`; T36's
-  machine-checked successor) and record the measured numbers where
-  the budget can cite them. **Blocked by:** T10c, T32 ·
-  **Unblocks:** —
+- **T41 — Reconcile X035 tile power.** *Shape: research.*
+  Calibrate the measurement chain. Compare boot, two-wire programming,
+  idle, concurrent relay, inrush and cut-state currents with the budget.
+  Measure clamp paths separately from the supply shunt.
+  **Blocked by:** T10c, T32 · **Unblocks:** —
