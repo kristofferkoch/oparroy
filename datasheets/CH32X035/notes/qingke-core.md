@@ -47,3 +47,14 @@ interrupt until software clears it (RM §7.5.5.1).
 The SDK interrupt example writes CTLR = 0xF for periodic upcounting.
 The [debug delays](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Debug/debug.c) change CMP, select down,
 initialize and finally stop SysTick. Give one owner exclusive access.
+
+## Synchronize interrupt masks
+
+Issue `fence.i` immediately after masking global interrupts through a CSR
+or masking an interrupt through PFIC (RM §7.5.2, note before §7.5.2.1).
+The [SDK core header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Core/core_riscv.h)
+does this in both \_\_disable_irq and NVIC_DisableIRQ. The former
+clears bits in CSR 0x800. The synchronization rule also applies to
+a global mask via mstatus. Keep the barrier before stack and vector
+changes. Request Zifencei explicitly from assemblers that split it
+out of the base ISA.
