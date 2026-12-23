@@ -261,12 +261,37 @@ both 3V3 and GND pads and is fitted. Measure to the **farther** pad
 centre from the signal via. Keep the 5 mm placement target separate
 from actual plane connectivity and loop impedance.
 
-On board `cdd328975434` the screen covers 71 nets. It finds no plane
-crossings or incomplete nets. All 34 SRCLK, 11 COMMIT and 12 ADC
-transitions meet the target. The remaining 103 of 242 transitions
-outside it include 55 debug signals or selects, 23 debug clocks,
-21 serial scan links or endpoints and four output-enable transitions.
-These counts refer to vias. A signal can change layers several times.
+Keep the 30 stitching parts fixed, including the flash bypass. Compare
+the stitched [cleanup baseline](#automatic-route-cleanup) `8a5243a4d1b8`
+to the rerouted board `80c70c773f24`. Both cover 71 nets without gaps or
+incomplete connections. Prefer layer changes inside the intersection
+of the two 5 mm pad circles. Search from both ends of each net, vary the
+via and distance penalties, then choose compatible routes across nets.
+Reject a lower miss count if it introduces a plane gap or a
+[local oscillator hit](#x035-oscillator-and-front-references).
+
+| Transitions beyond 5 mm | Before | Rerouted |
+| ----------------------- | -----: | -------: |
+| Debug data and selects  |     55 |       16 |
+| Debug clocks            |     23 |       12 |
+| Serial scan             |     21 |        7 |
+| Output enable           |      4 |        2 |
+| SRCLK, COMMIT and ADC   |      0 |        0 |
+| Total                   |    103 |       37 |
+
+The total transition count drops from 242 to 221. The 27 transitions
+beyond 10 mm include T0/swio at (44.65, 29) mm, 33.42 mm from the
+farther C15 pad. Use the `too_far` rows in `returns.json` to locate each
+remaining via. No net gains misses. These are geometry findings, not
+measurements of current or impedance.
+
+Planar copper grows by 173.19 mm across the board. Include 479.01 mm
+and 12 transitions on OE in the [reset review](ci-reset.md#release-corners).
+SRCLK and COMMIT retain their trees. In the
+[edge screen](scan-plane.md#routed-edge-screen) at 4 MHz with no series
+resistor, the tightest interstage setup budget stays at 236.89 ns.
+The largest required delay minus hold rises from 8.99 to 9.04 ns.
+The fast ramp cases still show reversals on SRCLK and COMMIT.
 Check the [supervisor pad configuration](scan-plane.md#6-rp2040-interface)
 and measure both edges on hardware before release.
 
