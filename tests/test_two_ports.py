@@ -51,11 +51,14 @@ class Fault:
 
     def branches(self) -> Branches:
         """Shortest maximum depth among disjoint prefixes covering observed IDs."""
-        left = self.discover(0)
-        right = self.discover(_N + 1)
-        total = len(set(left + right))
-        split = min(len(left), max(total - len(right), total // 2))
-        return left[:split], right[: total - split]
+        return _split(_inventory(self))
+
+
+def _split(inventory: Branches) -> Branches:
+    left, right = inventory
+    total = len(set(left + right))
+    split = min(len(left), max(total - len(right), total // 2))
+    return left[:split], right[: total - split]
 
 
 def test_single_fault_service() -> None:
@@ -238,6 +241,80 @@ class _Map:
         )
 
 
+_STABLE_PROBES = 3
+
+
+@dataclass
+class _Hold:
+    """Shrink each verified prefix immediately. Require stable probes to expand."""
+
+    allowed: Branches = field(default_factory=lambda: _inventory(_HEALTHY))
+    previous: Branches | None = None
+    repeats: int = 0
+
+    def observe(self, epoch: int, inventory: Branches) -> _Map:
+        self.repeats = self.repeats + 1 if inventory == self.previous else 1
+        self.previous = inventory
+        if self.repeats >= _STABLE_PROBES:
+            self.allowed = inventory
+        else:
+            left, right = inventory
+            self.allowed = (left[: len(self.allowed[0])], right[: len(self.allowed[1])])
+        # Reprobe against the actual snapshot, even when a restored path
+        # is deliberately withheld from the assignment.
+        return _Map(epoch, inventory, _split(self.allowed))
+
+
+def _cut(*gaps: int) -> Fault:
+    edges = frozenset(gaps)
+    return Fault(edges, edges)
+
+
+def test_flap_then_repair() -> None:
+    for gap, (lost_a, lost_b) in product(
+        _LINKS, ((True, True), (True, False), (False, True))
+    ):
+        cut = Fault(
+            frozenset({gap} if lost_a else ()), frozenset({gap} if lost_b else ())
+        )
+        hold = _Hold()
+        for epoch, wires in enumerate((cut, _HEALTHY, _HEALTHY) * 4, 1):
+            plan = hold.observe(epoch, _inventory(wires))
+            assert plan.branches == cut.branches()
+            assert hold.allowed == _inventory(cut)
+            plan.stage(_N)
+            assert plan.ready(wires)
+            assert not plan.ready(cut if wires == _HEALTHY else _HEALTHY)
+        healed = hold.observe(epoch + 1, _inventory(_HEALTHY))
+        assert healed.branches == _HEALTHY.branches()
+        assert hold.allowed == _inventory(_HEALTHY)
+
+
+def test_second_cut_during_hold() -> None:
+    for first, second in combinations(_LINKS, 2):
+        island = set(range(first + 1, second + 1))
+        for old, new in ((first, second), (second, first)):
+            prior = _cut(old)
+            current = _cut(new)
+            hold = _Hold()
+            hold.observe(1, _inventory(prior))
+            for epoch, wires in enumerate((current, prior) * 4, 2):
+                plan = hold.observe(epoch, _inventory(wires))
+                left, right = plan.branches
+                assert sorted(left + right) == sorted(_ALL - island)
+                assert all(
+                    wires.probe((port * (_N + 1), *branch))
+                    for port, branch in enumerate(plan.branches)
+                )
+            # Both cuts coexist, then only one remains. A stable partial
+            # repair must release the island even without a healthy ring.
+            for epoch, wires in enumerate((_cut(old, new), current, current), 10):
+                plan = hold.observe(epoch, _inventory(wires))
+                assert plan.branches == _cut(old, new).branches()
+            restored = hold.observe(13, _inventory(current))
+            assert restored.branches == current.branches()
+
+
 def _seal(body: bytes) -> bytes:
     return body + crc32(body).to_bytes(4)
 
@@ -392,7 +469,7 @@ def test_lost_reply_across_reassignment(action: int, gap: int) -> None:
     original = _Map.begin(1, _HEALTHY)
     original.stage(_N)
     assert original.ready(_HEALTHY)
-    retry = _Map.begin(2, cut)
+    retry = _Hold().observe(2, _inventory(cut))
     retry.stage(_N)
     assert retry.ready(cut)
     for port, branch in enumerate(original.branches):
