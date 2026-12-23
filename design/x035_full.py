@@ -13,6 +13,7 @@ import pcbnew
 from design import ci_board, ci_pcb, x035_array, x035_band, x035_clock, x035_periphery
 from design.ci_tiles import MEASUREMENT_TILE
 from design.x035_core import X035Symbols
+from design.x035_models import embed_models
 from design.x035_pins import G8R6
 from design.x035_tile import Pose
 from oparroy.dsl import (
@@ -324,6 +325,7 @@ def emit(directory: Path, full: Circuit, sites: dict[str, Pose]) -> Path:
     x035_array.populate(board, full, refs.refs, sites)
     if not pcbnew.SaveBoard(str(path), board):
         raise OSError(path)
+    embed_models(path)
     return path
 
 
