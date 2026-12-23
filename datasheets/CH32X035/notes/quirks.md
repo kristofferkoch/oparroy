@@ -234,3 +234,12 @@
   into pmp_mode and writes the entire pmpcfg0 CSR. It does not
   preserve the other unlocked entries. Review the full register
   image when composing regions (PM §4.2).
+- The [SDI writer](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Debug/debug.c)
+  has no timeout while the first mailbox word is nonzero. Switching
+  the probe away can stall the next print indefinitely. Use
+  [RAM observations](sdi-debug.md#sdk-print-mailbox) independent
+  of a console reader when diagnosing watchdog resets.
+- The [RVSWD field notes](https://perigoso.github.io/rins/rvswd/index.html)
+  distinguish short and long packets. A decoder mismatch alone does
+  not establish a bad joint or clock skew. Save raw edges alongside
+  the [turnaround trace](sdi-debug.md#probe-trace-and-turnaround).
