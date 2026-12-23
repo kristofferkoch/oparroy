@@ -9,13 +9,11 @@ ring so nodes can both send and receive. The design goal is to keep
 every surviving node readable and writable after a single connector or
 MCU failure.
 
-- Two counter-rotating wires provide an outward and a return path
-  on each side of a cable break. The firmware's symmetric rebroadcast
-  loses replies beyond the first node on each side. A
-  [packet model](DESIGN.md#3-ring-topology-and-bypass) exercises a
-  recovery protocol that switches receivers to relay replies.
-- Each node has a semi-passive hardware watchdog that bypasses the
-  node's RX→TX path unless the MCU actively keeps the bypass disabled.
+- The [X035 prototype](docs/two-ports.md) uses a separate port for
+  each neighbour. The supervisor probes from both ends and assigns
+  each reachable node to one branch.
+- The V003 implementation provides a comparison for receiver selection,
+  external bypass and fault recovery.
 - Status LEDs make faults visually locatable to node and segment
   without instruments.
 
@@ -26,29 +24,21 @@ infrastructure, by contrast, may cost freely.
 
 ## Hardware direction
 
-- **Node MCU: CH32V003F4P6** — 48 MHz
-  RV32EC in TSSOP-20, on-chip comparator routable to timer capture,
-  ~$0.14 @4k. Clocked from the factory-trimmed internal HSI — no
-  crystal; the ratio-metric PHY makes absolute clock accuracy
-  irrelevant. Rationale:
-  [docs/mcu-research.md](docs/mcu-research.md);
-  extracted part facts: `datasheets/CH32V003/notes/`.
-- **Supervisor: RP2040** — its PIO is the re-timing PHY engine and
-  golden-reference transceiver; on the test board its PIO also runs as
-  a logic analyzer on the instrumented boundary node ([DESIGN.md §6](DESIGN.md#6-test-board)).
-- **PHY**: WS2812-compatible duty-coded
-  PWM cells with ratio-metric decode at an 800 kbit/s anchor,
-  comparator RX + DMA, per-bit cut-through re-timing, positional
-  addressing, and the frame gap as a ring-wide vsync latch
-  ([DESIGN.md §2](DESIGN.md#2-physical-layer); analysis:
-  [docs/phy-analysis.md](docs/phy-analysis.md)).
+- **Node MCU — [CH32X035](DESIGN.md#5-mcu-platform)**. The first
+  target is the [G8R6](datasheets/CH32X035/notes/facts.md). Exercise
+  USART2 and USART3 concurrently with independent DMA channels.
+- **Supervisor — RP2040**. Reuse fault injection and measurement
+  tooling. Replace the single-wire programming path for X035 tiles.
+- **PHY** — qualify the cable interface, clock training and fault
+  containment on a small two-link fixture. Line coding and external
+  bypass remain open.
 - **Segment interconnect** ([DESIGN.md §2.1](DESIGN.md#21-ring-power-rail), [§3](DESIGN.md#3-ring-topology-and-bypass)): 2x5-pin IDC
   connectors (2.54 mm box headers on 3M 3365/10 ribbon) carry both
   counter-rotating data rings plus power — a single 3.3 V
   rail that is both the signaling rail and node power, and a raw
   5–18 V rail for payloads with their own buck. The [design target](DESIGN.md#3-ring-topology-and-bypass)
   is **up to 3 m per segment** on 3M 3365/10 ribbon. Bench confirmation
-  remains open, including two adjacent spans joined by one bypass.
+  remains open. Include two adjacent spans if the design retains bypass.
 - **Node I/O**: potmeter, buttons/matrix, capacitive touch, I2C
   accelerometer, LEDs, buzzer — nodes are smart peripherals serving
   cooked data (Bela/Trill pattern, see
@@ -77,7 +67,7 @@ infrastructure, by contrast, may cost freely.
   symbolic-execution harnesses and **libFuzzer** harnesses whose seed
   corpora double as the meson test suite; branch coverage is measured
   on the release build (`scripts/coverage-release`).
-- The node pin map is captured in the DSL — 17 of 18 CH32V003 GPIO
+- The V003 comparison pin map is captured in the DSL — 17 of 18 CH32V003 GPIO
   assigned with a budget check — and emits `firmware/node/pins.hpp`
   directly ([DESIGN.md §7](DESIGN.md#7-design-capture-dsl)).
 - All of it under the project-owned coding standard:
@@ -106,7 +96,7 @@ infrastructure, by contrast, may cost freely.
   [docs/dsl-tutorial.md](docs/dsl-tutorial.md); the API map is
   [docs/dsl-reference.md](docs/dsl-reference.md). Circuit captures live
   in `design/` — the full
-  node board is captured (CH32V003 + PHY front-end + charge-pump
+  V003 board is captured (CH32V003 + PHY front-end + charge-pump
   watchdog + status LEDs + segment connectors) — with ngspice benches
   in `circuits/` run via `scripts/sim-run`.
 - **Datasheets are extracted, not just stored**: `datasheets/<PART>/`
@@ -116,7 +106,7 @@ infrastructure, by contrast, may cost freely.
   dir per toolchain, freestanding flag set in `meson.build`.
   - host (clang; host objects + LLVM bitcode for KLEE):
     `meson setup build/host --native-file meson/native/clang.ini`
-  - CH32V003 (RV32EC objects):
+  - V003 comparison build (RV32EC objects):
     `meson setup build/rv32ec --cross-file meson/cross/rv32ec.ini`
   - then `meson compile -C build/<dir>`; the reproducibility gate
     `ninja -C build/host check-reproducible` builds every
@@ -185,13 +175,8 @@ settled decisions in DESIGN.md. See
 
 ## Status
 
-The design-automation pipeline is landed end-to-end: the DSL captures
-the full node board, validates it, and emits KiCad and ngspice
-netlists, the firmware pin header, and layout constraint skeletons;
-simulation benches cover the PHY, the charge-pump watchdog, and cable
-reach. On the firmware side the foundation library and the
-ring-protocol core are in place under KLEE/fuzz/coverage verification,
-and CI runs every gate. No boards exist yet: next up is KiCad layout
-of the node board, which unblocks the 8-node test board and the
-long-cable bench work. Current work is tracked as cards
-in `KANBAN.md`.
+The [X035 rollout](KANBAN.md#next) starts with boot and recovery,
+a power-off-safe interface and two independent links. The existing
+node and eight-tile board files, PWM firmware, proofs and simulation
+benches target the V003 comparison design. Keep those boards out of
+fabrication. Their results do not qualify the X035.
