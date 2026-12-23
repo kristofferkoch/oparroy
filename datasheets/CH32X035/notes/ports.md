@@ -22,3 +22,33 @@ The [example clock setup](https://github.com/openwch/ch32x035/blob/af1c85f9dada1
 selects 48 MHz HSI. Calibrated accuracy is −1.7 to +1.6% over 0–70 °C
 and −2.6 to +2.2% over −40–85 °C (DS0 Table 3-9). The SDK example
 does not establish a cable or independent oscillator margin.
+
+## Power and disconnected neighbours
+
+[DS0](facts.md) Table 3-1 limits VIN to −0.3 through VDD + 0.3 V.
+The listed output sink and source maxima give no permission to inject
+current through an input clamp. With VDD held at zero, a live neighbour
+must still meet the 0.3 V upper limit. The SDK's push-pull idle-high
+TX and pull-ups on a live RX both need review across a power cut. A
+series resistor alone limits current and cannot guarantee that voltage.
+Do not drive an unpowered prototype directly. Qualify isolation or a
+guaranteed power sequence first, including SDI and startup.
+
+All GPIOs support pull-up. Only PA0–15 and PC16–17 support pull-down
+(DS0 §1.4.19). PB4 therefore needs another idle-low strategy for PWM.
+The generic GPIO API's mode list does not establish support on a pad.
+
+DS0 §3.3.4 Table 3-6 gives 3.0/4.2 mA typical at 48 MHz HSI with
+peripheral clocks off/on (3.3 V, room temperature, flash execution,
+inputs pulled up). The [sleep example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/PWR/Sleep_Mode/User/main.c)
+sets input pull-ups. Measure active TX, payload and indicators separately.
+These typical numbers cannot bound rail droop.
+
+## Smaller package
+
+The F7P6 offers 18 GPIO and three serial ports. It exposes USART2 on
+PA2/3 (8/9), lacks PB3/4 and spends PC18/19 (19/20) on debug. A
+possible second port uses USART4 on PC16/17 (17/18), internally paired
+with PC11/10. Check the [remap and boot caveats](quirks.md) and DMA
+requests before relying on that combination (DS0 selection table,
+§2.1–2.3). The SDK dual DMA example needs the G8R6 pin set.
