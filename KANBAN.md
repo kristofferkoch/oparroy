@@ -45,6 +45,7 @@ graph TD
     T58[T58 Scan signal integrity] --> T45
     T61[T61 Physical bypasses and oscillator] --> T45
     T45 --> T10c[T10c CI layout release + fab]
+    T36a[T36a Bind current evidence to capture] --> T36
     T36[T36 CI rail current and dropout] --> T10c
     T55[T55 CI reset margins] --> T10c
     T45 --> T56[T56 regulator thermal closure]
@@ -160,6 +161,10 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   gate damping and staggered restart. Decide whether to reserve pads
   before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
+- **T36a — Invalidate stale rail budgets.** *Shape: implementation.*
+  Bind each DC load file to the solved CI capture. Reject internal
+  load or wiring changes even when all 3V3 port names survive.
+  **Blocked by:** — · **Unblocks:** T36
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
   Supply the [DC screen](docs/ci-supply.md#load-evidence) with
   evidence-backed current intervals for each 3V3 port and state.
@@ -169,7 +174,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   enumeration, bound cable and PCB drop, and prove regulator headroom
   over the supported load range. Resolve any shortfall in the capture
   and document the required supply.
-  **Blocked by:** — · **Unblocks:** T56, T10c
+  **Blocked by:** T36a · **Unblocks:** T56, T10c
 - **T32 — Supervisor firmware (RP2040).** The RP2040 image that makes
   the CI board scriptable: USB CDC command channel to the host (the
   T12 harness is its client); the PIO SWIO flash engine — pipelined
