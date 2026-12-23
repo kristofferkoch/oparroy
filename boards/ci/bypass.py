@@ -1,4 +1,4 @@
-"""Check physical scan and flash bypass pins on a filled CI review board."""
+"""Review scan and flash bypass pins and oscillator clearance on a filled CI board."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 import pcbnew
 
 from boards.ci.copper import _plane
+from boards.ci.return_path import _mm
 from design.ci_layout import ci_rules
 from oparroy.dsl import (
     Board,
@@ -124,6 +125,81 @@ def _coverage(
     )
 
 
+_OSC_PADS = {
+    "SUP/X1": {"1": "SUP/xin", "2": "GND", "3": "SUP/xosc", "4": "GND"},
+    "SUP/C2": {"1": "SUP/xin", "2": "GND"},
+    "SUP/C3": {"1": "SUP/xosc", "2": "GND"},
+    "SUP/R5": {"1": "SUP/xout", "2": "SUP/xosc"},
+    "SUP/U1": {"20": "SUP/xin", "21": "SUP/xout"},
+}
+_OSC_NETS = {"SUP/xin", "SUP/xosc", "SUP/xout"}
+_OSC_MARGIN_MM = 0.5
+
+
+def _oscillator_area(board: pcbnew.BOARD, mapping: dict[str, str]) -> pcbnew.BOX2I:
+    """Bound the crystal, load network, RP2040 oscillator pins and routes."""
+    refs = {path: ref for ref, path in mapping.items()}
+    boxes = []
+    for path, expected in _OSC_PADS.items():
+        part = board.FindFootprintByReference(refs.get(path, ""))
+        if not part or part.IsDNP():
+            raise ValueError(f"oscillator requires fitted {path}")
+        for pin, net in expected.items():
+            pad = part.FindPadByNumber(pin)
+            if not pad or pad.GetNetname() != net:
+                raise ValueError(f"oscillator requires {path}.{pin} on {net}")
+            boxes.append(pad.GetBoundingBox())
+    area = boxes[0]
+    for box in boxes[1:]:
+        area.Merge(box)
+    for track in board.GetTracks():
+        if track.GetNetname() in _OSC_NETS:
+            area.Merge(track.GetBoundingBox())
+    area.Inflate(pcbnew.FromMM(_OSC_MARGIN_MM))
+    return area
+
+
+def oscillator_screen(
+    board: pcbnew.BOARD, mapping: dict[str, str]
+) -> dict[str, object]:
+    """Flag other signals in the oscillator's projected rectangle on any layer."""
+    area = _oscillator_area(board, mapping)
+    hits = []
+    for track in board.GetTracks():
+        if track.GetNetname() in _OSC_NETS | {"GND", "3V3", "SUP/dvdd"}:
+            continue
+        if track.HitTest(area, False):  # noqa: FBT003 — include partial overlaps
+            via = isinstance(track, pcbnew.PCB_VIA)
+            hits.append(
+                {
+                    "net": track.GetNetname(),
+                    "layer": "via" if via else board.GetLayerName(track.GetLayer()),
+                    "start_mm": _mm(track.GetStart()),
+                    "end_mm": _mm(track.GetEnd()),
+                }
+            )
+    return {
+        "min_mm": _mm(area.GetOrigin()),
+        "max_mm": _mm(area.GetEnd()),
+        "margin_mm": _OSC_MARGIN_MM,
+        "intrusions": hits,
+    }
+
+
+def _check_oscillator(
+    loaded: pcbnew.BOARD, mapping: dict[str, str], issues: list[str]
+) -> dict[str, object]:
+    try:
+        oscillator = oscillator_screen(loaded, mapping)
+    except ValueError as exc:
+        oscillator = {"status": "not checked"}
+        issues.append(str(exc))
+    else:
+        if oscillator["intrusions"]:
+            issues.append("signal copper enters the oscillator review area")
+    return oscillator
+
+
 def review(source: Path) -> dict[str, object]:
     """Measure the PCB as saved, without triggering a refill or changing it."""
     raw = source.read_bytes()
@@ -153,11 +229,13 @@ def review(source: Path) -> dict[str, object]:
                 issues.append(
                     f"{name} lacks a track path to a via on a single filled plane"
                 )
+    oscillator = _check_oscillator(loaded, mapping, issues)
     if raw != source.read_bytes():
         raise ValueError("board changed during bypass review")
     return {
         "board_sha256": hashlib.sha256(raw).hexdigest(),
         "pins": rows,
+        "oscillator": oscillator,
         "issues": issues,
         "plane_current_distribution": "not checked",
     }
