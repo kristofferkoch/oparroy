@@ -155,7 +155,7 @@ and DMA route before counting on dual PWM capture.
 1. On two X035 boards test both USARTs simultaneously with unrelated
    clocks and 3 m cables. Compare byte errors and sample skew against
    PWM under the same loading. Verify idle bias after disconnects.
-1. Repeat with a physically unpowered middle node still attached.
+1. First qualify [power-off isolation](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours). Only then repeat with an unpowered middle node attached.
    Check rail rise, both adjacent inputs, stuck outputs and traffic
    on the surviving branches. Keep the bypass if degraded service or
    containment misses the agreed limits.
