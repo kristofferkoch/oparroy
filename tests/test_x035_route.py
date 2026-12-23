@@ -67,6 +67,10 @@ def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
     with pytest.raises(ValueError, match="snapshot changed"):
         x035_copper.complete(path, truncated, outer_ground=False)
     x035_copper.complete(path, outer_ground=False)
+    summary = json.loads(path.with_suffix(".cleanup.json").read_text())
+    assert summary["after"]["vias"] < summary["before"]["vias"]
+    assert summary["after"]["length_mm"] < summary["before"]["length_mm"]
+    assert not emc.X035_SCAN_NETS.intersection(summary["edits_by_net"])
     board = pcbnew.LoadBoard(str(path))
     assert not copper_issues(board)
     assert not measurement_issues(board, refs)
