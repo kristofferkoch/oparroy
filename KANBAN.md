@@ -341,6 +341,10 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   RUN supply tie in the netlist test. Specify [independent reset](docs/scan-plane.md#8-bench-verify-additions)
   with tiles powered and forced USB recovery with a valid flash image.
   **Blocked by:** — · **Unblocks:** T10c
+- **T66a — Validate boundary command traces.** *Shape: verification.*
+  Reject simultaneous release and cut, defeat while off, and early
+  stimulus after restart. Check control and tap names against capture.
+  **Blocked by:** — · **Unblocks:** T66
 - **T66 — Protect the cut boundary tile from stimulus.** Check
   [tap paths](docs/instrumented-ci.md#5-boundary-node--taps-and-watchdog-defeat)
   through cut, decay and restart. Replace the 7 mA and 12 mA
