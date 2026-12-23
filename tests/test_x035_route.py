@@ -134,7 +134,7 @@ def _check_transfer_counts(report: emc.ReturnReport) -> None:
     far = [str(t["net"]) for t in report["transfers"] if t["too_far"]]
     scan = [name for name in far if name in emc.X035_SCAN_NETS]
     clocks = [name for name in far if "clock" in name or name.startswith("CLK/")]
-    serial_limit, oe_limit, clock_limit, data_limit = 7, 2, 12, 16
+    serial_limit, oe_limit, clock_limit, data_limit = 4, 0, 10, 11
     assert len(scan) - scan.count("oe_n") <= serial_limit, "scan transfer regression"
     assert scan.count("oe_n") <= oe_limit
     assert len(clocks) <= clock_limit
