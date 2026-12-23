@@ -1,7 +1,8 @@
 # Toshiba TLP2361
 
 [Datasheet rev 7.0.A](../TLP2361-v7.0.A.pdf) from
-[Toshiba](https://toshiba.semicon-storage.com/info/TLP2361_datasheet_en_20260309.pdf?did=14229&prodName=TLP2361).
+Toshiba, archived from
+`https://toshiba.semicon-storage.com/info/TLP2361_datasheet_en_20260309.pdf?did=14229&prodName=TLP2361`.
 This inverting SO6 photocoupler has a totem-pole output and no SDK
 or registers (DS §3). See [limitations](quirks.md).
 
