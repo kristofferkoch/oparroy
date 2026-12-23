@@ -636,3 +636,34 @@ def test_instrumented_board_passes_check(
     for pin, net in zip(scan.pins, handles.values(), strict=False):
         board.connect(net, pin)
     raise_on_errors(check(board, footprints=footprints))
+
+
+def test_nested_controls_and_taps_reach_board(symbols: StubSymbols) -> None:
+    def group(circuit: Circuit) -> None:
+        gnd = circuit.port("return")
+        supply = circuit.net("supply")
+        for name in ("T0", "T1"):
+            circuit.instance(
+                name,
+                Tile(),
+                **{"TX_A": circuit.net(f"seg_{name}"), "3V3": supply, "GND": gnd},
+            )
+
+    board = Circuit("ci", symbols)
+    board.instance("GRP", group, **{"return": board.net("GND")})
+    plan = (f1(), AddTap("B1", "sense"), AddTap("B2", "GND"), AddTap("B3", "3V3"))
+    handles = apply_transforms(board, [PerTile(Tile, plan)])
+    flat = board.flatten()
+    for name in ("T0", "T1"):
+        path = ("GRP", name)
+        control = handles[TileNet(path, "BRK_A")]
+        tap = handles[TileNet(path, "sense")]
+        assert control is board.nets[f"GRP/{name}/BRK_A"]
+        assert tap is board.nets[f"GRP/{name}/sense"]
+        assert net_pins(flat, control.name) == {f"GRP/{name}/FI1/SWAB.4"}
+        assert net_pins(flat, tap.name) == {
+            f"GRP/{name}/PHY1/Rat.1",
+            f"GRP/{name}/U1.1",
+        }
+        assert handles[TileNet(path, "GND")] is board.nets["GND"]
+        assert handles[TileNet(path, "3V3")] is board.nets["GRP/supply"]
