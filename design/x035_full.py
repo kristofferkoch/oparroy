@@ -14,6 +14,7 @@ import pcbnew
 from design import ci_board, ci_pcb, x035_array, x035_band, x035_clock, x035_periphery
 from design.bins import C0603
 from design.ci_tiles import MEASUREMENT_TILE
+from design.node import TestPoint
 from design.x035_core import X035Symbols
 from design.x035_models import embed_models
 from design.x035_pins import G8R6
@@ -52,6 +53,16 @@ _PORTS = {
     "tx_b": "txb_drv",
     "VDD": "3V3N",
     "sdi_data": "swio",
+}
+# Keep independent RP2040 recovery separate from the tile probe.
+_RECOVERY: dict[str, tuple[str, Pose]] = {
+    "TPrun": ("sup_run", (52, 98.5, 0)),
+    "TPswdio": ("sup_swdio", (54.6, 98.35, 0)),
+    "TPswclk": ("sup_swclk", (57.5, 100.4, 0)),
+    "TPground": ("GND", (55.5, 104, 0)),
+    "TPvref": ("3V3", (58.5, 104, 0)),
+    "TPboot": ("usb_boot", (81.5, 84, 0)),
+    "TPbootgnd": ("GND", (84.5, 84, 0)),
 }
 _BAND_TOP = 65
 _INSET = 6
@@ -193,15 +204,24 @@ def clustered_capture(libs: KiCadLibraries) -> Circuit:
             if path == "SUP/U1":
                 # The G8R6 has no V003 OPA output on the old supervisor tap.
                 wiring = {n: v for n, v in wiring.items() if v != "T0/opo"}
+                # Leave GPIO12 off the externally driven tile data bus.
+                del wiring["15"]
+                wiring.update({"24": "sup_swclk", "25": "sup_swdio", "26": "sup_run"})
             result.layout_part(part, wiring)
+    _add_fixture_parts(result)
+    return result
+
+
+def _add_fixture_parts(result: Circuit) -> None:
     rails = result.nets
+    for key, (net, _) in _RECOVERY.items():
+        result.part(key, TestPoint(net, p=rails[net]))
     for key in _EXTRA_RETURNS:
         result.part(
             key,
             C0603("100n", a=rails["3V3"], b=rails["GND"]),
             note="X035 signal return stitching",
         )
-    return result
 
 
 def placement() -> dict[str, Pose]:
@@ -213,6 +233,7 @@ def clustered_placement() -> dict[str, Pose]:
     """Keep fixed connectors and move the supervisor island as a unit."""
     sites = {
         **_MOUNTS,
+        **{key: pose for key, (_, pose) in _RECOVERY.items()},
         **x035_array.placement(),
         **x035_periphery.placement(),
         **x035_clock.placement(),

@@ -24,8 +24,9 @@ class _Gates(Subcircuit):
         ground = circuit.port("GND")
         enable = circuit.port("sdi_enable")
         clock = circuit.port("sdi_clock")
+        data = circuit.port("swio")
         for key, probe, tree in (
-            ("D", circuit.port("swio"), circuit.port("sdi_data_tree")),
+            ("D", data, circuit.port("sdi_data_tree")),
             ("C", clock, circuit.port("sdi_clock_tree")),
         ):
             circuit.part(
@@ -40,6 +41,7 @@ class _Gates(Subcircuit):
                 ),
             )
         circuit.part("Rdisable", R0603("10k", a=enable, b=ground))
+        circuit.part("TPdata", TestPoint("swio", p=data))
         circuit.part("TPclk", TestPoint("sdi_clock", p=clock))
         circuit.part("TPenable", TestPoint("sdi_enable", p=enable))
         for index in range(1, 10):
@@ -88,6 +90,7 @@ def placement() -> dict[str, Pose]:
     positions: dict[str, Pose] = {
         **switches,
         "CLK_GATE/Rdisable": (91.0, 90.0, 90.0),
+        "CLK_GATE/TPdata": (88.75, 91.9, 0.0),
         "CLK_GATE/TPclk": (91.0, 81.0, 0.0),
         "CLK_GATE/TPenable": (91.0, 99.0, 0.0),
     }

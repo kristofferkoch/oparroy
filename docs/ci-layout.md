@@ -88,7 +88,7 @@ Run `uv run python -m design.x035_full build/x035-ci` in the dev shell.
 Use a dedicated output directory. Regeneration replaces the project,
 board, netlist, reference map and bundled footprints. Open
 `x035-ci-placement.kicad_pro` and enable the Drawings layer for tile
-names. All 628 electrical sites are on the front. Keep J0, T0/J1 and USB
+names. All electrical sites are on the front. Keep J0, T0/J1 and USB
 at the legacy connector positions.
 
 The 240 × 180 mm outline has 4 mm corner radii. Six 3.2 mm non-plated
@@ -301,6 +301,38 @@ SRCLK and COMMIT retain their trees and 328 and 336 sampled reversals
 respectively. Both clear at the 5 ns supervisor ramp.
 Check the [supervisor pad configuration](scan-plane.md#6-rp2040-interface)
 and measure both edges on hardware before release.
+
+### Supervisor recovery
+
+Use the front test pads on the X035 fixture. Coordinates are millimetres
+from the upper left, with y increasing downwards. The placement test
+checks 1.5 mm square exposed lands and 1.25 mm radial clearance from
+each probe axis to other footprint boxes. Verify the actual tip and
+fixture tolerances before use.
+
+| Pad  |    x |     y | Connection                            |
+| ---- | ---: | ----: | ------------------------------------- |
+| TP60 | 81.5 |    84 | BOOTSEL through R72 (1 kΩ) to QSPI_SS |
+| TP61 | 84.5 |    84 | Ground for BOOTSEL                    |
+| TP62 | 55.5 |   104 | Probe ground                          |
+| TP63 |   52 |  98.5 | RUN, U37.26                           |
+| TP64 | 57.5 | 100.4 | SWCLK, U37.24                         |
+| TP65 | 54.6 | 98.35 | SWDIO, U37.25                         |
+| TP66 | 58.5 |   104 | 3V3 target reference, sense only      |
+
+Verify isolation from 3V3 on the unpowered board. Legacy boards and
+earlier X035 layouts tie RUN high. Connect ground first and leave
+probe power disconnected. Use the board supply. Let the
+[internal RUN pull-up](../datasheets/RP2040/notes/flash-crystal.md#reset-run-and-bootsel-wiring)
+release reset. Pull TP63 low with an open drain to reset U37 alone.
+For forced USB recovery, hold RUN low, bridge TP60 to TP61 and release
+RUN. Remove the strap after USB enumeration. Follow the
+[bench checks](scan-plane.md#8-bench-verify-additions).
+
+The tile probe uses TP1 for clock, TP2 for data and TP3 for enable.
+GPIO12 on U37 stays disconnected from the data contact. Keep the probe
+isolated until the [selector conditions](x035-debug.md#trace-contract)
+hold. The test contacts alone cannot enforce them.
 
 ## X035 local placement
 

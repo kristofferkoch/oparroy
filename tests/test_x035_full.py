@@ -28,7 +28,7 @@ pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order  # noqa: E402
 from design import ci_dfm, ci_quote, x035_array, x035_full  # noqa: E402
 
-_COUNT = 642
+_COUNT = 650
 
 
 def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
@@ -80,7 +80,11 @@ def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
         assert net(u, "22") == net(f"{t}/WD1/Cs", "1") == f"{t}/sel"
         assert net(u, "25") == f"{t}/debug_tx"
     assert net("SWIO/SW1", "4") == "sdi_data_tree"
-    assert net("SUP/U1", "15") == "swio"
+    assert net("SUP/U1", "15") is None
+    assert net("CLK_GATE/TPdata", "1") == net("CLK_GATE/SWD", "4") == "swio"
+    _challenge_recovery(placed)
+    assert circuit.parts["SUP/R1"].value == "1k"
+    assert net("SUP/R1", "1") == net("SUP/U1", "56") == "SUP/qspi_ss"
     assert net("SUP/U1", "13") is None
     assert "SWIO/RUR" not in placed
     assert "T0/PHY1/Rfb" not in placed
@@ -125,6 +129,32 @@ def test_missing_connected_pad(kicad_libs: KiCadLibraries) -> None:
         x035_array.populate(pcbnew.BOARD(), circuit, {"R1": "R1"}, {"R1": (2, 2, 0)})
 
 
+def _challenge_recovery(placed: dict[str, Footprint]) -> None:
+    _check_recovery(placed)
+    chip = placed["SUP/U1"]
+    tied = tuple(replace(p, net="3V3") if p.number == "26" else p for p in chip.pads)
+    with pytest.raises(AssertionError, match="sup_run"):
+        _check_recovery(placed | {"SUP/U1": replace(chip, pads=tied)})
+
+
+def _check_recovery(placed: dict[str, Footprint]) -> None:
+    for net, contact, source, pin in (
+        ("sup_run", "TPrun", "SUP/U1", "26"),
+        ("sup_swclk", "TPswclk", "SUP/U1", "24"),
+        ("sup_swdio", "TPswdio", "SUP/U1", "25"),
+        ("usb_boot", "TPboot", "SUP/R1", "2"),
+    ):
+        ends = {
+            (path, pad.number)
+            for path, fp in placed.items()
+            for pad in fp.pads
+            if pad.net == net
+        }
+        assert ends == {(contact, "1"), (source, pin)}, net
+    for key, net in (("TPvref", "3V3"), ("TPground", "GND"), ("TPbootgnd", "GND")):
+        assert placed[key].pads[0].net == net
+
+
 def _check_band(path: Path, names: dict[str, str]) -> None:
     physical = scan_order.layout(pcbnew.LoadBoard(str(path)), names)
     data = json.loads(path.with_suffix(".scan.json").read_text())
@@ -156,6 +186,7 @@ def _check_mechanics(board: Board, path: Path) -> None:
     }
     loaded = pcbnew.LoadBoard(str(path))
     _check_economic(board, loaded)
+    _probe_access(loaded, json.loads(path.with_suffix(".json").read_text()))
     assert len(ci_dfm.legend_review(loaded)) == 1
     _challenge_assembly(board, loaded)
     zones = {z.GetZoneName(): z for z in loaded.Zones() if z.GetIsRuleArea()}
@@ -178,6 +209,34 @@ def _check_mechanics(board: Board, path: Path) -> None:
             for f in loaded.GetFootprints()
             if f.GetBoundingBox(False, False).Intersects(box)  # noqa: FBT003
         ] == [ref]
+
+
+def _probe_access(board: pcbnew.BOARD, names: dict[str, str]) -> None:
+    # Reserve a 2.5 mm diameter around each pogo axis on the populated side.
+    contacts = {
+        "TPrun",
+        "TPswdio",
+        "TPswclk",
+        "TPboot",
+        "TPground",
+        "TPbootgnd",
+        "TPvref",
+        "CLK_GATE/TPdata",
+    }
+    parts = {names[f.GetReference()]: f for f in board.GetFootprints()}
+    boxes = {k: fp.GetBoundingBox(False, False) for k, fp in parts.items()}  # noqa: FBT003
+    for key in contacts:
+        pad = parts[key].FindPadByNumber("1")
+        assert pad.IsOnLayer(pcbnew.F_Mask)
+        assert pcbnew.ToMM(pad.GetSize()) == (1.5, 1.5)
+        pos = pad.GetPosition()
+        for other, box in boxes.items():
+            if other == key:
+                continue
+            lo, hi = box.GetOrigin(), box.GetEnd()
+            dx = max(lo.x - pos.x, pos.x - hi.x, 0)
+            dy = max(lo.y - pos.y, pos.y - hi.y, 0)
+            assert math.hypot(dx, dy) >= pcbnew.FromMM(1.25), (key, other)
 
 
 def _check_economic(board: Board, loaded: pcbnew.BOARD) -> None:
