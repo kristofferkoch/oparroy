@@ -79,6 +79,25 @@ leave the pending output invalid. These are implementation obligations.
 The model does not exercise actual DMA, corrupt packets, forged valid
 commands, arbitration during a reset or recovery time.
 
+### Receive windows
+
+The [freestanding receiver](../firmware/protocol/dual_rx.hpp) keeps one
+fixed buffer per port. The scheduler supplies a trusted launch tick,
+expected byte count and end event. Neither port borrows time or space
+from the other. At a UART error, lost DMA entry or handover, call
+`fault()` before closing the window. Excess bytes also invalidate the
+window. Only a new start re-arms that port. Call `expire()` during
+silence and service each live window before its 32-bit clock wraps
+through a full revolution.
+
+Close after accounting for every byte and error flag. Only an exact
+length before the deadline reaches the validator, once. It must check
+integrity, identity and freshness before applying any command. The
+[host tests](../firmware/protocol/test_dual_rx.cpp) use the experiment's
+40-byte maximum and 1,250 µs window. They compare bytes directly.
+Delimiting, wire format, validation policy, DMA scheduling, forwarding
+and hardware timing remain separate work.
+
 ## Independent link clocks
 
 Fix training direction by connector, independent of which branch owns
