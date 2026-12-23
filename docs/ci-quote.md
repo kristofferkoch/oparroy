@@ -38,6 +38,27 @@ Confirm the stackup with the fab.
   quote time. The SMD headers follow the parts DB's hand-fit policy even
   though the CI board places them on top.
 
+## R234 assembly
+
+R234 uses one [Hottech RI0603LR082FT](https://www.lcsc.com/product-detail/C56322953.html)
+on [four lands](../boards/lib/Oparroy.pretty/R_0603_1608Metric_Kelvin.kicad_mod).
+Each 0603 termination joins a force land and a sense land on assembly.
+The lands measure 0.80 × 0.35 mm with a 0.20 mm copper gap. KiCad models
+the fitted bridges with duplicate jumper pad numbers. The
+[bare-board check](ci-layout.md#routed-copper-checks) verifies isolation.
+
+[JLCPCB's Kelvin layout guide](https://jlcpcb.com/blog/current-sense-resistor-pcb-layout)
+illustrates this arrangement in Figure 3A. It does not qualify this part
+or land pattern. Before ordering, confirm both end caps overlap both
+lands across placement tolerances. Verify four separate copper, mask
+and paste features, the mask web after expansion, stencil release and
+one BOM and CPL entry. Check the assembler's edited apertures and
+[placement preview](https://jlcpcb.com/help/article/how-to-check-and-confirm-parts-placement-before-assembly)
+against the [assembly terms](https://jlcpcb.com/help/article/terms-and-conditions-of-jlcpcb-assembly-service).
+On the first assembly check continuity to both pickups and measure gain
+with a known current in both directions. The end-cap geometry and solder
+joints can shift the effective resistance.
+
 ## Fabrication and assembly review
 
 - Run the [routing score](ci-layout.md#autorouted-baseline-and-score) and open the exported

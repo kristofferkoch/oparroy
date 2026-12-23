@@ -213,7 +213,9 @@ assembly and fabrication constraints separately.
 ## Single-ended return paths
 
 The [return-path tests](../tests/test_ci_emc.py) refill the CI board
-and check the 17 scan signals, six QSPI lines and three oscillator nets.
+and check 35 nets. They cover 17 scan signals, six QSPI lines, three
+oscillator nets, both sections of the USB pair, three ADC SPI lines,
+the amplifier output and the filtered ADC input.
 The scan set includes the shift clock, latch, output enable, serial input
 and output, and every link between stages. The [score](../boards/ci/score.py)
 runs the same checks on each saved routing candidate. Inspect
@@ -247,8 +249,9 @@ length.
   cannot bridge these different nets. A missing or more distant bypass
   fails the screening budget.
 
-The CI board adds seven 100 nF 0603 stitching capacitors (C70–C76) near
-clusters of scan transitions. Each pad has its own via to the corresponding
+The CI board uses twelve 100 nF 0603 stitching capacitors. C70–C76
+serve scan transitions and C77–C81 serve the ADC bus. Each pad has
+its own via to the corresponding
 plane and a 0.5 mm wide connection. The placement map identifies these parts
 by their ViaC capture names. They count for reference changes only. The
 per-pin decoupling checks still require the designated local capacitor.
@@ -257,6 +260,39 @@ Treat 5 mm as an initial placement target. Move the transition toward a
 bypass or keep the signal on F.Cu over continuous GND. Review long detours
 around slots and the bypass's own plane connections. These geometric
 checks do not measure return current, loop inductance or radiated emissions.
+
+## Routed copper checks
+
+These screens run on the saved candidate. The placement thresholds
+are project review limits. Verify edge behaviour and accuracy on hardware.
+
+- [Measurement](../boards/ci/measurement.py) rebuilds connectivity with
+  the R234 terminal bridges disabled. On the bare board, each sense land
+  connects only to its U102 input on F.Cu. The force lands reach Q13.3
+  and the switched load respectively. A same-net copper short defeats
+  Kelvin sensing even when KiCad DRC passes. C61.1 connects directly to
+  U101.3 over 1.8625 mm of F.Cu with a 2 mm budget. Keep the entire
+  filtered net on F.Cu. See the [split-land review](ci-quote.md#r234-assembly).
+- [Cable protection](../boards/ci/copper.py) requires a direct F.Cu
+  feed of at most 6 mm from J1 or J3 to D1–D4 before any tap.
+  SEG0_B branches at D2. J3 routes continue without branches to R96
+  and R99. Each clamp needs a direct ground escape of at most 2 mm
+  to a via in the filled ground plane. See
+  [TI's ESD layout guide](https://www.ti.com/lit/an/slva680a/slva680a.pdf).
+- The [parallel-run check](../boards/ci/coupling.py) merges contiguous, collinear
+  segments of equal width. Screen same-layer runs alongside scan trunks,
+  QSPI and ADC SPI over at least 25 mm of projected overlap. Require
+  0.30 mm edge clearance between clocks and 0.20 mm otherwise, rounded
+  to the nearest micrometre. This misses arcs, near-parallel runs and
+  coupling through the stackup. Evaluate the actual receiver waveforms
+  before sign-off. See [TI's layout guide](https://www.ti.com/lit/an/scaa082a/scaa082a.pdf).
+- The [copper neck check](../boards/ci/copper.py) erodes the actual inner fills by
+  0.25 mm. A second region of at least 1 mm² flags a bottleneck below
+  0.50 mm or a disconnected island. Erode outer ground by 0.15 mm and
+  try to stitch each residual region of at least 1 mm² without a local
+  connection to In1.Cu. Flag any such region of at least 10 mm² left
+  without a connection. This complements the path-length check. See
+  [TI's discussion of ground fingers](https://www.ti.com/lit/an/snaa408/snaa408.pdf#page=11).
 
 ## Finishing a routed CI candidate
 
@@ -300,8 +336,8 @@ uv run --frozen python -m boards.ci.score build/ci-pcba/review \
 The [score](#autorouted-baseline-and-score) exits 1 with 23 distant
 transfers on the baseline. Inspect the findings before using this board.
 Keep fabrication on hold. The filled KiCad 10.0.9 PCB has SHA-256 prefix
-`0c0286bca5ce`. Fill-aware stitching adds 303 holes to the grid-only
-board for 2,038 vias total. The 23 distant transfers remain unchanged.
+`02a2af37d6ff` and 2,052 vias. All 17 ADC transfers meet the 5 mm
+budget. The 23 distant transfers are on the scan plane.
 
 The [scan](../boards/ci/candidates/scan-route.txt) and
 [other](../boards/ci/candidates/other-route.txt) snapshots store the extra

@@ -228,6 +228,10 @@ def quote(source: Path, output: Path) -> None:
     review = [
         "QUOTE ONLY. Do not fabricate. Routing and release checks outstanding.",
         "Confirm J2 orientation, mating clearance and plated shell-slot soldering.",
+        (
+            "Confirm R234 split lands with the assembler. Check both joints on each "
+            "0603 termination, mask web, paste and one placement."
+        ),
         "Verify placement rotations, live stock, minimum quantities and substitutions.",
     ]
     with TemporaryDirectory(dir=output.parent) as staging:
