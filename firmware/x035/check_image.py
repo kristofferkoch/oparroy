@@ -18,6 +18,7 @@ _STACK = 2048
 _RESERVED = {0, 1, 4, 6, 7, 10, 11, 13, 15, 19}
 _RESET = 0x0040006F  # jal x0, +4
 _SEED = 0x13579BDF
+_STATIC_BYTES = (1 + 1 + 7) * _WORD  # seed, status and seven probe words
 
 
 def _check_elf(report: str) -> dict[str, int]:
@@ -47,7 +48,7 @@ def _check_loads(report: str, elf: bytes, image: bytes, load: int) -> None:
         for row in report.splitlines()
         if row.lstrip().startswith("LOAD ")
     ]
-    if text[1:] != (0, 0, load, load) or data[1:] != (_RAM, load, 4, 8):
+    if text[1:] != (0, 0, load, load) or data[1:] != (_RAM, load, _WORD, _STATIC_BYTES):
         raise ValueError("unexpected smoke image load ranges")
     for offset, _, start, size, _ in (text, data):
         if elf[offset : offset + size] != image[start : start + size]:
@@ -74,7 +75,7 @@ def _check_image(image: bytes, symbols: dict[str, int]) -> None:
         "data_begin": _RAM,
         "data_end": _RAM + 4,
         "bss_begin": _RAM + 4,
-        "bss_end": _RAM + 8,
+        "bss_end": _RAM + _STATIC_BYTES,
         "stack_bottom": _TOP - _STACK,
         "stack_top": _TOP,
     }
