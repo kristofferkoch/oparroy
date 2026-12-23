@@ -14,7 +14,7 @@ from oparroy.dsl import parse_board
 
 ROUTES = Path(__file__).with_name("candidates") / "x035-route.txt"
 _FIXED = "f70863668c05171c057c802bbf5cbedf18eef8cb5fefbad0d2440ecec2c30e42"
-_SIGNALS = "6ba5f2cb0135e348a9f6ba08b933336da80234a2e6677f06ae73220bfb3309ac"
+_SIGNALS = "014b42c2275ca4d72f11de41e8947c1bc61e2e5fa32248255cd87e0bf38018e5"
 
 
 def geometry(path: Path) -> str:
