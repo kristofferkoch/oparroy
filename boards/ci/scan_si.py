@@ -142,7 +142,7 @@ def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
     return lines, outputs
 
 
-def ladder(route: Route) -> tuple[list[str], dict[str, str]]:
+def ladder(route: Route, *, ohm_per_mm: float = 0) -> tuple[list[str], dict[str, str]]:
     """Build an LC pi ladder on the measured tree including dangling stubs."""
     if route.tree is None:
         raise ValueError("route has no measured tree")
@@ -161,10 +161,16 @@ def ladder(route: Route) -> tuple[list[str], dict[str, str]]:
         start = f"p{nodes[a]}"
         for k in range(count):
             end = f"p{nodes[b]}" if k == count - 1 else f"x{index}"
+            terminal = end
+            if ohm_per_mm and not via:
+                terminal = f"r{index}"
+                lines.append(
+                    f"Rline{index} {terminal} {end} {length * ohm_per_mm / count}"
+                )
             lines.extend(
                 [
                     f"Ca{index} {start} 0 {half_pf}p",
-                    f"L{index} {start} {end} {delay_ps * _Z_OHM}p",
+                    f"L{index} {start} {terminal} {delay_ps * _Z_OHM}p",
                     f"Cb{index} {end} 0 {half_pf}p",
                 ]
             )

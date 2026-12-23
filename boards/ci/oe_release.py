@@ -30,11 +30,12 @@ class Case:
     input_pf: int
     jig_pf: int
     series_ohm: int = 0
+    milliohm_per_mm: float = 0
 
 
 def simulate(route: Route, pull: str, probe: str, case: Case) -> dict[str, float | int]:
     """Release a low line to its remote pull-up, then sink it again."""
-    lines, pins = ladder(route)
+    lines, pins = ladder(route, ohm_per_mm=case.milliohm_per_mm / 1000)
     receivers = sorted(set(route.paths) - {pull, probe})
     if not receivers or any(not pin.endswith(".13") for pin in receivers):
         raise ValueError("expected 595 OE pins")
@@ -107,7 +108,7 @@ def main() -> None:
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise ValueError("board changed during extraction")
     cases = []
-    for point in product((20, 50), (1, 5), (4, 8), (1, 20), (0, 33, 68)):
+    for point in product((20, 50), (1, 5), (4, 8), (1, 20), (0, 33, 68), (0, 3.3)):
         case = Case(*point)
         result = simulate(route, f"{pull}.1", refs["TPwatchOE"] + ".1", case)
         cases.append(asdict(case) | result)
