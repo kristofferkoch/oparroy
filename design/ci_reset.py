@@ -1,4 +1,4 @@
-"""Screen CI reset pull-ups against hypothetical GPIO loads with ngspice."""
+"""Screen CI reset pull-ups, release timing and driven-low levels."""
 
 from __future__ import annotations
 
@@ -32,6 +32,11 @@ _TOLERANCE = 0.01
 _DOWN_MIN = 50_000
 _LEAK = 1e-6
 _DRIVE = 4e-3
+_BANK_SINK = 50e-3
+_VOL_RAIL = 3.3
+_VOL = 0.5
+# docs/ci-reset.md#driven-low-screen. No HC row at the operating rail.
+_VIL = {"oe_n": None, "T6/F8_cs": (3.0, 0.4)}
 _RISE_LIMIT = 500e-9
 _LOAD = 200e-12
 
@@ -169,13 +174,57 @@ def report_corners(lines: list[Pull]) -> int:
     return int(failed)
 
 
+def report_driven_low(lines: list[Pull]) -> int:
+    """Compare published points without interpolating voltage or current."""
+    sys.stdout.write(
+        "net,ref,sink_mA,drive_mA,iovdd_V,rated_vol_V,receiver_rail_V,vil_V,"
+        "vil_minus_vol_V,issues\n"
+    )
+    subtotal = 0.0
+    failed = False
+    for line in lines:
+        sink = release(line).sink
+        subtotal += sink
+        issues = []
+        receiver = _VIL[line.net]
+        target = ","
+        delta = ""
+        if sink > _DRIVE:
+            issues.append("sink current exceeds rated drive")
+        if receiver is None:
+            issues.append("missing HC VIL at operating rail")
+        else:
+            rail, vil = receiver
+            target = f"{rail:g},{vil:g}"
+            if rail != _VOL_RAIL:
+                issues.append("different supply test points")
+            if sink <= _DRIVE:
+                delta = f"{vil - _VOL:.3f}"
+                if vil < _VOL:
+                    issues.append("VOL exceeds VIL target")
+        failed |= bool(issues)
+        sys.stdout.write(
+            f"{line.net},{line.ref},{sink * 1e3:.4f},{_DRIVE * 1e3:g},"
+            f"{_VOL_RAIL:g},{_VOL:g},{target},{delta},{'|'.join(issues)}\n"
+        )
+    sys.stderr.write(
+        f"Pull sink subtotal {subtotal * 1e3:.4f} mA of {_BANK_SINK * 1e3:g} mA. "
+        "Other GPIO and QSPI sink currents not checked.\n"
+    )
+    return int(failed)
+
+
 def main() -> int:
     """Report stressed scenarios separately from guaranteed operating limits."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--trial-ohms", type=int, help="override both pull-ups in the model"
     )
-    parser.add_argument(
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument(
+        "--driven-low", action="store_true", help="compare rated VOL and VIL points"
+    )
+    modes.add_argument(
         "--corners", action="store_true", help="check passive release and sink limits"
     )
     args = parser.parse_args()
@@ -187,6 +236,8 @@ def main() -> int:
     lines = pulls(apply_annotation(circuit, annotate(circuit)))
     if trial is not None:
         lines = [replace(line, ohms=trial) for line in lines]
+    if args.driven_low:
+        return report_driven_low(lines)
     if args.corners:
         return report_corners(lines)
     failed = False
