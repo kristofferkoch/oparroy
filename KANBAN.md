@@ -55,8 +55,7 @@ ______________________________________________________________________
 ## Next
 
 - **T45b — Close CI scan return paths.** *Shape: implementation.*
-  Start from the routed review candidate (PCB SHA-256 prefix
-  `eddc3eb731b4`, local copy in `build/ci-pcba/night-clean/`). The
+  Start from the [replayed review candidate](docs/ci-layout.md#replay-the-fully-routed-review-board). The
   [return screen](docs/ci-layout.md#single-ended-return-paths) flags
   23 of 71 reference changes beyond the 5 mm bypass target. Start with
   the eight on `oe_n`. Remove unnecessary layer swaps, prefer F.Cu over

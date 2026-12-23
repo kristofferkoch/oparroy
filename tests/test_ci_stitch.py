@@ -6,7 +6,7 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 
-from boards.ci.stitch import stitch  # noqa: E402
+from boards.ci.stitch import _mesh, _spread, stitch  # noqa: E402
 
 _SOURCE = Path(__file__).parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 
@@ -37,3 +37,18 @@ def test_outer_pours_and_stitches_avoid_existing_copper() -> None:
         )
     with pytest.raises(ValueError, match="already present"):
         stitch(board)
+
+
+def test_short_gap_requires_a_long_detour() -> None:
+    # Two tips 0.4 mm apart, connected only around the end of a slot.
+    outline = pcbnew.SHAPE_POLY_SET()
+    outline.NewOutline()
+    for x, y in ((0, 0), (10, 0), (10, 3), (0, 3), (0, 2), (9, 2), (9, 1), (0, 1)):
+        outline.Append(x * 200000, y * 200000)
+    distance = dict.fromkeys(_mesh(outline), 100)
+    _spread(distance, {(0, 0)})
+    assert (0, 1) not in distance
+    assert distance[0, 2] == 20  # noqa: PLR2004 — nine across, two down and nine back
+    _spread(distance, {(0, 2)})
+    assert distance[1, 2] == 1
+    assert distance[0, 0] == 0

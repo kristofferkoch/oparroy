@@ -267,10 +267,24 @@ with `--candidate` to refill, run DRC and check return paths before review.
 Both outer GND pours remove isolated islands, leave 0.45 mm to other nets
 and yield to the regulator tab. Through vias (0.60/0.30 mm) tie the pours
 to In1.Cu. A 12 mm grid includes edge rows 2 mm in from the board edges.
-Skip sites within 0.8 mm of pad, track, via, rule area or regulator pour
-bounding boxes to avoid drilling lands or cutting into return paths.
-The grid is a placement heuristic. Inspect the actual fills and return
-report before accepting a candidate.
+The grid skips sites within 0.8 mm of pad, track, via, rule area or
+regulator pour bounding boxes.
+
+KiCad fills both faces. On each face the stitcher samples filled copper
+at 0.2 mm pitch and counts horizontal and vertical steps to the nearest
+GND via centre. Slots force a detour. Starting at the most distant
+eligible sites, it adds vias for paths over 14 mm and updates distances
+after each hole. Both faces share those holes. Supplemental sites keep
+the 2 mm inset and the same pad, via and zone exclusions. They follow
+actual track shapes with 0.50 mm from centre to track edge (0.30 mm
+radius, 0.15 mm clearance and 0.05 mm margin). This leaves room beside
+diagonal traces. Refill and repeat until no eligible site exceeds the
+budget. A via can ground a previously isolated strip on the opposite face.
+
+The 14 mm threshold controls placement. Narrow necks can fall between
+samples, pads and tracks can shorten paths, and keepouts can prevent
+a stitch near a tip. Inspect the scored refill and the return report.
+The geometric screen cannot predict radiated emissions.
 
 ## Replay the fully routed review board
 
@@ -286,7 +300,8 @@ uv run --frozen python -m boards.ci.score build/ci-pcba/review \
 The [score](#autorouted-baseline-and-score) exits 1 with 23 distant
 transfers on the baseline. Inspect the findings before using this board.
 Keep fabrication on hold. The filled KiCad 10.0.9 PCB has SHA-256 prefix
-`eddc3eb731b4`.
+`0c0286bca5ce`. Fill-aware stitching adds 303 holes to the grid-only
+board for 2,038 vias total. The 23 distant transfers remain unchanged.
 
 The [scan](../boards/ci/candidates/scan-route.txt) and
 [other](../boards/ci/candidates/other-route.txt) snapshots store the extra

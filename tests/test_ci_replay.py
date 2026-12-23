@@ -13,10 +13,11 @@ pcbnew = pytest.importorskip("pcbnew")
 
 from boards.ci.replay import replay  # noqa: E402
 from boards.ci.score import RouteError, _kicad_env  # noqa: E402
+from boards.ci.stitch import _sites, _supplement  # noqa: E402
 
 _ROOT = Path(__file__).parents[1]
 _CI = _ROOT / "boards/ci"
-_INPUT = "69fb3c1bf6889265379d86ad5f3afd16344c99b5dfee41307dc8319ee74cc466"
+_INPUT = "2b84b623c0e8725340f41cc078fea0d7766f0803577d31c5e5f2a32b6c7d47be"
 
 
 def test_stale_source_and_dropped_route(tmp_path: Path) -> None:
@@ -60,6 +61,9 @@ def test_filled_review_candidate(tmp_path: Path) -> None:
         "missing_source_tracks_or_vias",
     ):
         assert not report[key], key
+    # A single pass grounds a 61 mm B.Cu finger near (67.5, 67.9).
+    # Recheck the CLI refill independently of the generator's cached sites.
+    _check_stitches(output / "oparroy-ci.kicad_pcb")
     returns = report["return_paths"]
     assert not returns["incomplete"]
     assert not returns["plane_crossings"]
@@ -88,3 +92,11 @@ def test_kicad_env_supplies_stock_libraries(
     monkeypatch.delenv("KICAD10_FOOTPRINT_DIR", raising=False)
     with pytest.raises(RouteError, match="OPARROY_KICAD_FOOTPRINT_DIR"):
         _kicad_env(tmp_path / "empty-config")
+
+
+def _check_stitches(path: Path) -> None:
+    board = pcbnew.LoadBoard(str(path))
+    outer = [z for z in board.Zones() if z.GetZoneName().startswith("outer-ground-")]
+    assert {z.GetLayer() for z in outer} == {pcbnew.F_Cu, pcbnew.B_Cu}
+    assert all(z.GetFilledPolysList(z.GetLayer()).Area() for z in outer)
+    assert not _supplement(outer, *_sites(board, outer))
