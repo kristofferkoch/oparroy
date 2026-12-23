@@ -1,7 +1,8 @@
 """Candidate two-port node. See docs/two-ports.md for assumptions and limits."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import combinations, product
+from zlib import crc32
 
 import pytest
 
@@ -16,6 +17,9 @@ _CAPTURE_ERROR = 2
 _DRIFT = 0.005
 _TARGET_US = 625
 _SKEW_US = 160
+
+
+type Branches = tuple[tuple[int, ...], tuple[int, ...]]
 
 
 @dataclass(frozen=True)
@@ -45,7 +49,7 @@ class Fault:
             path = candidate
         return path[1:]
 
-    def branches(self) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    def branches(self) -> Branches:
         """Shortest maximum depth among disjoint prefixes covering observed IDs."""
         left = self.discover(0)
         right = self.discover(_N + 1)
@@ -172,21 +176,223 @@ def test_longest_branch_needs_streaming() -> None:
     assert skew > _SKEW_US
 
 
-def test_lost_reply_across_reassignment() -> None:
-    # A command may execute just before its acknowledgement wire opens.
-    # Fresh routing metadata cannot deduplicate a retried operation.
-    for gap in _LINKS:
-        edges = frozenset({gap})
-        fault = Fault(edges, edges)
-        for uid in _ALL:
-            original = Assignment(1, 0)
-            assert original.accept(1, 0, 1)
-            if fault.probe(tuple(range(uid + 1))):
+_HEALTHY = Fault(frozenset(), frozenset())
+_WRITE = 1
+_TOGGLE = 2
+_ACK = 3
+_OVERHEAD = 8
+_SLOT = 4
+
+
+def _inventory(wires: Fault) -> Branches:
+    return wires.discover(0), wires.discover(_N + 1)
+
+
+@dataclass
+class _Map:
+    """Quiet staging barrier. No service until all IDs confirm the same map."""
+
+    epoch: int
+    inventory: Branches
+    branches: Branches
+    staged: dict[int, Assignment] = field(default_factory=dict)
+
+    @classmethod
+    def begin(cls, epoch: int, wires: Fault) -> _Map:
+        return cls(epoch, _inventory(wires), wires.branches())
+
+    def stage(self, count: int) -> None:
+        # A successful stage ACK echoes the installed generation and port.
+        left, right = self.branches
+        for uid in (left + right)[:count]:
+            self.staged[uid] = Assignment(self.epoch, int(uid in self.branches[1]))
+
+    def ready(self, wires: Fault) -> bool:
+        return self.inventory == _inventory(wires) and all(
+            (ack := self.staged.get(uid)) is not None
+            and ack.epoch == self.epoch
+            and ack.parent == port
+            for port, branch in enumerate(self.branches)
+            for uid in branch
+        )
+
+
+def _seal(body: bytes) -> bytes:
+    return body + crc32(body).to_bytes(4)
+
+
+def _train(branch: tuple[int, ...], epoch: int, action: int = _WRITE) -> bytes:
+    # Each position gets a distinct absolute setpoint or one toggle.
+    slots = b"".join(bytes((uid, action)) + (1000 + uid).to_bytes(2) for uid in branch)
+    return _seal(bytes((_WRITE, epoch, 1, len(branch))) + slots)
+
+
+@dataclass
+class _Window:
+    """One delimited transfer. Time is in microseconds from launch."""
+
+    start: int
+    size: int
+    pending: bytes = b""
+
+    def receive(self, now: int, chunk: bytes = b"") -> bytes | None:
+        if now >= self.start + 2 * _TARGET_US:
+            self.pending = b""
+            return None
+        self.pending += chunk
+        if len(self.pending) != self.size:
+            return None
+        body = self.pending[:-4]
+        if self.pending != _seal(body):
+            return None
+        return body
+
+
+@dataclass
+class _Actuator:
+    """The external effect survives loss of the node's volatile assignment."""
+
+    uid: int
+    assignment: Assignment | None
+    value: int = 0
+
+    def apply(self, port: int, index: int, body: bytes | None) -> bool:
+        if body is None:
+            return False
+        kind, epoch, seq, count = body[:4]
+        offset = 4 + index * _SLOT
+        uid, action, high, low = body[offset : offset + _SLOT]
+        if (
+            kind != _WRITE
+            or len(body) != 4 + count * _SLOT
+            or uid != self.uid
+            or self.assignment is None
+            or not self.assignment.accept(epoch, port, seq)
+        ):
+            return False
+        if action == _TOGGLE:
+            self.value ^= 1
+        else:
+            self.value = high * 256 + low
+        return True
+
+
+def _drop(frame: bytes, offset: int) -> bytes:
+    return frame[:offset] + frame[offset + 1 :]
+
+
+def _confirmed(reply: bytes, command: bytes) -> bool:
+    body = _Window(0, len(command)).receive(0, reply)
+    return body == bytes((_ACK,)) + command[1:-4]
+
+
+@pytest.mark.parametrize("depth", range(1, _N + 1))
+def test_drop_each_byte(depth: int) -> None:
+    branch = tuple(range(1, depth + 1))
+    command = _train(branch, 1)
+    reply = _seal(bytes((_ACK,)) + command[1:-4])
+    assert _confirmed(reply, command)
+    assert not _confirmed(reply, _train(branch, 2))
+    assert _Window(0, len(command)).receive(0, _seal(command[:-5])) is None
+    for lost in range(len(command)):
+        # Even a valid prefix must not consume a sequence or change an output.
+        rx = _Window(0, _OVERHEAD + depth * _SLOT)
+        partial = rx.receive(0, _drop(command, lost))
+        assert partial is None
+        for index, uid in enumerate(branch):
+            assignment = Assignment(1, 0)
+            node = _Actuator(uid, assignment)
+            assert not node.apply(0, index, partial)
+            assert node.value == 0
+            assert assignment.last == -1
+        assert rx.receive(2 * _TARGET_US, command[lost : lost + 1]) is None
+        assert not rx.pending
+        assert not _confirmed(_drop(reply, lost), command)
+
+    assert _round_trip(depth, 2)[0] < 2 * _TARGET_US
+    rx = _Window(1, len(command))
+    assert rx.receive(1, command[:-1]) is None
+    body = rx.receive(2 * _TARGET_US, command[-1:])
+    assert body is not None
+    for index, uid in enumerate(branch):
+        node = _Actuator(uid, Assignment(1, 0))
+        assert not node.apply(0, index, reply[:-4])
+        wrong_count = body[:3] + bytes((depth + 1,)) + body[4:]
+        assert not node.apply(0, index, wrong_count)
+        assert not node.apply(1, index, body)
+        assert node.apply(0, index, body)
+        assert node.value == 1000 + uid
+        assert not node.apply(0, index, body)
+        replacement = _Actuator(uid + _N, Assignment(1, 0))
+        assert not replacement.apply(0, index, body)
+        assert replacement.value == 0
+    damaged = bytes((command[0] ^ 1,)) + command[1:]
+    assert _Window(1, len(command)).receive(1, damaged) is None
+
+
+@pytest.mark.parametrize("gap", _LINKS)
+def test_reconnect_during_staging(gap: int) -> None:
+    edges = frozenset({gap})
+    cut = Fault(edges, edges)
+    for count in range(_N + 1):
+        degraded = _Map.begin(2, cut)
+        degraded.stage(count)
+        assert degraded.ready(cut) == (count == _N)
+        # A repair after any ACK, even at the unused middle span, changes
+        # the full inventory. Completing the old ACK set cannot resume service.
+        assert not degraded.ready(_HEALTHY)
+        degraded.stage(_N)
+        assert not degraded.ready(_HEALTHY)
+        fresh = _Map.begin(3, _HEALTHY)
+        fresh.staged.update(degraded.staged)
+        assert not fresh.ready(_HEALTHY)
+        fresh.stage(_N)
+        fresh.staged[1].epoch = 2
+        assert not fresh.ready(_HEALTHY)
+        fresh.stage(_N)
+        fresh.staged[1].parent = 1
+        assert not fresh.ready(_HEALTHY)
+        fresh.stage(_N)
+        assert fresh.ready(_HEALTHY)
+        for port, branch in enumerate(fresh.branches):
+            body = _train(branch, 3)[:-4]
+            for index, uid in enumerate(branch):
+                node = _Actuator(uid, fresh.staged[uid])
+                assert not node.apply(port, index, _train(branch, 2)[:-4])
+                assert not node.apply(1 - port, index, body)
+                assert node.apply(port, index, body)
+
+
+@pytest.mark.parametrize("action", [_WRITE, _TOGGLE])
+@pytest.mark.parametrize("gap", _LINKS)
+def test_lost_reply_across_reassignment(action: int, gap: int) -> None:
+    edges = frozenset({gap})
+    cut = Fault(edges, edges)
+    original = _Map.begin(1, _HEALTHY)
+    original.stage(_N)
+    assert original.ready(_HEALTHY)
+    retry = _Map.begin(2, cut)
+    retry.stage(_N)
+    assert retry.ready(cut)
+    for port, branch in enumerate(original.branches):
+        root = port * (_N + 1)
+        command = _train(branch, 1, action)
+        for index, uid in enumerate(branch):
+            node = _Actuator(uid, original.staged[uid])
+            assert node.apply(port, index, command[:-4])
+            effect = node.value
+            assert effect != 0
+            if cut.probe((root, *branch[: index + 1])):
                 continue
-            reassigned = Assignment(2, 1)
-            assert reassigned.accept(2, 1, 1)
-            # Retry an absolute setpoint. A toggle here would undo the write.
-            assert fault.probe(tuple(range(_N + 1, uid - 1, -1)))
+            # Power fails after the effect and before acknowledgement.
+            node.assignment = None
+            late = command[:2] + bytes((2,)) + command[3:-4]
+            assert not node.apply(port, index, late)
+            node.assignment = retry.staged[uid]
+            target = retry.branches[1 - port]
+            replay = _train(target, 2, action)
+            assert node.apply(1 - port, target.index(uid), replay[:-4])
+            assert node.value == (effect if action == _WRITE else 0)
 
 
 def test_balanced_and_degraded() -> None:

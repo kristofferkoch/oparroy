@@ -35,10 +35,9 @@ Critical paths only — every card also carries its own
 graph TD
     T69[T69 Power-off interface] --> T72[T72 Two-link fixture]
     T70[T70 G8R6 boot and debug] --> T72
-    T71[T71 Reassignment and retries] --> T75[T75 Platform decision]
     T72 --> T73[T73 Clock training and cable]
     T72 --> T74[T74 Failure containment]
-    T73 --> T75
+    T73 --> T75[T75 Platform decision]
     T74 --> T75
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
@@ -83,13 +82,6 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   payload together in the pin allocator, including physical aliases.
   Record any change to the CI programming tree.
   **Blocked by:** — · **Unblocks:** T72
-- **T71 — Break a write during branch reassignment.** *Shape: verification.*
-  Extend the [two-port model](tests/test_two_ports.py) to drop each byte
-  of a write and reply. Reconnect during staged map changes and reset a
-  node after apply. Require fresh inventory, one parent, no wrong-ID
-  writes and no partial commits. Demonstrate the lost-acknowledgement
-  counterexample, bound expiry and define safe retry semantics for
-  non-idempotent actions. **Blocked by:** — · **Unblocks:** T75
 - **T62 — Model read and write paths across the ring.** *Shape: verification.*
   Build a deterministic event model of the
   [dual ring](DESIGN.md#3-ring-topology-and-bypass) with independent clocks,
@@ -303,7 +295,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   node capture, physical verification, dual-wire debug fan-out,
   supervisor harness, layout and fault acceptance. Retain reusable
   [verification work](docs/two-ports.md#what-carries-over).
-  **Blocked by:** T71, T73, T74 · **Unblocks:** platform-specific rollout
+  **Blocked by:** T73, T74 · **Unblocks:** platform-specific rollout
 - **T7bd — DSL connection sugar.** Split out of T7b; added only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
