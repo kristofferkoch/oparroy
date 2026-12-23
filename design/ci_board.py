@@ -197,12 +197,12 @@ def capture(symbols: SymbolTable, *, instrumented: bool = True) -> Circuit:
         },
     )
     # Couple the reference planes at groups of scan and ADC transitions.
-    for index in range(1, 13):
+    for index in range(1, 31):
         board.part(
             f"ViaC{index}",
             C0603("100n", a=rails["v3v3"], b=rails["gnd"]),
             note="scan return stitching"
-            if index in range(1, 8)
+            if index not in range(8, 13)
             else "ADC return stitching",
         )
     segments = [

@@ -15,7 +15,7 @@ import pcbnew
 
 from design.ci_quote import BOARD, _assembly, _plots, quote, source_for
 
-_PLACEMENTS = 528
+_PLACEMENTS = 546
 _LINES = 39
 _FAB_FILES = 13
 

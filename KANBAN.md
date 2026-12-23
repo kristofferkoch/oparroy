@@ -40,10 +40,9 @@ graph TD
     T72 --> T74[T74 Failure containment]
     T73 --> T75
     T74 --> T75
-    T45b[T45b Scan returns] --> T45[T45 Final CI layout]
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
-    T57[T57 Routed scan timing] --> T45
+    T57[T57 Routed scan timing] --> T45[T45 Final CI layout]
     T58[T58 Scan signal integrity] --> T45
     T61[T61 Physical bypasses and oscillator] --> T45
     T45 --> T10c[T10c CI layout release + fab]
@@ -108,16 +107,6 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   the expected rewritten frame. Exercise repeated full ENUM frames at the
   minimum gap and catch a dropped trailer or a discarded FIFO tail.
   **Blocked by:** — · **Unblocks:** —
-- **T45b — Close CI scan return paths.** *Shape: implementation.*
-  Start from the [replayed review candidate](docs/ci-layout.md#replay-the-fully-routed-review-board). The
-  [return screen](docs/ci-layout.md#single-ended-return-paths) flags
-  23 of 71 scan reference changes beyond the 5 mm bypass target. Start with
-  the eight on `oe_n`. Remove unnecessary layer swaps, prefer F.Cu over
-  GND and move remaining transitions near a verified plane connection.
-  Check the bypass loop and score after each change. Keep zero opens,
-  DRC findings and plane crossings. Resolve each exception with evidence
-  and a regression test. Retain the default limit elsewhere.
-  **Blocked by:** — · **Unblocks:** T45
 - **T57 — Check scan timing on routed copper.** *Shape: verification.*
   Apply fitted Nexperia limits and RP2040 timing to the
   [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
@@ -353,7 +342,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   timing margins.
   Compare via count and copper length between qualifying candidates.
   Archive the inputs, score and layer renders for fabrication review.
-  **Blocked by:** T45b, T57, T58, T61 · **Unblocks:** T56, T10c
+  **Blocked by:** T57, T58, T61 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
   board. The routed candidate gives U21 only
