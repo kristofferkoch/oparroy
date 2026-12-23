@@ -199,7 +199,7 @@ taps see post-injection truth:
 current toward the upstream driver. U28.11 drives U47.6 directly on
 `opa_p`, so R96 cannot limit injection into an unpowered tile. Keep
 `opo` and `led_work` input-only. Release stimulus before cutting power
-and keep it disabled through rail recovery. A [GPIO drive setting](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
+and keep it disabled through rail recovery. A [GPIO drive setting](../datasheets/RP2040/notes/pinout.md)
 specifies the load for a voltage guarantee. It gives no fault current bound.
 Check stimulus amplitude if adding isolation. With 470 Ω to an idle-low
 driver, 1 kΩ in series with the stimulus leaves only 1.06 V at the tap,
