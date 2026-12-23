@@ -41,7 +41,7 @@ def _package() -> Symbol:
         for name in ("VDD", "GND")
     )
     ordered = tuple(sorted(pins, key=lambda p: int(p.number)))
-    return Symbol("Oparroy", G8R6.part, ordered, common_pins=ordered)
+    return Symbol("MCU_Oparroy", G8R6.part, ordered, common_pins=ordered)
 
 
 PACKAGE = _package()

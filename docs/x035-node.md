@@ -122,6 +122,33 @@ payload and cable interfaces. The four UART ports end at the MCU.
 [Qualify isolation](../datasheets/CH32X035/notes/ports.md#power-and-disconnected-neighbours)
 before connecting live neighbours.
 
+### Local node capture
+
+Run these commands in the dev shell to emit the annotated KiCad netlist
+and matching C++ pin constants.
+
+```sh
+uv run python -m design.x035_node > x035-local.net
+uv run python -m design.x035_node --header > x035-pins.hpp
+```
+
+Instantiate [X035Node()](../design/x035_node.py) with the same symbol
+table as the core. Bind VDD, GND, the four UART ports, pot, buzzer and
+both buttons. The remaining ports expose fixture access. The standalone
+netlist assigns TP1 to VDD sense, TP2 to GND, TP3 to `sdi_clock` (PC19),
+TP4 to `sdi_data` (PC18), TP5 to `reset` (PC3), TP6 to `boot` (PC17/PC10)
+and TP7 to `debug_tx` (PB10). Respect the
+[shared leads](../datasheets/CH32X035/notes/quirks.md) when driving BOOT.
+A 3.3 V probe sources 3.3 mA through the trial 1 kΩ pull-down alone.
+Check BOOT thresholds and the reset option before using the fixture.
+
+The [indicators](../design/status_leds.py) assume 3.3 V ±3% for sizing.
+Check effective capacitance of the 100 nF bypass and 10 µF bulk parts
+under bias, then verify reset through supply ramps. Keep probes high
+impedance while unpowered. The UART ports still need an
+[interface](two-ports.md#receiver-screen) qualified for live neighbours
+before cutting local power.
+
 ### Clock and cable screen
 
 The [original UART objection](phy-analysis.md#1-line-coding-candidates)
