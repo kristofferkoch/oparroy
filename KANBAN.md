@@ -87,22 +87,27 @@ V003 board. Repeat physical checks on X035 hardware.
   and the 3 m eye from part limits. Reject any unbounded pad voltage.
   Publish fitted count and recurring cost including protection and
   supply parts. **Blocked by:** — · **Unblocks:** T72
-- **T70 — Boot and recover one G8R6.** Bring up a stock board with
+- **T70 — Boot and recover one G8R6.** Check the RAM marker and reset flags
+  after cold and warm starts. Compare all three UID words across
+  resets and boards. Bring up a stock board with
   the project toolchain. Prove reset, link map, RAM bounds, two-wire
   flash, independent watchdog restart, identity read and recovery from
   a bad image. Check the [pin allocation](design/x035_pins.py) against
   the stock board wiring. Record any change to the CI programming tree.
   **Blocked by:** — · **Unblocks:** T72
 - **T76 — Exercise two X035 USARTs with DMA.** Drive two separate
-  receive streams and two transmit queues. Reproduce partial trains,
-  overrun and simultaneous completion. Demonstrate bounded recovery
-  without blocking the healthy port. Include register setup and
-  loopback on the stock board before connecting a cable.
+  receive streams and two transmit queues. Compare one-shot completion
+  against repeated transfers on the stock board. Inject a partial train,
+  simultaneous completion and overrun. Measure time to recover one
+  port while the other keeps serving complete frames. Check DMA
+  ownership during timer handover before connecting a cable.
   **Blocked by:** — · **Unblocks:** T72
-- **T77 — Capture a G8R6 node.** Bind both ports, timer capture, LEDs,
-  payload, reset and debug by physical pin. Emit the firmware header
-  and netlist. Include supply bypasses, boot straps, protection and
-  test access. Reject pin aliases and backfeed into a cut node.
+- **T77 — Close the G8R6 node interfaces.** Fit the cable protection
+  and payload to the local MCU block. Check the actual bypass values,
+  BOOT strap and LED loads across rail corners. Compare both USARTs,
+  timer capture, reset and debug in the emitted header and netlist
+  against the fixture wiring. Reject pin aliases and backfeed from a
+  live cable, payload or probe when the local rail is cut.
   **Blocked by:** — · **Unblocks:** T80
 - **T78 — Switch both X035 debug wires.** Route clock and bidirectional
   data to one powered tile at a time. Check measured paths against the
