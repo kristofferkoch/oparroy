@@ -48,3 +48,11 @@ independently route both wires.
 
 The SDK and RM do not validate a particular host tool, board jumper
 setting, probe timing or recovery from a broken image on this board.
+
+## Probe selection
+
+[PM](facts.md) §7.2 assigns the WCH two-wire protocol v1.1 to
+V4C. V4A uses v1.0. Check the probe's support for the exact target.
+The [SDK tool list](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/WCH-Link/README.md)
+lists WCH-Link and WCH-LinkE resources but gives no board-specific
+turnaround guarantee. Keep PC18 and PC19 assigned to the probe.
