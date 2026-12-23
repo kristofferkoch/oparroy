@@ -776,3 +776,26 @@ blocks a clean review. The rectangle includes empty corners and ignores
 plane shielding. It screens geometry only. Establish actual coupling
 and startup margin separately. This screen leaves connectivity to
 the [return-path review](#single-ended-return-paths).
+
+### X035 oscillator and front references
+
+Keep the broad [oscillator screen](#oscillator-proximity) as a review
+flag. Its single box overlaps the RP2040 debug and PWM escape pads.
+For each hit, `near_pad_group_or_trace` checks a second set of shapes on
+all layers. Enclose each part's oscillator pads together, including
+the whole crystal pad group and the pair of RP2040 oscillator pads.
+Expand each box by 0.5 mm and check the same clearance against the
+copper shapes of XIN, XOUT and the crystal feedback route.
+
+On board `6e1a4a753f11`, rotating Y1 and moving both load capacitors
+takes T3/POT_PWM out of the local screen. Local hits fall from two to
+zero. Broad hits rise from 15 to 30. XIN grows from 6.08 to 8.77 mm,
+the feedback route falls from 6.48 to 4.42 mm and XOUT stays at
+2.01 mm. Review the broad hits and check startup and coupling on
+hardware. The geometry test cannot establish oscillator margin.
+
+The [placement generator](../design/x035_full.py) packs 1 mm high
+front references with 0.15 mm strokes around the parts and probe pads.
+The six mounting holes have no silk reference. Use the placement map
+to confirm labels in dense groups. Check the plotted mask and silk
+alongside the [assembly checks](ci-quote.md#economic-pcba).
