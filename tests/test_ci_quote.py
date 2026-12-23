@@ -20,6 +20,28 @@ _LINES = 39
 _FAB_FILES = 13
 
 
+def test_kelvin_lands_share_only_the_fitted_termination() -> None:
+    board = pcbnew.LoadBoard(str(BOARD))
+    placed = board.FindFootprintByReference("R234")
+    library = BOARD.parents[1] / "lib" / "Oparroy.pretty"
+    original = pcbnew.FootprintLoad(str(library), "R_0603_1608Metric_Kelvin")
+    for fp in (original, placed):
+        assert fp.GetDuplicatePadNumbersAreJumpers()
+        pads = list(fp.Pads())
+        assert sorted(
+            (pad.GetNumber(), pcbnew.ToMM(pad.GetFPRelativePosition())) for pad in pads
+        ) == [
+            ("1", (-0.825, -0.275)),
+            ("1", (-0.825, 0.275)),
+            ("2", (0.825, -0.275)),
+            ("2", (0.825, 0.275)),
+        ]
+        for pad in pads:
+            assert pcbnew.ToMM(pad.GetSize()) == (0.8, 0.35)
+            for layer in (pcbnew.F_Cu, pcbnew.F_Mask, pcbnew.F_Paste):
+                assert pad.IsOnLayer(layer)
+
+
 def test_source_requires_exact_package_and_value() -> None:
     assert source_for("74LVC1G3157", "Package_TO_SOT_SMD:SOT-23-6").lcsc == "C3040658"
     assert source_for("100n", "Capacitor_SMD:C_0603_1608Metric").lcsc == "C14663"
@@ -54,6 +76,14 @@ def test_export_quote(tmp_path: Path) -> None:
     assert sorted(refs) == sorted(row["Designator"] for row in positions)
     assert len(refs) == len(set(refs)) == _PLACEMENTS
     assert len(bom) == _LINES
+    assert [line for line in bom if line["Designator"] == "R234"] == [
+        {
+            "Comment": "R082",
+            "Designator": "R234",
+            "Footprint": "R_0603_1608Metric_Kelvin",
+            "LCSC Part #": "C56322953",
+        }
+    ]
     assert "J2" in refs
     assert not {"J1", "J3", "RV1", "TP1", "U87"}.intersection(refs)
     review = (out / "review.txt").read_text()
