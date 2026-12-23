@@ -1,8 +1,8 @@
 # G8R6 reset, clocks and watchdog
 
-Use [DS0](facts.md) for device limits. The register sequences below
-describe the linked WCH SDK. Confirm register semantics against the
-X035 reference manual and check the results on a stock board.
+Use [DS0](facts.md) for device limits. Compare the WCH SDK sequences
+below with the [core](qingke-core.md), [clock tree](rcc-clocks.md)
+and [reset flags](reset-watchdogs.md). Check the results on a stock board.
 
 ## Reset and debug access
 
@@ -68,7 +68,7 @@ divides 24 MHz by three and uses a PLL for 48 MHz. The X035 divides
 1. The [dual USART startup](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/USART/USART_DMA/User/system_ch32x035.c)
    sets CTLR bit 0, restores CFGR0 bits 7:4 to 5 and calls
    [GPIO_IPD_Unused](quirks.md) before increasing the bus clock.
-1. Its 48 MHz path sets FLASH ACTLR latency to 2 before clearing
+1. Its 48 MHz path sets FLASH ACTLR latency code to 2 before clearing
    CFGR0 bits 7:4 for divide-by-one. The [RCC driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_rcc.c)
    derives HCLK from HSI and this divider and reports both peripheral
    clocks equal to HCLK. Derive UART and timer settings after the switch.
