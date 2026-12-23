@@ -27,7 +27,7 @@ _COMMON: dict[str, Pose] = {
 }
 _BOUNDARY: dict[str, Pose] = {
     "J1": (4, 13, 90),
-    "PHY1/Dar": (2, 22, 0),
+    "PHY1/Dar": (2.25, 22, 0),
     "PHY1/Dbt": (6, 22, 0),
     "FI1/SWWD": (40, 38, 0),
     "FI1/RWD": (40, 42, 0),
@@ -70,7 +70,7 @@ _MEASURE: dict[str, Pose] = {
     "FI1/UIM": (43, 24, 0),
     "FI1/CIM": (46.5, 24.5, 90),
     "FI1/RFC": (44, 28, 0),
-    "FI1/CFC": (41, 31, -90),
+    "FI1/CFC": (41.975, 32.175, 90),
     "FI1/UAD": (45, 32, 0),
     "FI1/CAD1": (41, 35, 0),
     "FI1/CAD2": (45, 35, 0),

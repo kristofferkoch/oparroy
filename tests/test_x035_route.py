@@ -1,4 +1,4 @@
-"""Read back the first copper pass and break a real bypass connection."""
+"""Read back fixed copper, challenge bypass evidence and replay the signal routes."""
 
 import json
 import shutil
@@ -9,7 +9,10 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 
-from boards.ci import bypass, x035_route  # noqa: E402
+from boards.ci import bypass, scan_paths, x035_copper, x035_route  # noqa: E402
+from boards.ci.copper import copper_issues  # noqa: E402
+from boards.ci.measurement import measurement_issues  # noqa: E402
+from boards.ci.score import via_land_conflicts  # noqa: E402
 from design import x035_band  # noqa: E402
 
 
@@ -39,6 +42,7 @@ def test_scan_and_flash_copper(tmp_path: Path) -> None:
     assert isinstance(issues, list)
     assert any(f"{stage}.16 lacks a track" in issue for issue in issues)
 
+    _check_snapshot(path, broken, refs)
     cli = shutil.which("kicad-cli")
     if cli is None:
         pytest.skip("kicad-cli not provisioned")
@@ -47,4 +51,24 @@ def test_scan_and_flash_copper(tmp_path: Path) -> None:
         [cli, "pcb", "drc", "--format", "json", "-o", str(drc), str(path)],
         check=True,
     )
-    assert not json.loads(drc.read_text())["violations"]
+    result = json.loads(drc.read_text())
+    assert not result["violations"]
+    assert not result["unconnected_items"]
+
+
+def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
+    with pytest.raises(ValueError, match="fixed geometry changed"):
+        x035_copper.complete(broken, outer_ground=False)
+    truncated = path.with_suffix(".txt")
+    truncated.write_bytes(x035_copper.ROUTES.read_bytes()[:-100])
+    with pytest.raises(ValueError, match="snapshot changed"):
+        x035_copper.complete(path, truncated, outer_ground=False)
+    x035_copper.complete(path, outer_ground=False)
+    board = pcbnew.LoadBoard(str(path))
+    assert not copper_issues(board)
+    assert not measurement_issues(board, refs)
+    assert not via_land_conflicts(board)
+    routes = scan_paths.scan_routes(board, {ref: key for key, ref in refs.items()})
+    assert routes["PLANE/chain_obs1"].driver == f"{refs['PLANE/OBS1/U1']}.9"
+    assert routes["sdi"].driver == f"{refs['PLANE/OBS0/U1']}.9"
+    assert len(scan_paths.adjacent_clocks(routes)) == len(x035_band.ORDER) - 1

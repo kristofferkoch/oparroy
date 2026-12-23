@@ -16,7 +16,8 @@ _SOURCE_SHA = "7e2071bd323ac36589250119020498e96a26d82c8a64c8f5ff25906bb76b06ef"
 _ROUTE_SHA = "b76060aac4cb62fcc74ba92a94a01ef5df70c9e63a183199ee9254afb413e8c5"
 
 
-def _add(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, line: str) -> None:
+def add_copper(board: pcbnew.BOARD, net: pcbnew.NETINFO_ITEM, line: str) -> None:
+    """Add one saved track or via in KiCad internal units with its UUID."""
     fields = line.split()
     locked = fields[-1] == "locked"
     if locked:
@@ -58,7 +59,7 @@ def replay(source: Path = _SOURCE, route: Path = _ROUTE) -> pcbnew.BOARD:
             if net is None:
                 raise ValueError(f"missing net {line[2:]}")
         elif net is not None:
-            _add(board, net, line)
+            add_copper(board, net, line)
         else:
             raise ValueError("missing routing net header")
     stitch(board)

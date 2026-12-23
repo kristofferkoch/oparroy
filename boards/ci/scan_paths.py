@@ -21,6 +21,7 @@ from typing import TypedDict
 import pcbnew
 
 from boards.ci.emc import SCAN_NETS
+from design import x035_full
 from design.ci_board import capture
 from oparroy.dsl import KiCadLibraries, PinType
 
@@ -174,11 +175,15 @@ def _copper(tracks: list[pcbnew.PCB_TRACK]) -> tuple[list[Segment], list[Segment
     return segments, vias
 
 
-def _board_pads(board: pcbnew.BOARD) -> dict[str, dict[str, Node]]:
+def _board_pads(
+    board: pcbnew.BOARD, nets: frozenset[str] | None = None
+) -> dict[str, dict[str, Node]]:
+    if nets is None:
+        nets = SCAN_NETS
     pads: dict[str, dict[str, Node]] = defaultdict(dict)
     for pad in board.GetPads():
         net = pad.GetNetname()
-        if net in SCAN_NETS:
+        if net in nets:
             layer = pad.GetLayer()
             if layer not in _FACES or all(pad.IsOnLayer(face) for face in _FACES):
                 raise ValueError(f"{net}: unsupported pad layers")
@@ -193,16 +198,22 @@ def _board_pads(board: pcbnew.BOARD) -> dict[str, dict[str, Node]]:
 def scan_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> dict[str, Route]:
     """Require the capture's scan pads and resolve their drivers on the PCB."""
     refs = {path: ref for ref, path in mapping.items()}
-    pads = _board_pads(board)
+    # The last observe register drives SDI. The other one names the link.
+    nets = SCAN_NETS
+    x035 = "T0/CORE/U1" in refs
+    if x035:
+        nets = (nets - {"PLANE/chain_obs0"}) | {"PLANE/chain_obs1"}
+    pads = _board_pads(board, nets)
     tracks: dict[str, list[pcbnew.PCB_TRACK]] = defaultdict(list)
     for track in board.GetTracks():
         tracks[track.GetNetname()].append(track)
     for zone in board.Zones():
-        if not zone.GetIsRuleArea() and zone.GetNetname() in SCAN_NETS:
+        if not zone.GetIsRuleArea() and zone.GetNetname() in nets:
             raise ValueError(f"{zone.GetNetname()}: unsupported signal zone")
-    circuit = capture(KiCadLibraries.from_env()).flatten()
+    libs = KiCadLibraries.from_env()
+    circuit = x035_full.capture(libs) if x035 else capture(libs).flatten()
     routes = {}
-    for net in sorted(SCAN_NETS):
+    for net in sorted(nets):
         pins = circuit.nets[net].pins
         names = {f"{refs[p.part.ref]}.{p.number}": p for p in pins}
         if names.keys() != pads[net].keys():
