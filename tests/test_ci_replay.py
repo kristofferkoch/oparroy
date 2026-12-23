@@ -12,6 +12,7 @@ import pytest
 pcbnew = pytest.importorskip("pcbnew")
 
 from boards.ci.replay import replay  # noqa: E402
+from boards.ci.score import RouteError, _kicad_env  # noqa: E402
 
 _ROOT = Path(__file__).parents[1]
 _CI = _ROOT / "boards/ci"
@@ -67,3 +68,23 @@ def test_filled_review_candidate(tmp_path: Path) -> None:
     assert distant == returns["violations"]
     assert distant <= 23  # noqa: PLR2004 — measured review baseline
     assert result.returncode == int(bool(distant))
+
+
+def test_kicad_env_supplies_stock_libraries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    libraries = tmp_path / "footprints"
+    (libraries / "Resistor_SMD.pretty").mkdir(parents=True)
+    monkeypatch.setenv("OPARROY_KICAD_FOOTPRINT_DIR", str(libraries))
+    config_home = tmp_path / "config"
+    env = _kicad_env(config_home)
+    assert env["KICAD_CONFIG_HOME"] == str(config_home)
+    version = ".".join(pcbnew.GetBuildVersion().split(".")[:2])
+    table = (config_home / version / "fp-lib-table").read_text()
+    assert '"Resistor_SMD"' in table
+    assert str(libraries / "Resistor_SMD.pretty") in table
+
+    monkeypatch.delenv("OPARROY_KICAD_FOOTPRINT_DIR")
+    monkeypatch.delenv("KICAD10_FOOTPRINT_DIR", raising=False)
+    with pytest.raises(RouteError, match="OPARROY_KICAD_FOOTPRINT_DIR"):
+        _kicad_env(tmp_path / "empty-config")
