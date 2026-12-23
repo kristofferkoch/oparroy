@@ -570,13 +570,14 @@ establish correct shifting.
 
 On top of instrumented-ci.md §10's list:
 
-- **Do not ground RUN on this board.** U28.26 ties directly to 3V3.
-  Pulling it low shorts the shared supply. For normal power-up, use
-  external probes to check that the controls stay low, all tiles
-  receive power and `/OE` stays high through the zero load. Check
-  independent reset only after verifying [RUN isolation](../datasheets/RP2040/notes/flash-crystal.md#reset-run-and-bootsel-wiring)
-  from 3V3. Then hold RUN low with the tiles powered and repeat the
-  checks on release.
+- **X035 supervisor recovery.** Follow the
+  [RP2040 pad map](ci-layout.md#supervisor-recovery). Verify RUN isolation
+  from 3V3 before connecting a probe. With the tiles powered, pull RUN
+  low and check that controls clear and `/OE` rises. Release RUN and
+  check that `/OE` stays high through the zero load. Repeat with a valid
+  flash image and BOOTSEL asserted. Verify USB boot, then release the
+  strap and check normal flash boot after a second reset.
+  **Never ground RUN on the legacy V003 fixture.** U28.26 ties to 3V3.
 - **Observe round-trip:** commit a known fault pattern, read back the
   expected `sel`/`3V3N` word two transactions later, per tile, with a
   settling interval before the second capture.

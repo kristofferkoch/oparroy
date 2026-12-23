@@ -102,6 +102,10 @@ def screen_x035(board: pcbnew.BOARD) -> ReturnReport:
     nets = set(X035_SCAN_NETS | SUPERVISOR_NETS | ADC_NETS)
     nets.update(
         {
+            "sup_run",
+            "sup_swclk",
+            "sup_swdio",
+            "usb_boot",
             "sdi_clock",
             "sdi_clock_tree",
             "sdi_data_tree",
