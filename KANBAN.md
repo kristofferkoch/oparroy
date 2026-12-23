@@ -159,7 +159,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   Start with the [release margins](docs/ci-reset.md#release-corners).
   Bound the load on `oe_n` from the selected stackup and routed trace,
   verify HC thresholds and transition time at the approved rail limits
-  and check both RP2040 outputs against the receiver low thresholds.
+  and close both [driven-low gaps](docs/ci-reset.md#driven-low-screen).
   Resolve ADC CS low with a supported VOL bound or change the interface.
   Include pull tolerance over temperature and total bank sink current.
   Check rail ramps and supervisor-only resets with old scan outputs

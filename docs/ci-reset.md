@@ -72,13 +72,38 @@ the allowable rate and thresholds at the actual rail before
 release. ADC rise time is diagnostic only. During transfers the
 supervisor actively drives CS.
 
+## Driven-low screen
+
+```sh
+uv run --frozen python -m design.ci_reset --driven-low
+```
+
+Expect exit 1 on the captured board. The CSV compares published test
+points. The separate `--corners` check tests the sink current and
+passive release only.
+
 For driven low, divide a 3.6 V stress rail by the lowest pull-up
 resistance and add the full leakage allowance in the opposite
 direction. Each load must stay within the 4 mA pad drive setting.
-Include the continuous enable current in the rail and GPIO bank
-budgets. The RP2040 0.5 V VOL ceiling at rated current and 3.3 V
-does not prove the ADC's 0.4 V VIL target at 3 V. Resolve that
-interface before release.
+The two asserted pulls account for 4.4241 mA of the
+[50 mA GPIO and QSPI sink budget](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current).
+The command prints this subtotal to stderr. Other simultaneous
+loads, including switching currents, remain unchecked.
+
+- **GPIO22 enable.** The [fitted 595](../datasheets/74HC595/notes/facts.md#input-limits)
+  gives VIL limits at 2, 4.5 and 6 V. Leave the comparison blank
+  until the operating rail has a supported limit.
+- **GPIO1 ADC CS.** Subtract the RP2040 rated VOL ceiling of 0.5 V
+  at 3.3 V from the [ADC VIL target](../datasheets/ADCS7476/notes/facts.md)
+  of 0.4 V at 3 V. The −0.100 V difference fails the target comparison.
+  These supply points differ. Actual low margin on the shared rail
+  remains unknown. A smaller pull current cannot establish a tighter
+  VOL from typical curves. Obtain compatible limits or change the interface.
+
+The 3.6 V stress case bounds current in this model only. The reported
+VOL applies at the stated IOVDD and rated drive. Leave the difference
+blank when the load exceeds that rating. Changing pull values does
+not supply the missing voltage limits.
 
 The reset proof assumes the released levels have settled. Confirm
 the rail limits, resistor drift and routed capacitance. Check slow
