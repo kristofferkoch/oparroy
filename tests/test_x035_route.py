@@ -9,11 +9,11 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 
-from boards.ci import bypass, scan_paths, x035_copper, x035_route  # noqa: E402
-from boards.ci.copper import copper_issues  # noqa: E402
+from boards.ci import bypass, emc, scan_paths, x035_copper, x035_route  # noqa: E402
+from boards.ci.copper import copper_issues, stitching_issues  # noqa: E402
 from boards.ci.measurement import measurement_issues  # noqa: E402
 from boards.ci.score import via_land_conflicts  # noqa: E402
-from design import x035_band  # noqa: E402
+from design import x035_band, x035_full  # noqa: E402
 
 
 def test_scan_and_flash_copper(tmp_path: Path) -> None:
@@ -81,3 +81,21 @@ def _check_snapshot(path: Path, broken: Path, refs: dict[str, str]) -> None:
         assert all(j["degree"] != 1 for j in tree.junctions)
         lengths = [distance.length_mm for distance in tree.paths.values()]
         assert max(lengths) - min(lengths) < 120  # noqa: PLR2004 — mm
+
+    _check_returns(board, refs)
+
+
+def _check_returns(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
+    capacitors = tuple(refs[path] for path in x035_full.RETURN_SITES)
+    assert not stitching_issues(board, capacitors)
+    report = emc.screen_x035(board)
+    assert not report["incomplete"]
+    assert not report["plane_crossings"]
+    critical = {"srclk", "commit"} | emc.ADC_NETS | emc.SUPERVISOR_NETS
+    transfers = [t for t in report["transfers"] if t["net"] in critical]
+    assert {"srclk", "commit", "T6/F8_cs"} <= {t["net"] for t in transfers}
+    assert not any(t["too_far"] for t in transfers)
+    # Challenge the two SRCLK transitions beside OBS0 without moving copper.
+    board.FindFootprintByReference(refs["ViaC20"]).SetDNP(True)  # noqa: FBT003
+    challenged = emc.screen_x035(board)
+    assert any(t["net"] == "srclk" and t["too_far"] for t in challenged["transfers"])
