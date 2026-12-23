@@ -17,7 +17,12 @@ corresponds to user flash at 0x08000000. Keep system flash intact.
 The linker leaves 2048 bytes at the top of SRAM for the stack.
 The [artifact check](check_image.py) reads the ELF attributes, entry,
 load segments and symbols and compares the actual flash bytes. It
-checks the initial jump, vector slots, data seed and RAM boundaries.
+checks the initial jump, interrupt mask and fence, vector slots, data
+seed and RAM boundaries. Reset masks global interrupts and executes
+`fence.i` before touching the stack or mtvec (CH32X035 RM §7.5.2,
+[WCH core header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Core/core_riscv.h)).
+The entry at zero jumps to byte four. Execution starting directly at
+byte four reaches the same mask.
 The stack reservation is a budget. Peak use remains unmeasured.
 
 The [reset path](reset.S) masks interrupts, sets the global and stack
