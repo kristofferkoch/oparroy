@@ -128,6 +128,21 @@ def edge(times: list[float], levels: list[float]) -> Edge:
 
 
 def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
+    lines, pins = ladder(route)
+    lines.insert(
+        0, f"Rsrc src {pins[route.driver]} {case.driver_ohm + case.series_ohm}"
+    )
+    outputs = []
+    caps = case.load_pf
+    if isinstance(caps, int):
+        caps = (caps,) * len(route.paths)
+    for pin, load in zip(route.paths, caps, strict=True):
+        lines.append(f"Cin{len(outputs)} {pins[pin]} 0 {load}p")
+        outputs.append(f"v({pins[pin]})")
+    return lines, outputs
+
+
+def ladder(route: Route) -> tuple[list[str], dict[str, str]]:
     """Build an LC pi ladder on the measured tree including dangling stubs."""
     if route.tree is None:
         raise ValueError("route has no measured tree")
@@ -135,16 +150,7 @@ def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
     nodes = {
         p: i for i, p in enumerate(sorted({p for e in route.tree.edges for p in e}))
     }
-    source = nodes[anchors[route.driver]]
-    lines = [f"Rsrc src p{source} {case.driver_ohm + case.series_ohm}"]
-    outputs = []
-    caps = case.load_pf
-    if isinstance(caps, int):
-        caps = (caps,) * len(route.paths)
-    for pin, load in zip(route.paths, caps, strict=True):
-        node = nodes[anchors[pin]]
-        lines.append(f"Cin{len(outputs)} p{node} 0 {load}p")
-        outputs.append(f"v(p{node})")
+    lines: list[str] = []
     index = 0
     for a, b in route.tree.edges:
         via = a[2] != b[2]
@@ -164,7 +170,7 @@ def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
             )
             start = end
             index += 1
-    return lines, outputs
+    return lines, {pin: f"p{nodes[node]}" for pin, node in anchors.items()}
 
 
 def _waves(route: Route, case: Scenario, directory: Path) -> list[list[float]]:
@@ -178,9 +184,19 @@ def _waves(route: Route, case: Scenario, directory: Path) -> list[list[float]]:
             f"{case.ramp_ns}n {case.ramp_ns}n {width}n 1u)"
         ),
         *lines,
+    ]
+    return transient(deck, outputs, directory, end, _STEP_NS)
+
+
+def transient(
+    circuit: list[str], outputs: list[str], directory: Path, end: float, step: float
+) -> list[list[float]]:
+    """Run a generated ngspice deck with times in ns and verify completion."""
+    deck = [
+        *circuit,
         ".control",
         "set wr_singlescale",
-        f"tran {_STEP_NS}n {end}n 0 {_STEP_NS}n",
+        f"tran {step}n {end}n 0 {step}n",
         "wrdata waves " + " ".join(outputs),
         "quit",
         ".endc",
@@ -202,7 +218,7 @@ def _waves(route: Route, case: Scenario, directory: Path) -> list[list[float]]:
     if not path.exists():
         raise ValueError(f"missing ngspice results: {run.stderr}")
     rows = [list(map(float, line.split())) for line in path.read_text().splitlines()]
-    if not rows or rows[-1][0] * 1e9 < end - _STEP_NS:
+    if not rows or rows[-1][0] * 1e9 < end - step:
         raise ValueError(f"incomplete ngspice results: {run.stderr}")
     return [list(v) for v in zip(*rows, strict=True)]
 
