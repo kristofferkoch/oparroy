@@ -1,4 +1,65 @@
-# Package constraints
+# CH32X035 quirks
+
+## Platform and recovery
+
+- RM §20.3.1 calls FLASH_ACTLR.LATENCY = 10b three waits above
+  24 MHz. [SetSysClockTo48_HSI](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/USART/USART_DMA/User/system_ch32x035.c)
+  calls it two waits but writes the same encoding. Use the encoding
+  and measure fetch cost independently.
+- RM §20.4.3 specifies a 1 KiB standard sector but its flowchart
+  says eight pages. Eight 256-byte pages span 2 KiB. The
+  [flash driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_flash.c)
+  distinguishes 1 KiB and 256-byte erases. Verify a sacrificial
+  region before relying on the standard erase footprint.
+- [FLASH_ROM_WRITE](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_flash.c)
+  polls BSY without a timeout and returns the initially successful
+  status after a valid argument check. RM §20.4.5 requires checking
+  the result. Compare actual flash contents.
+- RM Table 20-4 describes only RST_MODE 00 and 11. The
+  [SDK header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_flash.h)
+  also names 01 and 10 as reset delay choices. Confirm PC3 behavior
+  before depending on either intermediate value.
+- [DBGMCU_Config](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_dbgmcu.c)
+  enables by writing the supplied mask directly to CSR 0x7C0
+  but disables by read-modify-write. Two consecutive enables can
+  silently clear the first halt setting (RM §23.2.1).
+- RM §3.2.1 gives 0x00000004 for the PC after power reset.
+  The [linker script](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Ld/Link.ld) puts the
+  [startup jump](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Startup/startup_ch32x035.S) at zero.
+  The smoke image jumps from zero to +4. Its success cannot
+  distinguish the two entry addresses.
+- The same startup writes 0x1F to CSR 0xBC0 for pipelining and
+  prediction. RM §7.5.3 documents only INTSYSCR and MTVEC.
+  Keep this unverified tuning out of minimal startup.
+- RM §3.4.2 requires prefetch for divisors greater than one.
+  RM §20.3.1 describes only latency in FLASH_ACTLR and the
+  [SDK clock setup](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/USART/USART_DMA/User/system_ch32x035.c)
+  sets no explicit prefetch bit. Leave reserved bits alone.
+- [RCC_AHBPeriphResetCmd](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_rcc.c)
+  writes AHBPCENR, a clock gate. AHBRSTR at +0x28 controls
+  reset (RM §3.4.9).
+- The [PWR header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_pwr.h)
+  gives PWR_FLAG_FLASH as 0x20, which
+  [PWR_GetFlagStatus](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_pwr.c)
+  tests directly. RM §2.4.2 places Flash_ack at bit 9.
+- The [AWU driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_awu.c)
+  names LSI in its prescaler comments. Use HSI/1024 as the input
+  for wake timing (RM §4.1 and Fig. 3-2).
+- RM §4.2 calls for rising EXTI27. The [standby example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/PWR/Standby_Mode/User/main.c)
+  uses falling. Measure wake from each mode with one edge at a time.
+- RM Table 20-4 lists software enable and LSI for IWDGSW = 0.
+  The [flash header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_flash.h)
+  names zero hardware enable. RM §5.2.1 uses HSI/1024.
+  Check actual start behavior without rewriting options.
+- The [SysTick example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SYSTICK/SYSTICK_Interrupt/User/main.c)
+  passes 15 to [NVIC_SetPriority](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Core/core_riscv.h).
+  The raw byte write leaves bits 7:5 zero, selecting the highest
+  programmable priority (RM §7.5.2.37).
+- [EXTI_DeInit](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_exti.c)
+  clears INTFR with 0x000FFFFF. Pending lines 20–29 survive this
+  mask (RM §7.5.1.6). Clear the actual lines in use.
+
+## Package constraints
 
 - G8R6 internally joins PB1/PB5, PA12/PC14 and PA13/PC15. Never drive
   both members of a pair. Reserve each physical pin once in the allocator
@@ -55,8 +116,8 @@
 - [DBGMCU_GetCHIPID](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_dbgmcu.c)
   reads 0x1FFFF704 and lists 0x035B06x1 for G8R. This identifies a
   device type. DS0 p. 1 advertises a unique ID but this SDK call
-  does not establish a per-node identifier. Verify the UID source
-  before using it for inventory.
+  does not establish a per-node identifier. Use the [factory UID](flash-option-bytes.md#factory-identity)
+  for inventory.
 
 ## Serial interfaces and timers
 
@@ -94,8 +155,8 @@
 - The [watchdog example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/IWDG/IWDG/User/main.c)
   reloads and enables immediately after programming. The
   [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_iwdg.c) exposes PVU and RVU
-  update flags. The example does not poll either. Check the first
-  timeout separately from subsequent intervals.
+  update flags. RM §5.3.4 allows execution to continue. Wait for the
+  relevant flag to clear before accessing PSCR or RLDR again.
 
 ## GPIO and analog cross-checks
 
