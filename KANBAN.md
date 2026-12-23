@@ -40,7 +40,6 @@ graph TD
     T73 --> T75[T75 Platform decision]
     T74 --> T75
     T59[T59 CI fabrication checks] --> T10c
-    T60a[T60a Single tile charge sharing] --> T60
     T60[T60 CI power transients] --> T10c
     T57[T57 Routed scan timing] --> T45[T45 Final CI layout]
     T58[T58 Scan signal integrity] --> T45
@@ -155,11 +154,8 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   area ratio (aperture area divided by the product of perimeter and
   foil thickness) for U28 and R234 against the chosen assembly process.
   **Blocked by:** — · **Unblocks:** T10c
-- **T60a — Screen a single discharged tile restart.** *Shape: simulation.*
-  Derive capacitances from the capture, simulate turn-on and check
-  charge sharing against an independent analytical result.
-  **Blocked by:** — · **Unblocks:** T60
 - **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
+  Extend the [single tile screen](docs/ci-supply.md#tile-restart).
   Sweep cable and source impedance, existing rail load, effective
   capacitance, ESR and gate slew for single and simultaneous tile
   restart. Record peak USB current, 3V3 minimum, regulator recovery
@@ -167,7 +163,7 @@ the eventual choice in DESIGN.md before replacing any board baseline.
   brownout cycling. Check the limits from T36 before release. Compare
   gate damping and staggered restart. Decide whether to reserve pads
   before ordering and define scope triggers for bench verification.
-  **Blocked by:** T60a · **Unblocks:** T10c
+  **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
   Supply the [DC screen](docs/ci-supply.md#load-evidence) with
   evidence-backed current intervals for each 3V3 port and state.

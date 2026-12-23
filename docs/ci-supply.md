@@ -83,3 +83,48 @@ fault combinations. Verify startup and restart with transient analysis.
 The [ceramic output capacitor](../datasheets/AMS1117/notes/quirks.md)
 still requires a supported stability solution or a reviewed rework
 plan with load-step limits. Verify the complete populated rail.
+
+## Tile restart
+
+Run `python -m design.ci_restart` in the dev shell. Exit 1 flags a
+3V3 excursion below the 3.2 V DC floor. Treat that floor as a scope
+trigger, not a reset threshold. The screen asks whether starting one
+discharged output tile can disturb an otherwise steady rail.
+
+Assume the other seven switches remain open, no live signals feed
+the cut tile, and the existing source current exactly serves the
+existing load. Count fitted `Device:C` parts directly between each
+rail and ground in the solved capture. The always-on rail has 29.3 µF
+including stitching and scan bypasses. Tile 4 has C1 and C2, 10.1 µF
+behind [the high-side switch](instrumented-ci.md#3-per-node-power-cut--and-the-tile-rail-split).
+The measurement tile has an additional shunt and needs its own path.
+With no extra source current or tile consumption, charge sharing alone
+gives 3.3 × 29.3 / (29.3 + 10.1) = 2.454 V at equilibrium.
+
+The [ngspice deck](../design/ci_restart.py) starts the two banks at
+3.3 V and 0 V. Sweep each capacitance independently at half and full
+nominal, with 10 or 100 mΩ ESR per bank. Ramp conductance linearly
+from zero to 1 / 85 mΩ in 0.1 or 100 µs. The
+[AO3401A limit](../datasheets/AO3401A/notes/facts.md#electrical-quick-table-aos-ds-product-summary--electrical-characteristics)
+sets the trial resistance at full drive. The ramp is hypothetical.
+After 2 µs, enable a 3.3 V source through 0.1 Ω with 200 mA spare
+current, ramping its contribution over 10 ns. This approximates
+incremental charge delivery only. It omits the USB input network,
+regulator loop, tile consumption, parasitic inductance and FET
+current saturation.
+
+All sixteen runs cross the floor. Rail minima span 1.973–2.915 V.
+At nominal capacitance and 10 mΩ ESR, increasing the ramp from 0.1
+to 100 µs moves the minimum from 2.470 to 2.582 V and the modeled
+switch peak from 29.37 to 1.89 A. The larger peak illustrates the
+limits of a resistive switch model. Neither peak predicts USB current.
+Both rails reach 3.3 V within 1 mV at the 299 µs sample in every run
+with the assumed spare current. This sample cannot establish actual
+regulator recovery or exclude brownout cycling.
+
+On a qualified fixture, trigger on the falling PWR gate or 3V3 falling
+through 3.2 V. Record VIN, 3V3 at the supervisor, 3V3N and input
+current from before the command through recovery. Check reset cause
+and scan state. Resolve back-feed, source limits and regulator
+stability before using the result to choose gate damping or restart
+spacing.
