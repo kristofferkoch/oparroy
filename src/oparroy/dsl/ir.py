@@ -2243,6 +2243,28 @@ class Circuit:
                     for number in _pin_numbers(part_class.pin_map[pin.number]):
                         nets[pin.net]._attach(placed.pin(number))  # noqa: SLF001
 
+    def layout_part(self, source: Part, wiring: Mapping[str, str]) -> None:
+        """Copy one solved flat footprint into a physical layout study.
+
+        Use full capture paths for parts and nets. The caller supplies the
+        complete pad map, including any changed connections. Domain and
+        transform proofs belong to the source circuit and do not transfer.
+        """
+        for number in wiring:
+            source.pin(number)
+        placed = self._place(
+            source.identity,
+            source.symbol,
+            source.value,
+            source.footprint,
+            placement=source._flattened_placement(()),  # noqa: SLF001 — same module
+        )
+        placed.dnp = source.dnp
+        for number, name in wiring.items():
+            if name not in self._nets:
+                self._add_net(name, is_port=False)
+            self.connect(self._nets[name], placed.pin(number))
+
     def renamed(self, refs: Mapping[str, str]) -> Circuit:
         """Apply annotation: a flat copy with parts renamed to their refdes.
 
