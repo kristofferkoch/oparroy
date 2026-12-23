@@ -93,6 +93,16 @@ def route(path: Path) -> None:
     _trace(board, pin("SUP/U2", "8", "3V3"), feed)
     _escape(board, pin("ViaC28", "2", "GND"), mm(1, 0))
     _escape(board, pin("SUP/U2", "4", "GND"), mm(1.2, 1.2))
+    for key, (_, _, angle) in x035_full.RETURN_SITES.items():
+        offset = {0.0: (0, 1), 90.0: (1, 0), 180.0: (0, -1), 270.0: (-1, 0)}[angle]
+        a, b = {
+            "ViaC20": ((0, 1), (1, 0)),
+            "ViaC27": ((-1, 0), (1, 0)),
+            "ViaC29": ((1, 0), (-1, 0)),
+            "ViaC30": ((-1, 0), (0, -1)),
+        }.get(key, (offset, offset))
+        _escape(board, pin(key, "1", "3V3"), mm(*a))
+        _escape(board, pin(key, "2", "GND"), mm(*b))
     x035_local.route(board, refs)
     x035_supervisor.route(board, refs)
     import_module("boards.ci.grid-layout").add_x035_power(board, refs)

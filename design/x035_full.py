@@ -76,6 +76,39 @@ _MOVES: dict[str, Pose] = {
     # Dedicate this 100 nF 3V3 bypass to flash pin 8.
     "ViaC28": (80.65, 88.43, 0),
 }
+# Place paired 3V3/GND plane drops at the routed layer changes. ViaC28
+# stays at the flash. Apply these sites only to the centre-band layout.
+RETURN_SITES: dict[str, Pose] = {
+    "ViaC1": (58.2, 115.85, 180),
+    "ViaC2": (115.45, 95.2, 0),
+    "ViaC3": (88.4, 111.05, 180),
+    "ViaC4": (88.3, 100.5, 270),
+    "ViaC5": (71.45, 114.4, 0),
+    "ViaC6": (115.3, 105.6, 270),
+    "ViaC7": (48.5, 99.15, 180),
+    "ViaC8": (121.85, 75.55, 0),
+    "ViaC9": (162.35, 68.6, 180),
+    "ViaC10": (117.85, 115.65, 180),
+    "ViaC11": (76.75, 60, 90),
+    "ViaC12": (130.8, 91.2, 90),
+    "ViaC13": (82.15, 107.3, 180),
+    "ViaC14": (63.3, 121.65, 0),
+    "ViaC15": (104.85, 119.3, 270),
+    "ViaC16": (121.25, 93.2, 180),
+    "ViaC17": (123.05, 65.9, 270),
+    "ViaC18": (92.45, 75.2, 90),
+    "ViaC19": (34.25, 89.15, 180),
+    "ViaC20": (139.1, 72.7, 0),
+    "ViaC21": (77.1, 132.7, 180),
+    "ViaC22": (78.3, 102.1, 90),
+    "ViaC23": (58.5, 62.65, 270),
+    "ViaC24": (42.45, 75.3, 180),
+    "ViaC25": (217.6, 118.5, 180),
+    "ViaC26": (124.1, 125.2, 0),
+    "ViaC27": (126.75, 64.05, 0),
+    "ViaC29": (37.25, 97.65, 90),
+    "ViaC30": (123.65, 106.15, 90),
+}
 _TILES = {f"T{i}" for i in range(8)}
 
 
@@ -148,7 +181,7 @@ def clustered_capture(libs: KiCadLibraries) -> Circuit:
 
 def placement() -> dict[str, Pose]:
     """Distribute the AUX and observe groups across the centre band."""
-    return clustered_placement() | x035_band.moves("band")
+    return clustered_placement() | x035_band.moves("band") | RETURN_SITES
 
 
 def clustered_placement() -> dict[str, Pose]:
