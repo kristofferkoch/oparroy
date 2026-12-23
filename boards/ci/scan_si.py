@@ -14,13 +14,18 @@ import shutil
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
+from functools import cache
 from itertools import pairwise, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 
 import pcbnew
 
 from boards.ci.scan_paths import Distance, Route, scan_routes
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _VDD = 3.3
 _START_NS = 2
@@ -35,12 +40,62 @@ _MAX_SECTION_MM = 10
 
 @dataclass(frozen=True)
 class Scenario:
-    """Common driver and receiver assumptions for a sweep point."""
+    """One net, with uniform capacitance or a tuple in route.paths order."""
 
     driver_ohm: int
     ramp_ns: int
-    load_pf: int
+    load_pf: int | tuple[int, ...]
     series_ohm: int
+
+
+@dataclass(frozen=True)
+class Driver:
+    """Thevenin resistance and unloaded linear transition duration."""
+
+    ohm: int
+    ramp_ns: int
+
+
+@dataclass(frozen=True)
+class Corner:
+    """One joint sweep point, with receiver loads independent of drivers."""
+
+    supervisor: Driver
+    register: Driver
+    rp2040_pf: int
+    hc595_pf: int
+    hc165_pf: int
+    series_ohm: int
+
+    def scenario(self, net: str, route: Route) -> Scenario:
+        """Resolve the receiver pin roles before building the SPICE network."""
+        parallel = net in {"srclk", "commit"}
+        source = self.supervisor if parallel or net == "sdo" else self.register
+        if net == "srclk":
+            loads = {"11": self.hc595_pf, "2": self.hc165_pf}
+        elif net == "commit":
+            loads = {"12": self.hc595_pf, "1": self.hc165_pf}
+        elif net == "sdi":
+            loads = {"31": self.rp2040_pf}
+        elif net == "sdo" or net.startswith("PLANE/chain_"):
+            loads = {"14": self.hc595_pf, "10": self.hc165_pf}
+        else:
+            raise ValueError(f"unsupported scan net {net}")
+        try:
+            caps = tuple(loads[p.rsplit(".", 1)[-1]] for p in route.paths)
+        except KeyError as exc:
+            raise ValueError(f"unexpected receiver pin on {net}: {exc}") from exc
+        return Scenario(
+            source.ohm, source.ramp_ns, caps, self.series_ohm if parallel else 0
+        )
+
+
+def corners() -> Iterator[Corner]:
+    """Keep uniform cases and cross every source and sink family corner."""
+    drivers = [Driver(r, t) for r, t in product((20, 50), (1, 5))]
+    loads = (4, 8)
+    for args in product(drivers, drivers, loads, loads, loads, (0, 33, 68)):
+        yield Corner(*args)
 
 
 @dataclass(frozen=True)
@@ -83,9 +138,12 @@ def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
     source = nodes[anchors[route.driver]]
     lines = [f"Rsrc src p{source} {case.driver_ohm + case.series_ohm}"]
     outputs = []
-    for pin in route.paths:
+    caps = case.load_pf
+    if isinstance(caps, int):
+        caps = (caps,) * len(route.paths)
+    for pin, load in zip(route.paths, caps, strict=True):
         node = nodes[anchors[pin]]
-        lines.append(f"Cin{len(outputs)} p{node} 0 {case.load_pf}p")
+        lines.append(f"Cin{len(outputs)} p{node} 0 {load}p")
         outputs.append(f"v(p{node})")
     index = 0
     for a, b in route.tree.edges:
@@ -286,35 +344,32 @@ def main() -> None:
     routes = scan_routes(pcbnew.LoadBoard(str(args.board)), mapping)
     if hashlib.sha256(args.board.read_bytes()).hexdigest() != digest:
         parser.exit(1, "board changed during extraction\n")
+
+    @cache
+    def waveform(net: str, scenario: Scenario) -> dict[str, Pulse]:
+        return simulate(routes[net], scenario)
+
     cases = []
-    for driver, ramp, load in product((20, 50), (1, 5), (4, 8)):
-        data = {
-            n: simulate(r, Scenario(driver, ramp, load, 0))
-            for n, r in routes.items()
-            if n not in {"srclk", "commit", "oe_n"}
+    for case in corners():
+        signals = {
+            name: waveform(name, case.scenario(name, route))
+            for name, route in routes.items()
+            if name != "oe_n"
         }
-        for series in (0, 33, 68):
-            case = Scenario(driver, ramp, load, series)
-            signals = {
-                **data,
-                **{n: simulate(routes[n], case) for n in ("srclk", "commit")},
+        cases.append(
+            {
+                "case": case,
+                "signals": signals,
+                "threshold_returns": [
+                    f"{net} {pin} {direction}"
+                    for net, pins in signals.items()
+                    for pin, pulse in pins.items()
+                    for direction, e in pulse.items()
+                    if e.reversals
+                ],
+                "timing": [timing(routes, signals, period) for period in (1000, 250)],
             }
-            cases.append(
-                {
-                    "case": case,
-                    "signals": signals,
-                    "threshold_returns": [
-                        f"{net} {pin} {direction}"
-                        for net, pins in signals.items()
-                        for pin, pulse in pins.items()
-                        for direction, e in pulse.items()
-                        if e.reversals
-                    ],
-                    "timing": [
-                        timing(routes, signals, period) for period in (1000, 250)
-                    ],
-                }
-            )
+        )
     report = {
         "board_sha256": digest,
         "device_margin": "unchecked",
@@ -330,7 +385,8 @@ def main() -> None:
         },
         "scenarios": cases,
     }
-    sys.stdout.write(json.dumps(report, default=asdict, indent=2) + "\n")
+    json.dump(report, sys.stdout, default=asdict, indent=2)
+    sys.stdout.write("\n")
 
 
 if __name__ == "__main__":
