@@ -1,5 +1,27 @@
 # Scan control/observe plane — design
 
+## X035 centre band
+
+The [X035 CI generator](ci-layout.md#x035-ci-placement-study) emits
+`x035-ci-placement.scan.json` and `x035_scan.hpp` beside the board.
+Use this [assignment](../design/x035_band.py) for X035. The per-tile
+byte tables below describe the V003 reference. On X035 a register
+can serve several tiles.
+
+Physical order from SDO to SDI is
+`AUX2 → T7 → AUX0 → T0 → T1 → T2 → AUX1 → T3 → T4 → T5 → T6 → OBS1 → OBS0`.
+The JSON lists the physical pads and zero-based wire positions.
+
+- Drive the first 16 TX clocks low, then shift T6 through AUX2 in
+  reverse physical order, QH first in each byte. Drive all nine
+  spare outputs low. JSON `null` marks padding and spare slots.
+- Sample SDI before each rising edge. The first 16 samples give
+  OBS0 then OBS1, H through A. Latch after all 104 clocks.
+- Keep OE inactive until the all-zero state has latched. The
+  [capture latency](#1-architecture-one-daisy-chain) still applies.
+
+## V003 reference
+
 Settles the shift-register control/observe plane that DESIGN.md §6 left
 as prose: one daisy-chained shift register carries all slow control and
 observe on the CI board. This doc fixes the chain topology and
@@ -99,8 +121,8 @@ matches the injector switches' always-on placement (instrumented-ci.md
 
 Bit numbers are per-stage, bit 0 = `QA` … bit 7 = `QH`. Wire order:
 firmware shifts 13 bytes per transaction; the first two bytes are
-don't-care pad (they land in the 165 stages), then `AUX0`, `AUX1`,
-`AUX2`, `T0` … `T7`; the first two bytes received are `OBS1` then
+don't-care pad (they land in the 165 stages), then `T7` … `T0`,
+`AUX2`, `AUX1`, `AUX0`, QH first. The first two bytes received are `OBS1` then
 `OBS0`.
 **Every control bit reads 0 = plain-board state** (§4).
 

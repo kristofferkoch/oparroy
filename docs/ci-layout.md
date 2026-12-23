@@ -111,7 +111,11 @@ unconnected-items report open.
 
 ### Spread the X035 scan groups
 
-Keep the [clustered study](#x035-ci-placement-study) for comparison.
+Use the centre-band placement from seed 1 for the
+[X035 CI board](#x035-ci-placement-study). The
+[physical map](../design/x035_band.py) fixes the order, pins and
+positions without rerunning the search. Keep the clustered capture
+as the starting point for comparisons.
 The [experiment](../boards/ci/x035_spread.py) moves the three AUX and
 two OBS registers with their bypass capacitors and associated pulls.
 `prior` adapts the earlier placement to the X035 keepouts. `band` spreads
@@ -136,10 +140,11 @@ straight scan chords only. Values are rounded.
 | Band      |               77 |          1,284 |   8,128–8,192 |   615–637 |
 | Wide      |               93 |          1,309 |   8,215–8,263 |   587–611 |
 
-Shortlist band for length and wide for crossings. Read the physical
-order and pad assignments from each generated `.scan.json`. These trials
-change the board netlist only. Regenerate the supervisor map and prove
-shift, latch, reset and readback before adopting either assignment.
+The selected board estimates 8,128 mm and 626 crossings. Wide seed 2
+saves 39 crossings but adds 99 mm and increases the longest hop from
+77 to 93 mm. Keep it as a routing comparison. Use the
+[supervisor indices](scan-plane.md#x035-centre-band) from the main
+generator. Trial outputs carry experimental assignments only.
 Follow the [routing comparison](#before-each-routing-pass) before
 drawing conclusions about copper.
 
