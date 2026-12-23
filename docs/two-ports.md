@@ -313,5 +313,5 @@ comparison. Rework the node symbol and pin budget, startup and linker
 map, peripheral drivers, timing checks, debug fan-out, power-domain
 checks, board placement and CI fixtures for the G8R6. The CI board
 can emulate broken spans. Its single-wire programming tree and V003
-tiles cannot qualify a two-wire X035 board. Build a small two-link
-fixture before funding a full layout change.
+tiles cannot qualify a two-wire X035 board. Exercise two adjacent
+links on the [X035 CI board](../DESIGN.md#6-test-board) before running the full ring.

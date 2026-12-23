@@ -601,7 +601,7 @@ the parent link. The V003 multiplexer can miss a returning reply while
 listening upstream. See the [routing experiment](docs/two-ports.md#one-forwarding-rule)
 and [pin and DMA assignments](datasheets/CH32X035/notes/ports.md).
 
-Use USART2 on the left and USART3 on the right for the first fixture.
+Use USART2 on the left and USART3 on the right on each CI tile.
 Measure clock acquisition, sustained relay cost, latch skew and the
 effect of a stalled or unpowered neighbour. Keep the line code, cable
 receiver and need for an external bypass open until those measurements
@@ -613,9 +613,13 @@ Keep X035 startup, pin headers and board outputs separate. Reuse the
 [fault scenarios and supervisor tooling](docs/two-ports.md#what-carries-over).
 The X035 requires two debug signals. Provide clock and bidirectional
 data selection with isolation during tile power cuts. Qualify the
-power-off interface before live cut tests. Require a working two-link
-fixture and revised X035 capture before committing to an eight-tile
-layout. Do not fabricate the V003 node or CI layout for this rollout.
+power-off interface before live cut tests. The eight-tile X035 CI board
+is the bring-up board and the first custom fabrication. Revise the
+capture and review the interface and layout before ordering. An optional
+[stock board and probe](datasheets/CH32X035/notes/ports.md#optional-c8t6-evaluation-board)
+can exercise programming and short-wire loopback in parallel. Bring up
+one CI tile first, then two adjacent links, then the ring. Use the CI
+measurements to design product-form nodes. Leave the V003 layouts unfabricated.
 
 - **Supervisor MCU: RP2040** ($0.70–1.00, LCSC **C2040**, JLCPCB
   Extended) — PIO is the re-timing PHY engine and golden-reference
