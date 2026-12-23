@@ -188,7 +188,7 @@ def clustered_capture(libs: KiCadLibraries) -> Circuit:
             value="M3",
             footprint="MountingHole:MountingHole_3.2mm_M3",
         )
-    fixture = ci_board.capture(libs)
+    fixture = ci_board.capture(libs, tlv1117lv=True)
     clusters = x035_array.capture(libs)
     clock = x035_clock.capture(libs)
     for source in (fixture, clusters, clock):

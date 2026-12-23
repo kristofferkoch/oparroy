@@ -889,15 +889,16 @@ inlet and the supervisor's host link — the HCTL HC-TYPE-C-16P-01A
 in with CC sink pull-downs only (5.1 kΩ Rd ×2), no PD negotiation.
 The [CI supply screen](docs/ci-supply.md#dc-limits) leaves host current
 and regulator headroom open for the eight tiles, RP2040 and scan plane.
-An on-board **3.3 V regulator**, the AMS1117-3.3 (LCSC C6186, SOT-223), feeds the
-ring rail (§2.1) and all board logic. The architecture is Raspberry
+The [X035 supply](docs/ci-supply.md#x035-dc-budget) uses TI TLV1117LV33DCYR
+(LCSC C15578, SOT-223). The V003 control uses AMS1117-3.3 (C6186).
+The **3.3 V regulator** feeds the ring rail and all board logic. The architecture is Raspberry
 Pi's own: the RP2040 board-design app note's minimal reference design
 is the same USB-5 V → 1117-family LDO → 3.3 V rail
 (`datasheets/RP2040/notes/power-design.md`, AN §2.1.1). The §2.1
 unregulated payload
 rail is **omitted on this board**: no 5 V copper past the regulator
 input. The power tree is captured in the DSL (`design/ci_power.py`;
-the ceramic-vs-tantalum output-cap mismatch and its bench-verify
+the V003 ceramic-vs-tantalum output-cap mismatch and its bench-verify
 obligation live in `datasheets/AMS1117/notes/quirks.md`; the per-tile
 3V3/3V3N split stays the board capture's transform). The receptacle's
 D+/D− wire to the RP2040's USB (it keeps its 12 MHz crystal for

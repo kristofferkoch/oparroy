@@ -20,12 +20,24 @@ if TYPE_CHECKING:
 
     from oparroy.dsl import Circuit
 
+
+@dataclass(frozen=True)
+class Regulator:
+    """Device-specific screening limits and ground current allowance."""
+
+    value: str
+    ground_a: float
+    rated_a: float
+    dropout_v: float
+    operating_v: float | None
+    max_w: float | None
+
+
 # datasheets/AMS1117/notes/facts.md#electrical-quick-table
-_IQ_A = 0.011
-_RATED_A = 0.8
-_DROPOUT_V = 1.3
-_OPERATING_V = 1.5
-_MAX_W = 1.2
+_AMS = Regulator("AMS1117-3.3", 0.011, 0.8, 1.3, 1.5, 1.2)
+# datasheets/TLV1117LV/notes/facts.md#ci-substitution-trial
+# Reserve the same 11 mA for comparison. TI gives no loaded IQ maximum.
+_TLV = Regulator("TLV1117LV33DCYR", 0.011, 1, 0.7, None, None)
 _MAX_C = 125
 
 
@@ -54,31 +66,42 @@ class Supply:
     output_v: Interval
     loads: tuple[str, ...]
     high_shunts: int
+    regulator: Regulator = _AMS
 
     def margins(self, trial: Trial) -> dict[str, float]:
         """Return signed headroom. Use zero series drop at the hot corner."""
-        input_a = trial.load_a + _IQ_A
+        r = self.regulator
+        input_a = trial.load_a + r.ground_a
         differential = self.input_v.low - input_a * trial.loop_ohm - self.output_v.high
         loss = (self.input_v.high - self.output_v.low) * trial.load_a
-        loss += self.input_v.high * _IQ_A
-        return {
+        loss += self.input_v.high * r.ground_a
+        margins = {
             "source_a": trial.source_a - input_a,
-            "rated_output_a": _RATED_A - trial.load_a,
-            "dropout_v": differential - _DROPOUT_V,
-            "operating_v": differential - _OPERATING_V,
-            "dissipation_w": _MAX_W - loss,
+            "rated_output_a": r.rated_a - trial.load_a,
+            "dropout_v": differential - r.dropout_v,
             "junction_c": _MAX_C - trial.ambient_c - trial.theta_ja * loss,
         }
 
+        if r.operating_v is not None:
+            margins["operating_v"] = differential - r.operating_v
+        if r.max_w is not None:
+            margins["dissipation_w"] = r.max_w - loss
+        return margins
+
     def load_ceiling(self, trial: Trial) -> float | None:
         """Invert the DC margins. None means the trial fails even at no load."""
+        r = self.regulator
         vin = self.input_v.high
-        allowed_w = min(_MAX_W, (_MAX_C - trial.ambient_c) / trial.theta_ja)
-        hot_a = (allowed_w - vin * _IQ_A) / (vin - self.output_v.low)
-        max_a = min(trial.source_a - _IQ_A, _RATED_A, hot_a)
-        drop_v = self.input_v.low - self.output_v.high - max(_DROPOUT_V, _OPERATING_V)
+        allowed_w = (_MAX_C - trial.ambient_c) / trial.theta_ja
+        if r.max_w is not None:
+            allowed_w = min(r.max_w, allowed_w)
+        hot_a = (allowed_w - vin * r.ground_a) / (vin - self.output_v.low)
+        max_a = min(trial.source_a - r.ground_a, r.rated_a, hot_a)
+        drop_v = (
+            self.input_v.low - self.output_v.high - max(r.dropout_v, r.operating_v or 0)
+        )
         if trial.loop_ohm:
-            max_a = min(max_a, drop_v / trial.loop_ohm - _IQ_A)
+            max_a = min(max_a, drop_v / trial.loop_ohm - r.ground_a)
         if drop_v < 0 or max_a < 0:
             return None
         return max_a
@@ -95,11 +118,11 @@ class Supply:
         )
 
 
-def _check_regulator(flat: Circuit) -> int:
+def _check_regulator(flat: Circuit, expected: Regulator) -> int:
     """Check the shared DC assumptions on the netlist under review."""
     regulator = flat.parts["PWR/U1"]
     if (
-        regulator.value != "AMS1117-3.3"
+        regulator.value != expected.value
         or regulator.dnp
         or [regulator.pin(i).net for i in (1, 2, 3)]
         != [flat.nets[k] for k in ("GND", "3V3", "5V")]
@@ -135,7 +158,16 @@ def x035_supply(flat: Circuit, fixture: Circuit) -> Supply:
     Use the source fixture only for its original voltage contracts. Include
     control inputs on switched rails, even when their IC draws VCC elsewhere.
     """
-    shunts = _check_regulator(flat)
+    shunts = _check_regulator(flat, _TLV)
+    for key, value, net in (("Cin", "10u", "5V"), ("Cout", "22u", "3V3")):
+        part = flat.parts[f"PWR/{key}"]
+        if (
+            part.dnp
+            or part.value != value
+            or part.symbol.ref != "Device:C"
+            or {p.net for p in part.pins} != {flat.nets[net], flat.nets["GND"]}
+        ):
+            raise ValueError(f"recheck {key} on the X035 inlet")
     intermediate = f"T{MEASUREMENT_TILE}/F8_sns"
     rails = ("3V3", intermediate, *(f"T{i}/3V3N" for i in range(TILE_COUNT)))
     loads = {
@@ -146,13 +178,13 @@ def x035_supply(flat: Circuit, fixture: Circuit) -> Supply:
         and p.part.ref != "PWR/U1"
         and p.part.symbol.ref not in {"Device:C", "Connector:TestPoint"}
     }
-    return Supply(*_contracts(fixture), tuple(sorted(loads)), shunts)
+    return Supply(*_contracts(fixture), tuple(sorted(loads)), shunts, _TLV)
 
 
 def supply(board: Circuit) -> Supply:
     """Identify 3V3 consumers and check the assumed single VBUS load."""
     power = board.instances["PWR"]
-    shunts = _check_regulator(board.flatten())
+    shunts = _check_regulator(board.flatten(), _AMS)
     rail = board.nets["3V3"]
     loads = {
         f"{child.name}/{port}"
@@ -223,7 +255,7 @@ def main() -> int:
     parser.add_argument("--theta-ja", type=float, default=90)
     args = parser.parse_args()
     libs = KiCadLibraries.from_env()
-    fixture = capture(libs)
+    fixture = capture(libs, tlv1117lv=True) if args.x035 else capture(libs)
     if args.x035:
         from design import x035_full  # noqa: PLC0415 — requires pcbnew
 
@@ -256,6 +288,10 @@ def main() -> int:
         "capture_sha256": digest,
         "trial": asdict(trial),
         "trial_margins": margins,
+        "regulator": asdict(model.regulator),
+        "ground_current_basis": "stress assumption"
+        if args.x035
+        else "specified maximum",
         "dc_load_ceiling_a": model.load_ceiling(trial),
         "trial_draw_a": asdict(draws) if draws else None,
         "input_v": asdict(model.input_v),

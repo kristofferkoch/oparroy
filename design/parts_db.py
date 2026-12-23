@@ -773,7 +773,7 @@ PARTS = PartsDb(
             datasheet="datasheets/TLV1117LV",
             note=(
                 "TI LV variant only. Reuse the KiCad non-LV symbol for its "
-                "pin map. Order by value and C15578. Standalone trial."
+                "pin map. Order by value and C15578 for X035."
             ),
         ),
         PartRecord(
