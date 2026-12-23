@@ -61,7 +61,7 @@ before using this sequence in project firmware.
 
 ## Clock transition
 
-Both candidates start at nominal 8 MHz. The [V003](../../CH32V003/notes/rcc-clocks.md)
+The X035 and V003 start at nominal 8 MHz. The [V003](../../CH32V003/notes/rcc-clocks.md)
 divides 24 MHz by three and uses a PLL for 48 MHz. The X035 divides
 48 MHz HSI by six on reset (DS0 Fig. 1-3 and §1.4.11).
 
@@ -103,3 +103,14 @@ loss of HSI.
   First clear stale flags after logging them. Stop feeding, require a
   fresh boot marker and bit 29, and compare with a power-on control.
   Verify SDI access and restoration of a known image separately.
+
+## Before applying power
+
+Check the [supply ramp](power-reset.md#supply-envelope) and capture
+[raw OBR](flash-option-bytes.md#read-option-state-before-bring-up)
+before shifting away OBERR and RDPRT. With hardware IWDG, PSCR = 0
+and RLDR = 0xFFF at reset (RM Table 5-1 and §§5.2.1, 5.3.2–3).
+At nominal HSI the full interval is 4096 × 4 × 1024 / 48 MHz,
+about 350 ms. The [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_iwdg.c)
+reloads through CTLR. The smoke loop does not feed it. Record reset
+flags and probe freeze state before diagnosing a periodic restart.
