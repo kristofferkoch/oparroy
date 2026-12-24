@@ -182,6 +182,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   active. Specify scope limits for the first build.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
+  Verify the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Review plotted mask, paste, silk and copper against the intended
   stackup, finish and assembly tier. Check plotted field clipping
   and pad clearance, connector pin 1, polarity, probe access,
@@ -266,6 +267,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   Start with the [paired centre-band layouts](docs/x035-ac-board.md#scan-search).
   Repeat the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
   including scan order, legal pin swaps and array permutations.
+  Reserve space for the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Place the TVSs at the contacts and keep clamp returns short. Regenerate
   the route and replay from the revised DSL. Check connectivity, DRC,
   probe access, return paths and coupling. Publish comparable scores

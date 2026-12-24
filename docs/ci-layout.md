@@ -5,6 +5,17 @@ freedom, and mechanical/cost envelope. Electrical topology and bit meanings
 stay in [scan-plane.md](scan-plane.md); assembly pricing stays in
 [pcba-research.md](pcba-research.md).
 
+## Final PCB markings
+
+- [ ] Spell the name **oparroy CI board**. Consider exposed copper lettering
+  with one solder-mask opening covering the letters and the space around
+  and between them. Check the actual surface finish, copper isolation
+  and mask registration on the fabrication plots. Keep paste off the name.
+- [ ] Mark the board version **1** separately from the serial number.
+- [ ] Reserve a solid silkscreen rectangle for a handwritten serial number.
+  Keep it clear of pads, vias and other markings. Check that a pen can
+  reach it and the number stays readable after assembly.
+
 ## 3D assembly
 
 The [X035 CI generator](../design/x035_full.py) embeds the STEP models
