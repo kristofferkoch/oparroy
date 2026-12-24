@@ -41,6 +41,7 @@ def test_routed_discrete(tmp_path: Path) -> None:
     assert not measurement.measurement_issues(pcb, refs)
     assert not score.via_land_conflicts(pcb)
     x035_jig.check_jig_paths(pcb, refs)
+    _bringup_contacts(pcb)
     assert x035_jig.jig_clearance(pcb, refs) >= 1.25  # noqa: PLR2004
     paths = scan_paths.scan_routes(pcb, {ref: key for key, ref in refs.items()})
     for net in ("srclk", "commit"):
@@ -56,6 +57,12 @@ def test_routed_discrete(tmp_path: Path) -> None:
     result = json.loads(drc.read_text())
     assert not result["violations"]
     assert not result["unconnected_items"]
+    recovery = pcbnew.LoadBoard(str(path))
+    recovery.FindFootprintByReference("TP99").FindPadByNumber("1").SetNet(
+        recovery.FindNet("3V3")
+    )
+    with pytest.raises(AssertionError, match="TP99"):
+        _bringup_contacts(recovery)
     feed = next(
         t
         for t in pcb.GetTracks()
@@ -117,3 +124,58 @@ def _physical_review(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
         for t in pcb.GetTracks()
         if isinstance(t, pcbnew.PCB_VIA)
     )
+
+
+def _bringup_contacts(board: pcbnew.BOARD) -> None:
+    """Match the discrete bench instructions to connected copper and fitted values."""
+    graph = board.GetConnectivity()
+
+    def pin(label: str) -> pcbnew.PAD:
+        ref, number = label.split(".")
+        return board.FindFootprintByReference(ref).FindPadByNumber(number)
+
+    def connected(net: str, first: str, *others: str) -> None:
+        start = pin(first)
+        assert start.GetNetname() == net, first
+        reached = {
+            (p.GetParentFootprint().GetReference(), p.GetNumber())
+            for p in graph.GetConnectedItems(start)
+            if isinstance(p, pcbnew.PAD) and p.GetNetname() == net
+        }
+        for target in others:
+            assert tuple(target.split(".")) in reached, target
+
+    for ref, value in (
+        ("R66", "5k1"),
+        ("R67", "5k1"),
+        ("R80", "1k"),
+        ("R81", "10k"),
+        ("R83", "27"),
+        ("R84", "27"),
+    ):
+        part = board.FindFootprintByReference(ref)
+        assert part.GetValue() == value, ref
+        assert not part.IsDNP(), ref
+    for number in range(96, 107):
+        pad = pin(f"TP{number}.1")
+        assert pad.IsOnLayer(pcbnew.F_Cu)
+        assert pad.IsOnLayer(pcbnew.F_Mask)
+    connected("5V", "J2.A4", "J2.A9", "J2.B4", "J2.B9", "U30.3")
+    connected("PWR/cc1", "J2.A5", "R66.1")
+    connected("PWR/cc2", "J2.B5", "R67.1")
+    connected("USB_DP", "J2.A6", "J2.B6", "R83.1")
+    connected("USB_DM", "J2.A7", "J2.B7", "R84.1")
+    connected("SUP/usb_dp_r", "R83.2", "U39.47")
+    connected("SUP/usb_dm_r", "R84.2", "U39.46")
+    connected("usb_boot", "TP96.1", "R80.2")
+    connected("SUP/qspi_ss", "R80.1", "U39.56", "U40.1", "R81.1")
+    connected("GND", "TP97.1", "TP98.1", "R66.2", "R67.2", "U39.57", "U40.4")
+    connected("3V3", "TP102.1", "R81.2", "U39.48", "U40.8")
+    connected("sup_run", "TP99.1", "U39.26")
+    connected("sup_swclk", "TP100.1", "U39.24")
+    connected("sup_swdio", "TP101.1", "U39.25")
+    for i, net in enumerate(("swio_a0", "swio_a1", "swio_a2", "oe_n"), 103):
+        assert pin(f"TP{i}.1").GetNetname() == net
+    for i, ref in enumerate((50, 61, 72, 82, 93, 103, 114, 119)):
+        connected(f"T{i}_reset", f"TP{12 + i * 11}.1", f"U{ref}.8")
+        connected(f"T{i}_boot", f"TP{13 + i * 11}.1", f"U{ref}.3")

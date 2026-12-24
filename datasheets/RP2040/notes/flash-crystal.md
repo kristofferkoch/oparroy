@@ -104,3 +104,13 @@ capture needs. DS citations are the vendored RP2040 datasheet
   button-free reflashing can drive QSPI_SS low from a supervisor GPIO
   through a similar series resistor, or simply expose the J2 header
   pair / test pads.
+
+## ROM USB loading
+
+BOOTSEL exposes the RPI-RP2 volume. Copying a UF2 targets flash or
+RAM according to its addresses and reboots the device (DS §2.8.4,
+§2.8.4.1 and §2.8.4.2). Verify persistence with a cold boot after a
+flash transfer. The [Pico SDK 2.2.0 bootrom interface](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/pico_bootrom/include/pico/bootrom.h#L245-L264)
+confirms that cold entry enables mass storage and PICOBOOT. A running
+application can request both with `rom_reset_usb_boot(0, 0)`. Keep the
+physical strap available for recovery from a broken application.

@@ -1,7 +1,7 @@
 # CI supply screen
 
-Run `python -m design.ci_supply --x035` in the dev shell for the eight-tile
-fixture. Omit `--x035` for the hierarchical V003 control. The JSON reports signed
+Run `python -m design.ci_supply --discrete` for the selected AC board.
+Use `--x035` for the earlier placement comparison. Omit both flags for the hierarchical V003 control. The JSON reports signed
 margins for the instrumented capture. Negative values fail. Exit 1 means
 a missing load budget or a failed margin. Exit 2 rejects invalid input. Exit 0 covers only the supplied
 steady-state scenario. Host permission, startup, stability and final
@@ -87,7 +87,7 @@ plan with load-step limits. Verify the complete populated rail.
 
 ## X035 DC budget
 
-Use the same [load file](#load-evidence) with the digest from `--x035`.
+Use the same [load file](#load-evidence) with the digest from the matching capture.
 The [X035 layout capture](../design/x035_full.py) flattens the hierarchy.
 The screen obtains the original voltage contracts from the power entry
 and checks the actual regulator, shunts and rail connections in the flat
@@ -95,7 +95,9 @@ netlist. Each `rail:part` key counts a fitted attachment once per rail,
 including connectors and logic inputs. Exclude the regulator, bypasses
 and bare test pads. For probes that draw power, extend the budget first.
 
-The board with eight extra return capacitors has 202 keys. Of these,
+The [discrete capture](../design/x035_discrete.py) has 239 keys.
+There are 135 on 3V3, 101 on the eight switched rails and three on
+the shunt input. The earlier `--x035` board has 202 keys. Of these,
 138 sit on 3V3, 61 on the eight 3V3N rails and three on the measurement
 shunt input. Budget the load once at its consumer. For example, include
 the MCU at `T6/3V3N:T6/CORE/U1`. Do not count the same load again in

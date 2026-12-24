@@ -2,9 +2,14 @@
 
 ## X035 centre band
 
+For the [discrete route](x035-discrete.md#reproduction), use the adjacent
+`ac-discrete.scan.json` and `x035_scan.hpp` from the same build.
+The [discrete pin assignment](../design/x035_discrete.py) supersedes the
+placement study. See the [bring-up sequence](ci-bringup.md#scan-without-faults).
+
 The [X035 CI generator](ci-layout.md#x035-ci-placement-study) emits
 `x035-ci-placement.scan.json` and `x035_scan.hpp` beside the board.
-Use this [assignment](../design/x035_band.py) for X035. The per-tile
+Use this [assignment](../design/x035_band.py) for that study only. The per-tile
 byte tables below describe the V003 reference. On X035 a register
 can serve several tiles.
 
@@ -590,6 +595,9 @@ That combination flags recrossings. The timing bounds alone cannot
 establish correct shifting.
 
 ### Open-drain output enable
+
+TP70 below refers to the earlier layout. Use **TP106** on the
+[discrete board](ci-layout.md#tile-probe-and-monitor-contacts).
 
 Run `python -m boards.ci.oe_release "$pcb" > oe-release.json` on a
 routed X035 board with TP70 and its placement map. Keep the probe
