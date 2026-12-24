@@ -90,8 +90,13 @@ def placement(board: Circuit) -> dict[str, Pose]:
 def placement_board(directory: Path) -> Path:
     """Export placement, point-to-point netlist and firmware wiring together."""
     board = capture(KiCadLibraries.from_env())
+    return emit(directory, board, placement(board), "design.x035_program")
+
+
+def emit(directory: Path, board: Circuit, sites: dict[str, Pose], module: str) -> Path:
+    """Read the frame back from the placed scan chain for either population."""
     raise_on_errors(solve(board).issues)
-    path = x035_full.emit(directory, board, placement(board))
+    path = x035_full.emit(directory, board, sites)
     pcb = pcbnew.LoadBoard(str(path))
     mapping = json.loads(path.with_suffix(".json").read_text())
     x035_ac_search.verify_pads(pcb, mapping, board)
@@ -101,9 +106,7 @@ def placement_board(directory: Path) -> Path:
     path.with_suffix(".scan.json").write_text(
         json.dumps({**asdict(choice), "tx": tx, "rx": rx}, indent=2) + "\n"
     )
-    (directory / "x035_scan.hpp").write_text(
-        x035_band.frame_header(tx, rx, "design.x035_program")
-    )
+    (directory / "x035_scan.hpp").write_text(x035_band.frame_header(tx, rx, module))
     header = ["#pragma once", "namespace x035_program {"]
     for name, (gpio, _, _) in PINS.items():
         header.append(f"inline constexpr unsigned {name} = {gpio}U;")

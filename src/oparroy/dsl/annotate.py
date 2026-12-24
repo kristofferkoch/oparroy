@@ -50,6 +50,7 @@ DEFAULT_PREFIX_RULES: tuple[tuple[str, str], ...] = (
     ("Diode*:*", "D"),
     ("Transistor*:*", "Q"),
     ("MCU_*:*", "U"),
+    ("Driver_Oparroy:TBD62083AFNG", "U"),
     ("Memory_Flash:*", "U"),
     ("74*:*", "U"),
     ("Amplifier_Current:*", "U"),
