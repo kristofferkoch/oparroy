@@ -2,7 +2,8 @@
 
 Use U39 as the USB endpoint and two-wire programmer for one of eight
 CH32X035G8R6s. Hold fabrication. The routed candidate gives U39 physical
-access. Firmware, individual reset and flashing on hardware remain open.
+access. Use the [reset bank trial](ci-reset-bank.md) for individual
+PC3 control. Firmware and flashing on hardware remain open.
 Follow the [bring-up plan](ci-bringup.md) and [release queue](../KANBAN.md).
 
 ## Reproduction
@@ -69,22 +70,11 @@ the generated scan JSON. The spare net names predate the pin swaps.
 | U26 | 2, 3              | 37, 36                  |
 | U28 | 5, 7              | 18, 16                  |
 
-Start with eight spare Q outputs feeding one [octal sink](../datasheets/TBD62083A/notes/facts.md).
-One asserted bit grounds one PC3. Zero releases it to its local bias.
-Check that a floating input releases reset when OE is high. Verify
-the local pull-up before counting on just one placement. Compare
-central routing with distributed sinks near the tiles. Never drive
-a cut tile high from the always-powered 595. Regenerate indices after
-pin optimization. With scan reset, detach debug before changing
-the reset mask and test how soon RVSWD can attach after release.
-
-A zero-placement alternative uses eight of U39 GPIO8, GPIO9 and
-GPIO23–29. Preload low and switch only output enable. Release to
-high impedance with pulls disabled. This permits a reset edge without
-COMMIT. The [reset pull-downs](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
-remain during supervisor reset and ROM boot. Check the resulting PC3
-voltage and all power sequences. Reject the direct option if it needs
-firmware to establish a valid level during startup.
+The [reset trial](ci-reset-bank.md#wiring-and-scan-mask) uses eight
+of these outputs for one octal sink. Keep U39 GPIO8, GPIO9 and
+GPIO23–29 free. Direct wiring adds routing beside U39 and leaves
+[reset pull-downs](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
+on the tile reset lines during supervisor startup.
 
 ## Attach sequence
 

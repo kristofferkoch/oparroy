@@ -15,7 +15,7 @@ driver has no firmware interface or SDK.
 For PC3 reset, evaluate COMMON open to avoid tying switched supplies
 together. Check output leakage against reset bias, input noise with
 the 595 disabled and clamp coupling across unpowered domains. These
-are selection criteria. The part is not qualified or fitted.
+are selection criteria. The [trial](../../../docs/ci-reset-bank.md) fits one unqualified driver.
 
 ## Pin and drive contract
 
