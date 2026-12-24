@@ -100,6 +100,10 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
 def screen_x035(board: pcbnew.BOARD) -> ReturnReport:
     """Include branch clocks and debug links, even when an endpoint is missing."""
     nets = set(X035_SCAN_NETS | SUPERVISOR_NETS | ADC_NETS)
+    if any(fp.GetValue() == "TBD62083AFNG" for fp in board.GetFootprints()):
+        nets.update(
+            name for i in range(8) for name in (f"T{i}/RESET_ASSERT", f"T{i}_reset")
+        )
     if board.FindNet("prog_request"):
         nets.update({"prog_request", "prog_grant", "prog_clock", "prog_data"})
     nets.update(
