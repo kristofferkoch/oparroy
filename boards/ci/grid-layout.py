@@ -713,7 +713,7 @@ class _Routing:
             )
             for footprint in self.board.GetFootprints()
             for pad in footprint.Pads()
-            if (box := pad.GetBoundingBox()) is not None
+            if pad.IsOnLayer(pcbnew.F_Cu) and (box := pad.GetBoundingBox()) is not None
         ]
         self.track_obstacles = [
             (

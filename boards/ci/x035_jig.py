@@ -13,14 +13,21 @@ if TYPE_CHECKING:
 
 # Fixed jig coordinates in mm, projected through the front. Keep independent
 # of the generated tile poses so a moved or mirrored bank fails.
-def _bank() -> Iterator[tuple[str, str, float, float, str]]:
+def _bank(*, ac: bool = False) -> Iterator[tuple[str, str, float, float, str]]:
+    first, stride = (8, 11) if ac else (4, 7)
     for i in range(8):
         upper = i < 4  # noqa: PLR2004 — four tiles per bank
         ground_x = 37.5 + 55 * (i if upper else 7 - i)
         nets = (f"T{i}/3V3N", "GND", f"T{i}_sdi_clock", f"T{i}/swio")
         for j, net in enumerate(nets):
             x = ground_x + (j - 1) * (3 if upper else -3)
-            yield f"T{i}/TP{j + 1}", f"TP{4 + 7 * i + j}", x, 29 if upper else 151, net
+            yield (
+                f"T{i}/TP{j + 1}",
+                f"TP{first + stride * i + j}",
+                x,
+                29 if upper else 151,
+                net,
+            )
 
 
 def _distance(point: pcbnew.VECTOR2I, box: pcbnew.BOX2I) -> float:
@@ -37,7 +44,7 @@ def jig_clearance(board: pcbnew.BOARD, refs: dict[str, str]) -> float:
         for fp in board.GetFootprints()
     }
     radius = math.inf
-    for key, ref, x, y, net in _bank():
+    for key, ref, x, y, net in _bank(ac="SUP/TPA1" in refs):
         if refs[key] != ref:
             raise ValueError(f"{key} must land on {ref}")
         pad = board.FindFootprintByReference(ref).FindPadByNumber("1")
@@ -77,7 +84,9 @@ def check_jig_paths(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
     contact(
         "TPwatchOE", "oe_n", [("SUP/U1", 34), *((f"PLANE/{s}/U1", 13) for s in stages)]
     )
-    for bit, (stage, pin) in enumerate(((2, 7), (2, 3), (1, 2))):
+    # Seed 3 moves the upper two selector bits on the discrete board.
+    select = ((2, 7), (2, 2), (1, 1)) if "SUP/RP1" in refs else ((2, 7), (2, 3), (1, 2))
+    for bit, (stage, pin) in enumerate(select):
         first = 4 >> bit
         sinks = [
             (f"{tree}/SW{i}", 6)

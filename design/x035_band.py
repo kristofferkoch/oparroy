@@ -65,8 +65,13 @@ RX = tuple(reversed(OBSERVE))
 
 def signals() -> dict[str, str]:
     """Associate each physical parallel pad with its actuator or sense net."""
+    return pin_map(_ROWS)
+
+
+def pin_map(rows: tuple[tuple[str, str], ...]) -> dict[str, str]:
+    """Translate QA through QH and A through H to the actual package numbers."""
     result = {}
-    for stage, row in _ROWS:
+    for stage, row in rows:
         pins = (
             (11, 12, 13, 14, 3, 4, 5, 6)
             if stage.startswith("OBS")

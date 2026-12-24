@@ -13,7 +13,7 @@ from oparroy.dsl import Circuit, KiCadLibraries, Part
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order  # noqa: E402
 from boards.ci import x035_ac_search as search  # noqa: E402
-from design import x035_ac_board, x035_band, x035_full  # noqa: E402
+from design import x035_ac_board, x035_band, x035_discrete, x035_full  # noqa: E402
 
 # Package pin order A..H from circuits/lib/scan_hc.spi.
 _Q = (15, 1, 2, 3, 4, 5, 6, 7)
@@ -223,3 +223,26 @@ def _interfaces(board: Circuit, *, packed: bool) -> None:
     assert _net(board.parts["T6/FI1/RSH"], 2) == "T6/3V3N"
     assert _net(board.parts["T6/AC/R2"], 2) == "SEG7_A"
     assert _net(board.parts["T6/AC/R4"], 1) == "SEG7_B"
+
+
+def test_discrete_frame(kicad_libs: KiCadLibraries) -> None:
+    """Keep all 36 pull elements on their individual UART and rail pairs."""
+    fixture = x035_full.capture(kicad_libs)
+    baseline = x035_ac_board.capture(fixture, kicad_libs, packed=False)
+    source = x035_discrete.capture(fixture, kicad_libs)
+    selected = x035_discrete.selected(kicad_libs)
+    assert len(selected.parts) == len(baseline.parts) + 3 * len(x035_ac_board.UNITS)
+    assert all("R_Array" not in str(part.footprint) for part in selected.parts.values())
+    for root in x035_ac_board.UNITS:
+        pack = baseline.parts[f"{root}/AC/RN1"]
+        for i in range(1, 5):
+            part = selected.parts[f"{root}/RP{i}"]
+            assert part.value == pack.value == "10k"
+            assert "R_0603" in str(part.footprint)
+            assert (_net(part, 1), _net(part, 2)) == (_net(pack, i), _net(pack, 9 - i))
+    _same_loads(source, selected)
+    layout = search.layouts(selected, x035_discrete.placement(selected))["band"]
+    assert layout.order == layout.chain.shortest() == x035_discrete.ORDER
+    choice = scan_order.estimate(layout, layout.order)
+    assert choice.signals == x035_band.pin_map(x035_discrete.ROWS)
+    _walk(*_chain(selected), *search.frame(choice))

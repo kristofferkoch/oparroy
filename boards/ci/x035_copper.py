@@ -47,10 +47,17 @@ def _counts(board: pcbnew.BOARD) -> dict[str, int | float]:
 
 def complete(path: Path, routes: Path = ROUTES, *, outer_ground: bool = True) -> None:
     """Apply the saved copper only to its original placement and refill all planes."""
-    if geometry(path) != _FIXED:
+    replay(path, routes, _FIXED, _SIGNALS, outer_ground=outer_ground)
+
+
+def replay(
+    path: Path, routes: Path, fixed_hash: str, signal_hash: str, *, outer_ground: bool
+) -> None:
+    """Bind each signal snapshot to its reviewed pad map and fixed copper."""
+    if geometry(path) != fixed_hash:
         raise ValueError("X035 fixed geometry changed, review the routing snapshot")
     data = routes.read_bytes()
-    if hashlib.sha256(data).hexdigest() != _SIGNALS:
+    if hashlib.sha256(data).hexdigest() != signal_hash:
         raise ValueError("X035 signal snapshot changed or incomplete")
     board = pcbnew.LoadBoard(str(path))
     signals = _apply(board, data)

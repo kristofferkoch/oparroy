@@ -21,7 +21,7 @@ from typing import TypedDict
 import pcbnew
 
 from boards.ci.emc import SCAN_NETS, X035_SCAN_NETS
-from design import x035_full
+from design import x035_discrete, x035_full
 from design.ci_board import capture
 from oparroy.dsl import KiCadLibraries, PinType
 
@@ -208,7 +208,10 @@ def scan_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> dict[str, Route
         if not zone.GetIsRuleArea() and zone.GetNetname() in nets:
             raise ValueError(f"{zone.GetNetname()}: unsupported signal zone")
     libs = KiCadLibraries.from_env()
-    circuit = x035_full.capture(libs) if x035 else capture(libs).flatten()
+    if "SUP/RP1" in refs:
+        circuit = x035_discrete.selected(libs)
+    else:
+        circuit = x035_full.capture(libs) if x035 else capture(libs).flatten()
     routes = {}
     for net in sorted(nets):
         pins = circuit.nets[net].pins
