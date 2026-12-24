@@ -23,6 +23,8 @@ class _Cell:
             for path, ref in refs.items()
             if path.startswith(f"T{tile}/")
         }
+        if f"Xbleed{tile}" in refs:
+            self.parts["bleed"] = board.FindFootprintByReference(refs[f"Xbleed{tile}"])
         core = self.parts["CORE/U1"]
         self.centre = core.GetPosition()
         self.direction = 1 if core.GetOrientationDegrees() == 0 else -1
@@ -176,7 +178,11 @@ class _Cell:
         self.join("FI1/UAD.6", "FI1/RCS.1", (48, 31.05), (48.05, 31))
 
     def probes(self) -> None:
-        self.join("CORE/U1.1", "TP3.1", (24.8625, 22.25), (26.1125, 21), (28.5, 21))
+        if "bleed" in self.parts:
+            self.join("CORE/U1.1", "bleed.1", (24.8625, 22.25), (28.775, 22.25))
+            self.join("bleed.1", "TP3.1", (29.825, 19.675))
+        else:
+            self.join("CORE/U1.1", "TP3.1", (24.8625, 22.25), (26.1125, 21), (28.5, 21))
         self.join("CORE/U1.28", "TP4.1", (30.1375, 22.3625))
         self.join(
             "CORE/U1.25",
