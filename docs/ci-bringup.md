@@ -118,9 +118,10 @@ against one board hash. Archive the matching scan header, parts and plots.
    nonresponsive test image. Repeat locally on each tile before blaming
    address selection or the common probe.
 1. Qualify [both selector paths](x035-debug.md#trace-contract) with
-   dummy loads first. Check reset, power loss, disarm, break before
-   address changes, clock discharge and data turnaround. With the interlock
-   qualified, use U39 to read all eight UIDs through the selector and compare against
+   dummy loads first. Check reset, disarm, break before address changes,
+   clock discharge and data turnaround. Confirm a cut request during
+   programming leaves power on. Verify [safe detach](ci-program.md#attach-sequence)
+   before a commanded cut. Read all eight UIDs through U39 and compare against
    the local map. Program one tile at a time and verify the other images
    stay unchanged. Disable the probe before any new scan commit.
 1. Progress to one quiet link, both directions, two independent ports,

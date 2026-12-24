@@ -606,6 +606,13 @@ over USB, one tile at a time. Keep direct recovery contacts on each
 tile. Provide a momentary BOOTSEL button and parallel fixture contacts
 for the supervisor.
 
+The laboratory fixture serializes [programming and commanded cuts](docs/ci-program.md#attach-sequence)
+in supervisor firmware. Keep the OE inhibit and local bleeds. Accept
+the residual risk of unexpected local supply failure during programming.
+Do not require independent power-loss detection for this operating mode.
+Keep the stricter [external jig](docs/x035-debug.md#trace-contract)
+as a separate option. Provide individual tile reset without cycling power.
+
 Use USART2 on the left and USART3 on the right on each CI tile.
 Measure clock acquisition, sustained relay cost, latch skew and the
 effect of a stalled or unpowered neighbour. Start with the
