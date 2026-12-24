@@ -1,5 +1,6 @@
 """Verify the 0603 candidate on saved copper after cleanup and ground fill."""
 
+import hashlib
 import json
 import shutil
 import subprocess
@@ -31,6 +32,7 @@ def test_routed_discrete(tmp_path: Path) -> None:
         path: ref
         for ref, path in json.loads(path.with_suffix(".json").read_text()).items()
     }
+    _check_reverse_clock(path, {ref: key for key, ref in refs.items()})
     _challenge_supply(path, refs)
     route.complete(path)
     pcb = pcbnew.LoadBoard(str(path))
@@ -61,6 +63,18 @@ def test_routed_discrete(tmp_path: Path) -> None:
     )
     pcb.Remove(feed)
     assert any("CABLE_A" in issue for issue in copper.ac_cable_issues(pcb, refs))
+
+
+def _check_reverse_clock(path: Path, mapping: dict[str, str]) -> None:
+    """Check actual pin paths on the alternative before cleanup or stitching."""
+    pcb = pcbnew.LoadBoard(str(path))
+    snapshot = route.reverse_signals().encode()
+    assert hashlib.sha256(snapshot).hexdigest() == route._REVERSE_SIGNALS  # noqa: SLF001
+    route.x035_copper._apply(pcb, snapshot)  # noqa: SLF001
+    paths = scan_paths.scan_routes(pcb, mapping)
+    links = scan_paths.adjacent_clocks(paths)
+    assert len(links) == len(x035_discrete.ORDER) - 1
+    assert all(link["capture_minus_launch_mm"] < 0 for link in links)
 
 
 def _challenge_supply(path: Path, refs: dict[str, str]) -> None:

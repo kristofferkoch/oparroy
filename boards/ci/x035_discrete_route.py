@@ -6,6 +6,7 @@ import argparse
 import json
 from dataclasses import asdict
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pcbnew
 
@@ -67,9 +68,36 @@ def fixed(directory: Path) -> Path:
     return path
 
 
-def complete(path: Path, *, outer_ground: bool = True) -> None:
+_REVERSE = ROUTES.with_name("x035-reverse.txt")
+_REVERSE_SIGNALS = "b856d92ecd79bc58682b417c2cd2dd5447b942bfb6fd2a4b836e241657b4b98b"
+
+
+def reverse_signals() -> str:
+    """Overlay whole nets on the control so unchanged tracks have one source."""
+
+    def blocks(path: Path) -> dict[str, str]:
+        return {
+            block.splitlines()[0]: block for block in path.read_text().split("@ ")[1:]
+        }
+
+    signals = blocks(ROUTES)
+    signals.update(blocks(_REVERSE))
+    return "".join("@ " + block for block in signals.values())
+
+
+def complete(
+    path: Path, *, outer_ground: bool = True, reverse_clock: bool = False
+) -> None:
     """Apply only the signal routes for this assembly and scan assignment."""
-    x035_copper.replay(path, ROUTES, _FIXED, _SIGNALS, outer_ground=outer_ground)
+    if reverse_clock:
+        with TemporaryDirectory() as folder:
+            snapshot = Path(folder) / "signals.txt"
+            snapshot.write_text(reverse_signals())
+            x035_copper.replay(
+                path, snapshot, _FIXED, _REVERSE_SIGNALS, outer_ground=outer_ground
+            )
+    else:
+        x035_copper.replay(path, ROUTES, _FIXED, _SIGNALS, outer_ground=outer_ground)
 
 
 if __name__ == "__main__":
@@ -78,7 +106,16 @@ if __name__ == "__main__":
     parser.add_argument(
         "--stage", choices=("fixed", "signals", "stitched"), default="stitched"
     )
+    parser.add_argument(
+        "--reverse-clock",
+        action="store_true",
+        help="trial SRCLK from the SDI end back to SDO",
+    )
     args = parser.parse_args()
     path = fixed(args.directory)
     if args.stage != "fixed":
-        complete(path, outer_ground=args.stage == "stitched")
+        complete(
+            path,
+            outer_ground=args.stage == "stitched",
+            reverse_clock=args.reverse_clock,
+        )
