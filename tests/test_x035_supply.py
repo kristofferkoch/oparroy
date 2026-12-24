@@ -118,3 +118,15 @@ def test_current_limited_restart(kicad_libs: KiCadLibraries) -> None:
     assert simulate(bulk, tiles, limited)["min_v"] < floor
     spaced = simulate(bulk, tiles, replace(limited, spacing_s=0.0015))
     assert min(spaced["min_v"], spaced["last_end_v"]) > floor
+
+
+def test_discrete_supply_cli(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(sys, "argv", ["ci_supply", "--discrete"])
+    assert ci_supply.main() == 1
+    report = json.loads(capsys.readouterr().out)
+    loads = set(report["unbudgeted_ports"])
+    assert {"3V3:SUP/AC/U1", "3V3:SUP/RP2", "T6/3V3N:T6/AC/U2"} <= loads
+    assert report["ground_current_basis"] == "stress assumption"
+    assert {f"T{i}/3V3N:T{i}/RP1" for i in range(TILE_COUNT)} <= loads
