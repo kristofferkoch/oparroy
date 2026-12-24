@@ -84,7 +84,28 @@ def packages(mapping: dict[str, str]) -> list[Package]:
             replace(rule, target_pin="8") if rule else None,
         )
     )
+    if "SUP/RP1" in refs:
+        result.extend(_buffers(refs))
     return result
+
+
+def _buffers(refs: dict[str, str]) -> list[Package]:
+    """Bind both physical supplies per interface, including the switched rails."""
+    parts = []
+    for unit in ("SUP", *(f"T{i}" for i in range(8))):
+        rail = "3V3" if unit == "SUP" else f"{unit}/3V3N"
+        for i in (1, 2):
+            key = f"{unit}/AC/U{i}"
+            rule = DecouplingRule(
+                f"{key} local bypass",
+                refs[f"{unit}/AC/C{i}"],
+                refs[key],
+                rail,
+                target_pin="5",
+                max_supply_vias=0,
+            )
+            parts.append(Package(refs[key], "74LVC2G17GW,125", "5", "2", rule))
+    return parts
 
 
 def pin_escapes(
@@ -93,10 +114,14 @@ def pin_escapes(
     """Identify explicit escapes to the two continuous filled reference planes."""
     pins: dict[str, list[Pin]] = {"3V3": [], "GND": []}
     for part in parts:
-        pins["3V3"].append((part.ref, part.supply))
+        # Switched rails have explicit supply paths and no shared 3V3 plane.
+        shared = not part.rule or part.rule.supply_net == "3V3"
+        if shared:
+            pins["3V3"].append((part.ref, part.supply))
         pins["GND"].append((part.ref, part.ground))
         if part.rule:
-            pins["3V3"].append((part.rule.capacitor, "1"))
+            if shared:
+                pins["3V3"].append((part.rule.capacitor, "1"))
             pins["GND"].append((part.rule.capacitor, "2"))
     paths = {}
     for net, layer in (("3V3", pcbnew.In2_Cu), ("GND", pcbnew.In1_Cu)):
@@ -130,11 +155,15 @@ def _coverage(
     metrics: dict[DecouplingRule, DecouplingMetrics],
 ) -> Coverage:
     ic = paths[part.ref, part.ground]
-    pins = [(part.ref, part.supply), (part.ref, part.ground)]
+    pins = [(part.ref, part.ground)]
+    if not part.rule or part.rule.supply_net == "3V3":
+        pins.append((part.ref, part.supply))
     rule = part.rule
     gap = None
     if rule:
-        pins.extend([(rule.capacitor, "1"), (rule.capacitor, "2")])
+        pins.append((rule.capacitor, "2"))
+        if rule.supply_net == "3V3":
+            pins.append((rule.capacitor, "1"))
         cap = paths[rule.capacitor, "2"]
         if cap and ic:
             gap = cap[0].distance(ic[0])
