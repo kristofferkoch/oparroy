@@ -105,7 +105,8 @@ V003 board.
 - **T84 — Optimize CI resistor feeders and placement.** *Shape: DFM.*
   Inventory the [whole board](docs/x035-ac.md#assembly-comparison)
   from the flattened capture. Compare four singles with one isolated
-  array at each interface. Try the same SKU on nearby CI loads.
+  array at each interface. Price the [input filter pack](docs/x035-input.md#comparison)
+  against three singles. Check button escapes on all four input tiles.
   Count unused elements, placement and feeder charges and remaining
   0603 lines. Check each switched rail separately. Reject a commoned
   substitution and compare escape routing before selecting groups.
@@ -319,7 +320,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   Compare recurring cost and board area, including protection.
   **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
 - **T80 — Integrate eight AC-coupled tiles and both supervisor ports.**
-  Replace the legacy tap wiring, apply the selected resistor groups
+  Extend the [first input tile](docs/x035-input.md#electrical-boundary)
+  to the other roles. Resolve bypass and internal probe loading,
+  replace the legacy tap wiring, apply the selected resistor groups
   and recheck the shared supply under dual-port traffic. Preserve test access
   for the candidate link and bypass paths. Update scan controls,
   two-wire programming, power domains, observation points and the
