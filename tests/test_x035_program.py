@@ -149,10 +149,15 @@ def _verify_resets(
     _reset_trial(board, pads, targets, scan)
     if population == "local":
         with pytest.raises(AssertionError):
-            _reset_trial(board, {**pads, "R335": {1: "open", 2: "GND"}}, targets, scan)
+            _reset_trial(
+                board, {**pads, "R335": {1: pads["Q18"][1], 2: "GND"}}, targets, scan
+            )
         with pytest.raises(AssertionError):
             _reset_trial(
-                board, {**pads, "Q17": {**pads["Q17"], 2: "open"}}, targets, scan
+                board,
+                {**pads, "Q17": {**pads["Q17"], 2: pads["Q18"][1]}},
+                targets,
+                scan,
             )
 
 
