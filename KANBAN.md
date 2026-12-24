@@ -94,8 +94,9 @@ Reuse V003 simulations and captures as controls. Do not order either
 V003 board.
 
 - **T83 — Bind and characterize the AC interface parts.** *Shape: hardware.*
-  Start from the [28 placements](docs/x035-ac.md#one-node). Bind the
-  exact packages, stock and pulse ratings in the parts DB. Verify RN1
+  Use the [fitted orders](design/x035_ac_parts.py). Verify loaded U2 slew
+  and D5/D6 capacitance against the [current screen](docs/x035-ac-screen.md#output-current-and-model-limits).
+  Confirm land patterns, pulse ratings, D10 inrush, RN1
   element order, U1/U2 thresholds, powered-off paths, steering polarity,
   TVS capacitance and residual voltage. Extract vendor limits and model
   uncertainty. Compare the two package reductions separately.
@@ -112,7 +113,8 @@ V003 board.
   the [6b/8b mapping](docs/x035-ac.md#acquire-from-silence), padding,
   filler and marker with host vectors. Test all starting phases, break
   recovery, stale DMA bytes and corrupted symbols. Reproduce missed
-  sync without the mark. Budget mark droop, UART rearming and drift.
+  sync without the mark. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
+  Bound the 64-bit capture error, mark droop, UART rearming and drift.
   Recompute both branch deadlines with streamed CRC and slot updates.
   **Blocked by:** — · **Unblocks:** T72
 - **T70 — Prepare G8R6 boot and recovery tools.** Check the link map
@@ -238,7 +240,8 @@ Reapply every release check to the X035 capture before selecting a layout.
 ## Backlog
 
 - **T69 — Bound the AC receiver eye and terminal stress.** *Shape: simulation.*
-  Derive the 3 m line and both active channels from the fitted DSL.
+  Extend the [dual loopbacks](docs/x035-ac-screen.md#two-active-channels).
+  Keep 2–10 cm as routine cases and 3 m as the reach corner.
   Sweep drivers, bias, leakage, temperature, clamp load, symbol history
   and silence. Check both gates and pads, all threshold crossings and
   per-pulse delay spread with executable limits. Reject a missing
