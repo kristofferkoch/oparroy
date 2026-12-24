@@ -133,12 +133,16 @@ class Source:
     ohm: int = 0
 
 
-def pulse(text: str, route: Route, pf: int, src: Source) -> dict[str, si.Pulse]:
+def pulse(
+    text: str, route: Route, pf: int, src: Source, *, idle_high: bool = False
+) -> dict[str, si.Pulse]:
     """Drive one full cycle and bound all receiver crossings."""
     deck, outputs, pad = network(text, route, pf)
     ramp = src.ramp_ns
+    initial, active = (3.3, 0) if idle_high else (0, 3.3)
     deck.append(
-        f"Vcmd cmd 0 pulse(0 3.3 {_START}n {ramp}n {ramp}n {_DWELL - ramp}n 1u)"
+        f"Vcmd cmd 0 pulse({initial} {active} {_START}n "
+        f"{ramp}n {ramp}n {_DWELL - ramp}n 1u)"
     )
     if src.ohm < 0:
         raise ValueError("negative source resistance")
@@ -156,15 +160,15 @@ def pulse(text: str, route: Route, pf: int, src: Source) -> dict[str, si.Pulse]:
         )
     ns = [s * 1e9 - _START for s in times]
     cut = next(i for i, t in enumerate(ns) if t >= _DWELL)
-    return {
-        pin: {
-            "rise": si.edge(ns[:cut], wave[:cut]),
-            "fall": si.edge(
-                [t - _DWELL for t in ns[cut:]], [3.3 - v for v in wave[cut:]]
-            ),
+    later = [t - _DWELL for t in ns[cut:]]
+    result = {}
+    for pin, wave in zip(route.paths, waves, strict=True):
+        rise, fall = (wave[cut:], wave[:cut]) if idle_high else (wave[:cut], wave[cut:])
+        result[pin] = {
+            "rise": si.edge(later if idle_high else ns[:cut], rise),
+            "fall": si.edge(ns[:cut] if idle_high else later, [3.3 - v for v in fall]),
         }
-        for pin, wave in zip(route.paths, waves, strict=True)
-    }
+    return result
 
 
 def q7_edge(ns: list[float], ref: list[float], wave: list[float]) -> si.Edge:
@@ -210,16 +214,81 @@ def q7(text: str, route: Route, pf: int) -> dict[str, si.Pulse]:
     return {pin: pulse_edges}
 
 
+def _reversals(wave: dict[str, si.Pulse]) -> int:
+    return sum(e.reversals for pair in wave.values() for e in pair.values())
+
+
+def _excursion(wave: dict[str, si.Pulse]) -> float:
+    """Largest excursion outside the rails on either normalized polarity."""
+    return max(
+        max(0.0, e.peak_v - 3.3, -e.trough_v)
+        for pair in wave.values()
+        for e in pair.values()
+    )
+
+
+def pair_metrics(
+    clock: dict[str, si.Pulse], commit: dict[str, si.Pulse], period: int
+) -> dict[str, float]:
+    """Use the idle-high COMMIT release for both control latch and observation."""
+    budgets = si.commit_budgets({"srclk": clock, "commit": commit}, period)
+    return {
+        "clock_returns": _reversals(clock),
+        "clock_excursion_v": _excursion(clock),
+        "commit_excursion_v": _excursion(commit),
+        "commit_returns": _reversals(commit),
+        "last_shift_to_commit_ns": min(
+            float(v["last_shift_to_commit_ns"]) for v in budgets.values()
+        ),
+        "commit_to_next_shift_ns": min(
+            float(v["commit_to_next_shift_ns"]) for v in budgets.values()
+        ),
+        "min_control_delay_minus_hold_ns": max(
+            float(v["min_control_delay_minus_hold_ns"])
+            for v in budgets.values()
+            if "min_control_delay_minus_hold_ns" in v
+        ),
+        "commit_low_ns": min(
+            _DWELL + w["rise"].first_ns - w["fall"].settled_ns for w in commit.values()
+        ),
+    }
+
+
+def shift_metrics(
+    routes: dict[str, Route], variants: list[si.Signals]
+) -> dict[str, float]:
+    """Take the tightest 4 MHz constraints over the four serial driver scenarios."""
+    budgets = [si.shift_budgets(routes, waves, 250) for waves in variants]
+    links = [
+        b for row in budgets for net, b in row.items() if net.startswith("PLANE/chain_")
+    ]
+    return {
+        "min_delay_minus_hold_ns": max(v.min_delay_minus_hold_ns for v in links),
+        "max_delay_plus_setup_ns": min(v.max_delay_plus_setup_ns for v in links),
+        "sdo_setup_ns": min(row["sdo"].max_delay_plus_setup_ns for row in budgets),
+        "sdi_setup_ns": min(row["sdi"].max_delay_plus_setup_ns for row in budgets),
+        "data_returns": max(
+            sum(_reversals(w) for n, w in waves.items() if n != "srclk")
+            for waves in variants
+        ),
+    }
+
+
 def sweep(
-    text: str, routes: dict[str, Route], jobs: int, clock_ohms: tuple[int, ...] = ()
+    text: str,
+    routes: dict[str, Route],
+    jobs: int,
+    clock_ohms: tuple[int, ...] = (),
+    commit_ohms: tuple[int, ...] = (),
 ) -> list[dict[str, object]]:
     """Cross pad curves and edge assumptions, sharing identical simulations."""
     resistances = tuple(dict.fromkeys((0, *clock_ohms)))
-    if min(resistances) < 0:
+    latch = tuple(dict.fromkeys((0, *commit_ohms))) if commit_ohms else ()
+    if min((*resistances, *latch)) < 0:
         raise ValueError("negative source resistance")
-    pads = ("commit", "sdo")
+    pads = ("sdo",) if latch else ("commit", "sdo")
     obs = ("sdi", "PLANE/chain_obs1")
-    serial = set(routes) - set(pads) - set(obs) - {"oe_n", "srclk"}
+    serial = set(routes) - set(pads) - set(obs) - {"oe_n", "srclk", "commit"}
     cases: list[dict[str, object]] = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for pf in (4, 8):
@@ -245,9 +314,42 @@ def sweep(
                 )
                 for resistance, src in product(resistances, sources)
             }
+            commits = {
+                replace(src, ohm=ohm): pool.submit(
+                    pulse,
+                    text,
+                    routes["commit"],
+                    pf,
+                    replace(src, ohm=ohm),
+                    idle_high=True,
+                )
+                for ohm, src in product(latch, sources)
+            }
             for (src, resistance), clock in clocks.items():
                 cpu = {n: f.result() for n, f in pending[src].items()}
                 cpu["srclk"] = clock.result()
+                if latch:
+                    shift = shift_metrics(
+                        routes, [cpu | c | registers for c in chains.values()]
+                    )
+                    for ma, ohm in product(_DROPS, latch):
+                        target = replace(src, drive_ma=ma, ohm=ohm)
+                        cases.append(
+                            {
+                                "clock_ma": src.drive_ma,
+                                "clock_ohm": resistance,
+                                "commit_ma": ma,
+                                "commit_ohm": ohm,
+                                "ramp_ns": src.ramp_ns,
+                                "flat": src.flat,
+                                "load_pf": pf,
+                                **shift,
+                                **pair_metrics(
+                                    cpu["srclk"], commits[target].result(), 250
+                                ),
+                            }
+                        )
+                    continue
                 for (ohm, ramp), chain in chains.items():
                     signals = cpu | chain | registers
                     cases.append(
@@ -291,6 +393,13 @@ def main() -> None:
         default=(),
         help="SRCLK series resistances in ohms (0 automatically included)",
     )
+    parser.add_argument(
+        "--commit-ohms",
+        nargs="+",
+        type=int,
+        default=(),
+        help="pair idle-high COMMIT settings with SRCLK and emit compact 4 MHz budgets",
+    )
     args = parser.parse_args()
     text = read_model(args.hc165)
     errors = [
@@ -306,7 +415,9 @@ def main() -> None:
         raise ValueError("expected discrete AC fixture")
     if path.read_bytes() != raw:
         raise ValueError("board changed during extraction")
-    results = sweep(text, routes, args.jobs, tuple(args.clock_ohms))
+    results = sweep(
+        text, routes, args.jobs, tuple(args.clock_ohms), tuple(args.commit_ohms)
+    )
     json.dump(
         {
             "board_sha256": hashlib.sha256(raw).hexdigest(),
