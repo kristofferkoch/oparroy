@@ -46,3 +46,16 @@ only when the note says the detail wasn't extracted.
 | [INA241](INA241/)                       | CI measurement-tile high-side shunt amp, gain 200 (docs/instrumented-ci.md §12)   | SBOSA30D (rev. 2024-12)                                                                                  | [facts](INA241/notes/facts.md), [quirks](INA241/notes/quirks.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | [ADCS7476](ADCS7476/)                   | CI measurement-tile 1 MSPS SPI ADC (docs/instrumented-ci.md §12)                  | SNAS192G (rev. 2016-05)                                                                                  | [facts](ADCS7476/notes/facts.md), [quirks](ADCS7476/notes/quirks.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [XL-3216](XL-3216/)                     | CI-tile status LEDs, top-emitting 1206 (DESIGN.md §4.1)                           | XINGLIGHT per-color data sheets (2025-11/12; LCSC C965822/C965824/C965826)                               | [facts](XL-3216/notes/facts.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+## X035 AC trial
+
+[74LVC2G17](74LVC2G17/notes/facts.md),
+[PESD5V0U1BL](PESD5V0U1BL/notes/facts.md),
+[BAT54S](BAT54S/notes/facts.md),
+[LBAT54ALT1G](LBAT54ALT1G/notes/facts.md),
+[RB751V-40](RB751V-40/notes/facts.md),
+[BZT52C3V9S](BZT52C3V9S/notes/facts.md),
+[0603WAF](0603WAF/notes/facts.md),
+[YC164](YC164/notes/facts.md),
+[CC0603KRX7R9BB104](CC0603KRX7R9BB104/notes/facts.md),
+[CL10B222KB8NNNC](CL10B222KB8NNNC/notes/facts.md).

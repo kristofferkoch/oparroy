@@ -42,3 +42,13 @@ Vendors differ on some ratings; values below name their source.
 - TSTG: **−65…+150 °C** Nexperia; **−55…+150 °C** TWGMC
 - Marking: KL4 (TWGMC BAT54S); Nexperia marks BAT54S as `*V4`
   (`*` = assembly-site code, §4 Table 4)
+
+## Hongjiacheng C7420333
+
+[Vendor sheet](../BAT54S-C7420333-v2.pdf) via [LCSC C7420333](https://datasheet.lcsc.com/datasheet/pdf/34ea9f8d4a2e2e40eea56b51198e5fd8.pdf).
+
+The trial uses this series pair alone. Pin 1 → 3 → 2, KL4, 30 V,
+200 mA average, 600 mA single 8.3 ms half-sine, 200 mW (p. 1,
+Function Diagram and Maximum Ratings). At 25 °C VF maxima at
+0.1/1/10/30/100 mA are 0.24/0.32/0.40/0.50/1 V. IR ≤2 µA at 25 V,
+CT ≤10 pF at 1 V, 1 MHz (p. 2, Electrical Characteristics).
