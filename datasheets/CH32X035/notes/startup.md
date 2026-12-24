@@ -114,3 +114,10 @@ At nominal HSI the full interval is 4096 × 4 × 1024 / 48 MHz,
 about 350 ms. The [driver](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_iwdg.c)
 reloads through CTLR. The smoke loop does not feed it. Record reset
 flags and probe freeze state before diagnosing a periodic restart.
+
+## Reset bias
+
+DS0 Table 3-16 and Figure 3-3 show RPU to VDD and a 100 nF
+capacitor on the typical RST circuit. The figure gives no resistance
+tolerance. The [option readback](#reset-and-debug-access) checks mode
+in the WCH SDK. It cannot establish board capacitance or bias strength.

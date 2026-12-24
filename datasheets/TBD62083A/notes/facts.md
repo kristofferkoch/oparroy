@@ -16,3 +16,18 @@ For PC3 reset, evaluate COMMON open to avoid tying switched supplies
 together. Check output leakage against reset bias, input noise with
 the 595 disabled and clamp coupling across unpowered domains. These
 are selection criteria. The part is not qualified or fitted.
+
+## Pin and drive contract
+
+The [data sheet](../TBD62083A-2026-05-13.pdf) maps input i on pins
+1–8 to output 19−i on pins 18–11. Ground pin 9. Pin 10 joins the
+clamp cathodes (p. 2, Pin explanations and Equivalent circuit).
+Input current is at most 0.1 mA at 2.5 V. The 2.5 V turn-on test
+uses 100 mA at 2 V. The 0.325 V maximum at 100 mA uses **5 V**
+input (p. 5, Electrical Characteristics). Neither test guarantees
+the reset low voltage at 3.3 V drive.
+
+AFNG body 4.4 ±0.1 by 6.5 ±0.1 mm, 6.4 ±0.2 mm across leads,
+0.65 mm pitch, 0.24 ±0.08 mm lead width and 0.45 ±0.2 mm foot
+(p. 9, SSOP18-P-225-0.65 drawing). Compare the generic SSOP-18
+pattern against toe, heel and solder-mask tolerances before release.
