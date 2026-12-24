@@ -2,7 +2,8 @@
 
 The [node MCU is CH32X035](../DESIGN.md#5-mcu-platform). Use the
 G8R6 with left USART2 and right USART3 for the first prototype.
-Qualify the topology, line coding and receiver separately.
+Use the [AC-coupled prototype](x035-ac.md) for qualification. The
+unencoded timing estimates and DC receiver screens below are controls.
 The [package and SDK study](https://github.com/kristofferkoch/oparroy/pull/169)
 covers the G8R6 pins, power limits and cable model. Reproduce the screens
 below with `uv run pytest -q tests/test_two_ports.py`.
