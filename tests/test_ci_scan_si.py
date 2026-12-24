@@ -15,12 +15,12 @@ from boards.ci.scan_si import Edge, Pulse, Scenario, Signals  # noqa: E402
 
 
 def _pulse(first: int, last: int) -> Pulse:
-    return {"rise": Edge(first, last, 0, 3.3, 0)}
+    return {"rise": Edge(first, last, 0, 3.3, 0, (first + last) / 2)}
 
 
 def test_measure_recrossing_and_settling() -> None:
     wave = scan_si.edge(list(range(7)), [0, 0.5, 1.2, 2.5, 1.5, 2.4, 3.7])
-    assert wave == Edge(1, 5, 2, 3.7, 0)
+    assert wave == Edge(1, 5, 2, 3.7, 0, 2 + 0.45 / 1.3)
 
 
 @pytest.mark.parametrize("wave", [[0, 1.1, 2], [2, 3, 3], [0, float("nan"), 3]])
@@ -34,10 +34,14 @@ def test_skew_moves_setup_and_hold_in_opposite_directions() -> None:
     routes = {net: Route("A.9", {"B.14": Distance()}, [])}
     signals: Signals = {
         "srclk": {"A.11": _pulse(1, 3), "B.11": _pulse(2, 4)},
-        net: {"B.14": {**_pulse(2, 6), "fall": Edge(1, 5, 0, 3.3, 0)}},
+        net: {"B.14": {**_pulse(2, 6), "fall": Edge(1, 5, 0, 3.3, 0, 3)}},
     }
     assert scan_si.shift_budgets(routes, signals, 250)[net] == scan_si.Budget(
-        "A.11", "B.11", 243, 2
+        "A.11",
+        "B.11",
+        243,
+        2,
+        scan_si.HoldTerms(1, 1, 1, -3, 2, "fall", "source_start", has_recrossing=False),
     )
     # A hypothetical 5 ns delay-minus-hold clears the original budget.
     # Another 10 ns on the capture clock breaks hold even at the slower rate.
@@ -60,8 +64,24 @@ def test_supervisor_phases_and_commit() -> None:
         "sdi": {"CPU.31": _pulse(2, 6)},
     }
     assert scan_si.shift_budgets(routes, signals, 250) == {
-        "sdo": scan_si.Budget("CPU.30", "A.11", 121, -123),
-        "sdi": scan_si.Budget("B.2", "CPU.31", 190, -54),
+        "sdo": scan_si.Budget(
+            "CPU.30",
+            "A.11",
+            121,
+            -123,
+            scan_si.HoldTerms(
+                -123, 0, 1, -3, 2, "rise", "source_start", has_recrossing=False
+            ),
+        ),
+        "sdi": scan_si.Budget(
+            "B.2",
+            "CPU.31",
+            190,
+            -54,
+            scan_si.HoldTerms(
+                -53, 1, 0, -4, 2, "rise", "source_start", has_recrossing=False
+            ),
+        ),
     }
     assert scan_si.commit_budgets(signals, 250)["B.1"] == {
         "last_shift_to_commit_ns": 250,
@@ -162,3 +182,30 @@ def test_mixed_loads_follow_receiver_nodes() -> None:
         ("p1", "0", "8p"),
         ("p2", "0", "4p"),
     }
+
+
+def test_hold_terms_preserve_signed_skew_and_reference() -> None:
+    net = "PLANE/chain_obs1"
+    routes = {net: Route("A.9", {"B.10": Distance()}, [])}
+    signals: Signals = {
+        "srclk": {
+            "A.2": {"rise": Edge(8, 17, 0, 3.3, 0, 12.75)},
+            "B.2": {"rise": Edge(7, 18, 0, 3.3, 0, 12.5)},
+        },
+        net: {
+            "B.10": {
+                "rise": Edge(-5.5, -4, 0, 3.3, 0, -5, "q7_50pf_midpoint"),
+                "fall": Edge(-3, -2, 1, 3.3, 0, -2.5, "q7_50pf_midpoint"),
+            }
+        },
+    }
+    budget = scan_si.shift_budgets(routes, signals, 250)[net]
+    assert budget.hold_terms == scan_si.HoldTerms(
+        -0.25, 4.75, 5.5, 5, 0.5, "rise", "q7_50pf_midpoint", has_recrossing=True
+    )
+    assert budget.min_delay_minus_hold_ns == pytest.approx(15.5)
+
+
+def test_midpoint_requires_upward_crossing() -> None:
+    with pytest.raises(ValueError, match="midpoint"):
+        scan_si.midpoint([0, 1], [3.3, 0])

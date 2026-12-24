@@ -62,3 +62,14 @@ def test_drive_and_ramp_are_independent() -> None:
 
     assert settle(2, 1) > settle(12, 1)
     assert settle(12, 20) > settle(12, 1)
+
+
+def test_q7_interpolates_both_midpoints_but_keeps_outer_bounds() -> None:
+    edge = sim.q7_edge(
+        [0, 1, 2, 3, 4, 5],
+        [0, 0, 0, 1.1, 3.3, 3.3],
+        [0, 1.1, 2.2, 3.3, 3.3, 3.3],
+    )
+    assert edge.reference == "q7_50pf_midpoint"
+    assert edge.midpoint_ns == pytest.approx(1.5 - 3.25)
+    assert (edge.first_ns, edge.settled_ns) == (-4, 0)
