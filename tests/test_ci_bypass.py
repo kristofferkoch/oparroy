@@ -116,3 +116,52 @@ def test_oscillator_requires_load_network() -> None:
     board.FindFootprintByReference("C16").SetDNP(True)  # noqa: FBT003
     with pytest.raises(ValueError, match="requires fitted SUP/C2"):
         bypass.oscillator_screen(board, mapping)
+
+
+def test_oscillator_shield_requires_full_width_ground(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    board = pcbnew.LoadBoard(str(_ROOT / "oparroy-ci.kicad_pcb"))
+    mapping = json.loads(_MAP.read_text())
+    board.Add(pcbnew.NETINFO_ITEM(board, "shield_probe"))
+    trace = pcbnew.PCB_TRACK(board)
+    trace.SetNet(board.FindNet("shield_probe"))
+    trace.SetWidth(pcbnew.FromMM(0.2))
+    trace.SetLayer(pcbnew.B_Cu)
+    trace.SetStart(pcbnew.VECTOR2I_MM(30, 50))
+    trace.SetEnd(pcbnew.VECTOR2I_MM(45, 50))
+    board.Add(trace)
+
+    def rectangle(x: float, y: float, w: float, h: float) -> pcbnew.SHAPE_POLY_SET:
+        poly = pcbnew.SHAPE_POLY_SET()
+        poly.NewOutline()
+        for u, v in ((x, y), (x + w, y), (x + w, y + h), (x, y + h)):
+            poly.Append(pcbnew.FromMM(u), pcbnew.FromMM(v))
+        return poly
+
+    ground = rectangle(28, 40, 20, 20)
+
+    def plane(_board: pcbnew.BOARD, layer: int, net: str) -> pcbnew.SHAPE_POLY_SET:
+        assert (layer, net) == (pcbnew.In1_Cu, "GND")
+        return ground
+
+    monkeypatch.setattr(bypass, "_plane", plane)
+
+    def check(*, shielded: bool) -> None:
+        report = bypass.oscillator_screen(board, mapping)
+        for group in ("intrusions", "shielded"):
+            rows = report[group]
+            assert isinstance(rows, list)
+            assert any(row["net"] == "shield_probe" for row in rows) == (
+                (group == "shielded") == shielded
+            )
+
+    check(shielded=True)
+    trace.SetLayer(pcbnew.F_Cu)
+    check(shielded=False)
+    trace.SetLayer(pcbnew.B_Cu)
+    # A slot touches only the edge of the trace. Its centreline remains covered.
+    ground.BooleanSubtract(rectangle(37, 50.06, 0.2, 1))
+    check(shielded=False)
+    ground = pcbnew.SHAPE_POLY_SET()
+    check(shielded=False)

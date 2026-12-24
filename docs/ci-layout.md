@@ -900,10 +900,16 @@ SUP/dvdd. Check the fitted parts and expected pad nets before relying
 on the result.
 
 Inspect each `intrusions` row by net, layer and endpoints in mm.
-A via can enter the area even if its center lies outside. Any hit
-blocks a clean review. The rectangle includes empty corners and ignores
-plane shielding. It screens geometry only. Establish actual coupling
-and startup margin separately. This screen leaves connectivity to
+A via can enter the area even if its center lies outside. Any unshielded
+hit blocks a clean review. The rectangle includes empty corners.
+For a front-only oscillator on this four-layer stack, report a B.Cu
+track under `shielded` only if one saved In1 GND island covers its
+entire projected copper inside the rectangle. Subtract the filled ground
+from the rectangle and intersect the gaps with the trace polygon, rounded
+outward to 1 µm tolerance. A slot clipping one edge counts. Keep vias,
+pads and same-layer signals under review. Missing or fragmented ground
+disables the exception. Refill before running the check. Establish actual
+coupling and startup margin separately. This screen leaves connectivity to
 the [return-path review](#single-ended-return-paths).
 
 ### X035 oscillator and front references
