@@ -1,4 +1,4 @@
-"""Check actual pad order including the independent resistor elements."""
+"""Check AC interface wiring and ideal UART framing after a break."""
 
 from design.x035_ac import capture
 from oparroy.dsl import KiCadLibraries, check, raise_on_errors, solve
@@ -42,3 +42,48 @@ def test_ac_interface(kicad_libs: KiCadLibraries) -> None:
     ):
         path(f"D{i}", "PESD5V0U1BL,315", line, "GND")
         path(f"D{i + 4}", "BAT54S", "GND", "guard", pad)
+
+
+def _frame(byte: int) -> str:
+    return "0" + f"{byte:08b}"[::-1] + "1"
+
+
+def test_balanced_marker() -> None:
+    """Exclude long runs and false markers, including across character boundaries."""
+    ones = 4
+    codes = {
+        _frame(x) for x in range(256) if x.bit_count() == ones and x not in (0x0F, 0xF0)
+    }
+    marker = _frame(0xE8)
+    assert marker in codes
+    assert _frame(0x55) in codes
+    assert len(codes) == 64 + 4
+    for first in codes:
+        assert "00000" not in first
+        assert "11111" not in first
+        for second in codes:
+            assert marker not in (first + second)[1:-1]
+    # Restoring the excluded byte creates a false start five bits into a pair.
+    assert (_frame(0x0F) * 2)[5:15] == marker
+
+
+def _acquires(extra_high: int, listening: int) -> bool:
+    """Ideal 8N1. Start on a falling edge and rearm after sampling the stop."""
+    training = _frame(0x55) * 8 + "1" * extra_high
+    marker = _frame(0xE8)
+    wire = training + marker + _frame(0x17)
+    # RX rests low after silence. The first transmitted start has no edge.
+    ready = listening
+    for bit in range(1, len(training) + 1):
+        if bit >= ready and wire[bit - 1 : bit + 1] == "10":
+            if bit == len(training):
+                return wire[bit : bit + 10] == marker
+            ready = bit + 10
+    return False
+
+
+def test_marker_after_break() -> None:
+    """Give even a receiver that starts at the last training low time to rearm."""
+    assert not _acquires(0, 0)
+    assert not _acquires(7, 78)
+    assert all(_acquires(8, start) for start in range(80))
