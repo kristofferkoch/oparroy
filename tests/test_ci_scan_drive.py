@@ -73,3 +73,46 @@ def test_q7_interpolates_both_midpoints_but_keeps_outer_bounds() -> None:
     assert edge.reference == "q7_50pf_midpoint"
     assert edge.midpoint_ns == pytest.approx(1.5 - 3.25)
     assert (edge.first_ns, edge.settled_ns) == (-4, 0)
+
+
+def test_series_resistor_slows_the_loaded_pad() -> None:
+    a, b = (0, 0, pcbnew.F_Cu), (10_000_000, 0, pcbnew.F_Cu)
+    route = measure("CPU.29", {"CPU.29": a, "U1.11": b}, [(a, b)], [])
+
+    def arrival(ma: int, ohm: int) -> float:
+        pulse = sim.pulse("", route, 8, sim.Source(ma, 5, flat=False, ohm=ohm))
+        return pulse["U1.11"]["rise"].midpoint_ns
+
+    assert arrival(12, 0) < arrival(12, 33) < arrival(12, 68) < arrival(2, 68)
+    with pytest.raises(ValueError, match="negative source resistance"):
+        arrival(4, -1)
+
+
+def test_sweep_terminates_only_srclk(monkeypatch: pytest.MonkeyPatch) -> None:
+    a, b = (0, 0, pcbnew.F_Cu), (10_000_000, 0, pcbnew.F_Cu)
+    nets = ("srclk", "commit", "sdo", "sdi", "PLANE/chain_obs1", "PLANE/chain_aux0")
+    routes = {n: measure(n, {n: a, "U1.11": b}, [(a, b)], []) for n in nets}
+    monkeypatch.setattr(sim, "q7", lambda *_: {})
+    monkeypatch.setattr(sim.si, "timing", lambda *_: {})
+    calls = []
+
+    def fake_pulse(
+        _text: str, route: sim.Route, _pf: int, src: sim.Source
+    ) -> dict[str, sim.si.Pulse]:
+        calls.append((route.driver, src.ohm))
+        return {"U1.11": {"rise": sim.si.Edge(0, 1, 0, 3.3, 0, src.ohm)}}
+
+    monkeypatch.setattr(sim, "pulse", fake_pulse)
+    cases = sim.sweep("", routes, 1, (22, 22, 47))
+    assert {c["clock_series_ohm"] for c in cases} == {0, 22, 47}
+    assert {r for net, r in calls if net == "srclk"} == {0, 22, 47}
+    assert {r for net, r in calls if net in ("commit", "sdo")} == {0}
+    assert {r for net, r in calls if net == "PLANE/chain_aux0"} == {20, 50}
+    assert len(cases) == 3 * 2 * 7 * 2 * 4 * 4
+    for case in cases:
+        waves = case["signals"]
+        assert isinstance(waves, dict)
+        assert waves["srclk"]["U1.11"]["rise"].midpoint_ns == case["clock_series_ohm"]
+        assert waves["commit"]["U1.11"]["rise"].midpoint_ns == 0
+    with pytest.raises(ValueError, match="negative source resistance"):
+        sim.sweep("", routes, 1, (-1,))

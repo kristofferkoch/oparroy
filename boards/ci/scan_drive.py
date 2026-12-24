@@ -7,7 +7,7 @@ import hashlib
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -125,7 +125,7 @@ def network(text: str, route: Route, pf: float) -> tuple[list[str], list[str], s
 
 @dataclass(frozen=True)
 class Source:
-    """Use zero for the assumed 595 source and mA for RP2040 curves."""
+    """Ohms specify external series R for RP2040 or total R for a 595."""
 
     drive_ma: int
     ramp_ns: int
@@ -140,7 +140,12 @@ def pulse(text: str, route: Route, pf: int, src: Source) -> dict[str, si.Pulse]:
     deck.append(
         f"Vcmd cmd 0 pulse(0 3.3 {_START}n {ramp}n {ramp}n {_DWELL - ramp}n 1u)"
     )
+    if src.ohm < 0:
+        raise ValueError("negative source resistance")
     if src.drive_ma:
+        if src.ohm:
+            deck.append(f"Rseries gpio {pad} {src.ohm}")
+            pad = "gpio"
         table = pad_table(src.drive_ma, flat=src.flat)
         deck.append(f"Bpad {pad} 0 I=pwl(v({pad},cmd),{table})")
     else:
@@ -205,11 +210,16 @@ def q7(text: str, route: Route, pf: int) -> dict[str, si.Pulse]:
     return {pin: pulse_edges}
 
 
-def sweep(text: str, routes: dict[str, Route], jobs: int) -> list[dict[str, object]]:
+def sweep(
+    text: str, routes: dict[str, Route], jobs: int, clock_ohms: tuple[int, ...] = ()
+) -> list[dict[str, object]]:
     """Cross pad curves and edge assumptions, sharing identical simulations."""
-    pads = ("srclk", "commit", "sdo")
+    resistances = tuple(dict.fromkeys((0, *clock_ohms)))
+    if min(resistances) < 0:
+        raise ValueError("negative source resistance")
+    pads = ("commit", "sdo")
     obs = ("sdi", "PLANE/chain_obs1")
-    serial = set(routes) - set(pads) - set(obs) - {"oe_n"}
+    serial = set(routes) - set(pads) - set(obs) - {"oe_n", "srclk"}
     cases: list[dict[str, object]] = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         for pf in (4, 8):
@@ -229,8 +239,15 @@ def sweep(text: str, routes: dict[str, Route], jobs: int) -> list[dict[str, obje
                 src: {n: pool.submit(pulse, text, routes[n], pf, src) for n in pads}
                 for src in sources
             }
-            for src, tasks in pending.items():
-                cpu = {n: f.result() for n, f in tasks.items()}
+            clocks = {
+                (src, resistance): pool.submit(
+                    pulse, text, routes["srclk"], pf, replace(src, ohm=resistance)
+                )
+                for resistance, src in product(resistances, sources)
+            }
+            for (src, resistance), clock in clocks.items():
+                cpu = {n: f.result() for n, f in pending[src].items()}
+                cpu["srclk"] = clock.result()
                 for (ohm, ramp), chain in chains.items():
                     signals = cpu | chain | registers
                     cases.append(
@@ -240,6 +257,7 @@ def sweep(text: str, routes: dict[str, Route], jobs: int) -> list[dict[str, obje
                                 "ramp_ns": src.ramp_ns,
                                 "flat": src.flat,
                             },
+                            "clock_series_ohm": resistance,
                             "hc595_ohm": ohm,
                             "load_pf": pf,
                             "hc595_ramp_ns": ramp,
@@ -266,6 +284,13 @@ def main() -> None:
     parser.add_argument("board", type=Path)
     parser.add_argument("hc165", type=Path)
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument(
+        "--clock-ohms",
+        nargs="+",
+        type=int,
+        default=(),
+        help="SRCLK series resistances in ohms (0 automatically included)",
+    )
     args = parser.parse_args()
     text = read_model(args.hc165)
     errors = [
@@ -281,7 +306,7 @@ def main() -> None:
         raise ValueError("expected discrete AC fixture")
     if path.read_bytes() != raw:
         raise ValueError("board changed during extraction")
-    results = sweep(text, routes, args.jobs)
+    results = sweep(text, routes, args.jobs, tuple(args.clock_ohms))
     json.dump(
         {
             "board_sha256": hashlib.sha256(raw).hexdigest(),
