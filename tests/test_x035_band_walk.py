@@ -1,14 +1,19 @@
 """Follow physical scan links independently of the X035 supervisor map."""
 
+import json
+from dataclasses import replace
 from itertools import zip_longest
+from pathlib import Path
 
 import pytest
 
 from design.ci_parts import Sn74hc165, Sn74hc595
 from oparroy.dsl import Circuit, KiCadLibraries, Part
 
-pytest.importorskip("pcbnew")
-from design import x035_band, x035_full
+pcbnew = pytest.importorskip("pcbnew")
+from boards.ci import scan_order  # noqa: E402
+from boards.ci import x035_ac_search as search  # noqa: E402
+from design import x035_ac_board, x035_band, x035_full  # noqa: E402
 
 # Package pin order A..H from circuits/lib/scan_hc.spi.
 _Q = (15, 1, 2, 3, 4, 5, 6, 7)
@@ -66,9 +71,13 @@ def _chain(board: Circuit) -> tuple[list[str], list[str]]:
     return controls, senses
 
 
-def _walk(controls: list[str], senses: list[str]) -> None:
+def _walk(
+    controls: list[str],
+    senses: list[str],
+    tx: tuple[str | None, ...],
+    rx: tuple[str, ...],
+) -> None:
     """At each rising clock sample SDI first, then shift one bit in from SDO."""
-    tx, rx = x035_band.TX, x035_band.RX
     assert len(tx) == _CONTROL_BITS + _OBSERVE_BITS
     assert len(rx) == _OBSERVE_BITS
     assert all(net is None for net in tx[:_OBSERVE_BITS])
@@ -102,7 +111,12 @@ def test_band_walk(kicad_libs: KiCadLibraries) -> None:
     assert set(senses) == set(old_senses)
     assert tuple(controls) == x035_band.CONTROL
     assert tuple(senses) == x035_band.OBSERVE
-    _walk(controls, senses)
+    _walk(controls, senses, x035_band.TX, x035_band.RX)
+    _same_loads(clustered, selected)
+
+
+def _same_loads(clustered: Circuit, selected: Circuit) -> None:
+    controls, _ = _chain(selected)
     # With /OE released, identical loads and pulls must establish the same
     # logical reset levels before the supervisor enables the all-zero latch.
     baseline = clustered.parts
@@ -125,3 +139,87 @@ def test_band_walk(kicad_libs: KiCadLibraries) -> None:
     nets = selected.nets
     for name in _SPARES:
         assert len(nets[name].pins) == 1
+
+
+@pytest.mark.parametrize("packed", [False, True])
+def test_ac_walk(kicad_libs: KiCadLibraries, tmp_path: Path, *, packed: bool) -> None:
+    """Walk an alternate serial order with same-family pin swaps on both BOMs."""
+    source = x035_ac_board.capture(
+        x035_full.capture(kicad_libs), kicad_libs, packed=packed
+    )
+    trials = search.layouts(source)
+    data = trials["wide"]
+    assert data.chain.shortest() != data.order
+    choice = scan_order.estimate(data, data.chain.shortest(), steps=64, seed=2)
+    assert search.replay(data, choice) == choice
+    with pytest.raises(ValueError, match="unexpected scan order"):
+        search.replay(data, replace(choice, order=data.order))
+    with pytest.raises(ValueError, match="stale search"):
+        search.verify_search(data, replace(choice, parallel_mm=0))
+    wrong = choice.signals.copy()
+    wrong["OBS0.11"], wrong["T1.15"] = wrong["T1.15"], wrong["OBS0.11"]
+    with pytest.raises(ValueError, match="family mismatch"):
+        search.replay(data, replace(choice, signals=wrong))
+    board = x035_band.remap(
+        source, kicad_libs, source.name, choice.order, choice.signals
+    )
+    controls, senses = _chain(board)
+    tx, rx = search.frame(choice)
+    _walk(controls, senses, tx, rx)
+    assert set(controls) == set(x035_band.CONTROL)
+    assert set(senses) == set(x035_band.OBSERVE)
+    _same_loads(source, board)
+    path = search.emit(tmp_path, source, kicad_libs, "wide", choice)
+    saved = json.loads(path.with_suffix(".scan.json").read_text())
+    assert saved["candidate"]["signals"] == choice.signals
+    assert saved["tx"] == list(tx)
+    assert saved["rx"] == list(rx)
+    assert saved["sites"] == (870 if packed else 878)
+    assert search.frame(scan_order.estimate(trials["band"], trials["band"].order)) == (
+        x035_band.TX,
+        x035_band.RX,
+    )
+    _interfaces(board, packed=packed)
+    mapping = json.loads(path.with_suffix(".json").read_text())
+    pcb = pcbnew.LoadBoard(str(path))
+    ref = next(ref for ref, name in mapping.items() if name == "T1/AC/U2")
+    pcb.FindFootprintByReference(ref).FindPadByNumber("5").SetNet(pcb.FindNet("3V3"))
+    with pytest.raises(ValueError, match="pad map differs"):
+        search.verify_pads(pcb, mapping, board)
+
+
+def _interfaces(board: Circuit, *, packed: bool) -> None:
+    assert all("PHY1" not in name for name in board.parts)
+    for unit in x035_ac_board.UNITS:
+
+        def net(ref: str, pin: int, root: str = unit) -> str:
+            return _net(board.parts[f"{root}/{ref}"], pin)
+
+        rail = "3V3" if unit == "SUP" else f"{unit}/3V3N"
+        assert net("AC/U1", 5) == net("AC/U2", 5) == net("AC/RN1", 8) == rail
+        if unit != "SUP":
+            assert net("AC/U1", 6) == net("CORE/U1", 12)
+            assert net("AC/U1", 4) == net("CORE/U1", 19)
+            assert net("AC/U2", 1) == net("CORE/U1", 11)
+            assert net("AC/U2", 3) == net("CORE/U1", 18)
+        for n, resistor, pin in ((1, 3, 1), (2, 1, 2), (3, 2, 2), (4, 4, 1)):
+            assert net(f"TPA{n}", 1) == net(f"AC/R{resistor}", pin)
+        if unit in x035_ac_board.INPUTS:
+            if packed:
+                assert net("RN2", 7) == net("RN2", 6) == rail
+                assert net("RN2", 2) == f"{unit}/btn_a"
+                assert net("RN2", 3) == f"{unit}/btn_b"
+                assert net("RN2", 1) == net("FI1/CPF", 1)
+                assert net("RN2", 8) == f"{unit}/POT_PWM"
+                assert all(
+                    board.parts[f"{unit}/RN2"].pin(i).net is None for i in (4, 5)
+                )
+            else:
+                assert net("RPA", 2) == net("RPB", 2) == rail
+                assert net("FI1/RPF", 2) == net("FI1/CPF", 1)
+    assert _net(board.parts["SUP/AC/D2"], 1) == "SEG0_A"
+    assert _net(board.parts["SUP/AC/D4"], 1) == "SEG0_B"
+    assert _net(board.parts["T0/AC/R3"], 1) == "CABLE_A"
+    assert _net(board.parts["T6/FI1/RSH"], 2) == "T6/3V3N"
+    assert _net(board.parts["T6/AC/R2"], 2) == "SEG7_A"
+    assert _net(board.parts["T6/AC/R4"], 1) == "SEG7_B"
