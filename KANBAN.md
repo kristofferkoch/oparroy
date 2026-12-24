@@ -265,7 +265,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   and the board hash for timing and review.
   **Blocked by:** T80 · **Unblocks:** T57, T45
 - **T57 — Check scan timing on routed copper.** *Shape: verification.*
-  Check the [5 ns ramp result](docs/x035-discrete.md#scan-edge-screen).
+  Measure [all eight scan pad settings](docs/scan-drive.md) and obtain
+  3.3 V HC595 models and minimum register delays.
   Apply fitted Nexperia limits and RP2040 timing to the
   [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
   setup, hold, minimum pulse width and control-to-sense delay at each

@@ -17,3 +17,16 @@ The digital port has no SDK.
 - Input capacitance is 3.5 pF typical with no maximum. Input leakage
   is ±1 µA maximum at 6 V with the input at either rail (Rev. 12
   §10 Table 6). Do not apply the TI device's 10 pF bound to C5947.
+
+## IBIS
+
+[Nexperia](https://www.nexperia.com/products/analog-logic-ics/logic/flip-flops-latches-registers-counters-dividers/shift-registers/series/74HC595-74HCT595.html) lists hc595.ibs.
+The [archived file](https://web.archive.org/web/20251121113544id_/https://assets.nexperia.com/documents/ibis-model/hc595.ibs)
+is revision 1.3, 22 July 2022. Only 5.0/4.5/5.5 V columns exist
+(Model Selector and Voltage Range). Keep the file and decks local.
+See the [pin mapping caveats](quirks.md).
+
+## Serial timing
+
+SHCP to Q7S delay rows at 2, 4.5 and 6 V leave the minimum blank.
+There is no 3.3 V guarantee (Rev. 12 §11 Table 7).
