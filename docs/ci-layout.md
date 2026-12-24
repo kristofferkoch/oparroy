@@ -84,8 +84,8 @@ next design.
 
 ## X035 CI placement study
 
-Compare the [AC input cell](x035-input.md) separately. The full-board
-generator retains the legacy cable interface as a control.
+Compare the [AC input cell](x035-input.md) and the [full AC fixture](x035-ac-board.md)
+separately. The generator below retains the legacy cable interface as a control.
 
 Run `uv run python -m design.x035_full build/x035-ci` in the dev shell.
 Use a dedicated output directory. Regeneration replaces the project,
