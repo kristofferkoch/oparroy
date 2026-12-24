@@ -601,6 +601,11 @@ the parent link. The V003 multiplexer can miss a returning reply while
 listening upstream. See the [routing experiment](docs/two-ports.md#one-forwarding-rule)
 and [pin and DMA assignments](datasheets/CH32X035/notes/ports.md).
 
+Use the [CI supervisor](docs/ci-program.md) to program all eight G8R6s
+over USB, one tile at a time. Keep direct recovery contacts on each
+tile. Provide a momentary BOOTSEL button and parallel fixture contacts
+for the supervisor.
+
 Use USART2 on the left and USART3 on the right on each CI tile.
 Measure clock acquisition, sustained relay cost, latch skew and the
 effect of a stalled or unpowered neighbour. Start with the

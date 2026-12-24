@@ -1,29 +1,17 @@
 # CI release review and first power
 
-**Hold fabrication.** This plan covers the [centre-fed discrete candidate](x035-discrete.md#reproduction)
-with U39, U40 and U30, board hash beginning `a21231c5bcb8`.
+**Hold fabrication.** Use the [programmable candidate](ci-program.md).
+The [discrete control](x035-discrete.md#reproduction) with board hash
+beginning `a21231c5bcb8` lacks SW9 and the onboard programmer.
 Recheck designators, coordinates and programming paths on every spin.
 No bench result is implied. Track work in the [queue](../KANBAN.md).
 
 ## Decisions before ordering
 
-- **Who programs the eight tiles?** U39 can select a route through
-  the scan chain. Its GPIO12 (pin 15) is deliberately open in the
-  [capture](../design/x035_full.py). Neither common debug wire nor
-  enable reaches U39. TP1 and TP2 feed U8 and U9. R1 holds TP3 low.
-  A USB command to the supervisor alone cannot flash any tile.
-  The [firmware pin list](../firmware/supervisor/pins.hpp) describes
-  the V003 flash channel. Do not drive its tap or SWIO assignments here.
-- For a **single USB cable**, reserve two free GPIOs for clock and
-  bidirectional data plus a separate attach request. GPIO11 and GPIO12
-  (U39.14 and .15) are adjacent candidates. Check PIO assignment and
-  route feasibility. Provide mutually exclusive on-board and external
-  drive, independent rail-qualified disconnect on both wires, turnaround
-  and a safe way to reset and recover the target. Preserve local contacts.
-  Prototype programming and verify on a stock G8R6 before committing
-  copper. For an **external programmer**, qualify the keyed
-  [probe and interlock](x035-debug.md#external-interlock-candidate).
-  The simulated jig is not fitted. Keep independent SWD for U39 either way.
+- **How do we isolate a failed target?** U39 owns both debug wires.
+  Qualify [disarm and recovery](ci-program.md#attach-sequence) before
+  enabling the programmer. Keep TP1–TP3 sense-only with the links fitted.
+  The [V003 assignments](../firmware/supervisor/pins.hpp) do not apply.
 - **Who limits startup current?** Q1, Q4, Q5, Q8, Q9, Q12, Q13 and Q16
   all have 47 kΩ gate pull-downs. Disabled 595 outputs and a zero word
   both request all eight supplies on. Holding RUN low or entering USB
@@ -77,9 +65,10 @@ against one board hash. Archive the matching scan header, parts and plots.
 
 ## Supervisor recovery
 
-1. Strap TP96 to TP97 and release TP99. Expect the
+1. Hold SW9 while releasing TP99. Repeat with a TP96–TP97 closure
+   for automation. Expect the
    [ROM volume RPI-RP2](../datasheets/RP2040/notes/flash-crystal.md#rom-usb-loading).
-   Remove the strap after enumeration. Repeat with the Type-C plug flipped.
+   Release the button or strap after enumeration. Repeat with the Type-C plug flipped.
    If both orientations fail, verify power, RUN, the strap at U39.56,
    Y1 startup and USB continuity. For one-sided failure check J2 CC
    pulls and both D pairs. Use SWD at TP98 and TP100–TP102 if USB fails.
@@ -130,8 +119,8 @@ against one board hash. Archive the matching scan header, parts and plots.
    address selection or the common probe.
 1. Qualify [both selector paths](x035-debug.md#trace-contract) with
    dummy loads first. Check reset, power loss, disarm, break before
-   address changes, clock discharge and data turnaround. With interlock
-   fitted, read all eight IDs through the selector and compare against
+   address changes, clock discharge and data turnaround. With the interlock
+   qualified, use U39 to read all eight UIDs through the selector and compare against
    the local map. Program one tile at a time and verify the other images
    stay unchanged. Disable the probe before any new scan commit.
 1. Progress to one quiet link, both directions, two independent ports,
