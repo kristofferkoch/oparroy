@@ -9,6 +9,10 @@ the disconnected state.
 
 ## Trace contract
 
+For the [programmable board](ci-program.md), U39 is the probe. Follow
+[external recovery](ci-program.md#external-recovery) before attaching a
+common external driver. The candidate still needs independent protection.
+
 Feed ordered [phases](../design/x035_debug.py) to `check_trace`. Record
 every intermediate connection and driver change. Bit *i* of each mask
 describes tile *i*. Derive `clock_paths` and `data_paths` independently
@@ -79,7 +83,9 @@ delays and logic thresholds test settled connectivity only.
 **Hold live cuts.** Opening both paths leaves charge on PC19. A
 floating clock can violate the [X035 pad limit](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
 even with instant isolation and zero leakage. Keep the jig engaged
-through discharge. Use one 10 kΩ ±1% resistor per tile from local
+through discharge on the discrete control. The programmable board
+moves the eight bleeds to R323–R330. Fit each bleed only once.
+Use one 10 kΩ ±1% resistor per tile from local
 TP3 (clock) to local TP2 (ground). The existing 10 kΩ data pull
 follows local 3V3N. A single resistor at the probe cannot drain
 a disconnected leaf. Check the pull at both ends of a debug
@@ -88,7 +94,7 @@ transaction and verify continuity before enabling. Allow about
 
 ### Contact map
 
-Use this table only with the [discrete board](ci-bringup.md#before-power).
+Use this table for the [discrete and programmable boards](ci-bringup.md#before-power).
 Use the [front contact coordinates](ci-layout.md#tile-probe-and-monitor-contacts).
 Global TP1, TP2 and TP3 carry probe clock, data and enable.
 Each tile's **local** TP1–TP4 carry rail, ground, clock and data.

@@ -319,7 +319,8 @@ and measure both edges on hardware before release.
 
 ### Supervisor recovery
 
-Use only the [discrete board](x035-discrete.md#reproduction) with U39.
+Use this map for the [programmable board](ci-program.md) and its
+[discrete control](x035-discrete.md#reproduction) with U39.
 Confirm the [bring-up checks](ci-bringup.md#before-power) first.
 **Do not use the older TP60–TP70 map. Its RUN number is a tile supply here.**
 Use the front test pads. Coordinates are millimetres
@@ -343,12 +344,15 @@ earlier X035 layouts tie RUN high. Connect ground first and leave
 probe power disconnected. Use the board supply. Let the
 [internal RUN pull-up](../datasheets/RP2040/notes/flash-crystal.md#reset-run-and-bootsel-wiring)
 release reset. Pull TP99 low with an open drain to reset U39 alone.
-For forced USB recovery, hold RUN low, bridge TP96 to TP97 and release
-RUN. Remove the strap after USB enumeration. Follow the
+For forced USB recovery, hold RUN low, press SW9 or bridge TP96 to TP97
+and release RUN. Release BOOTSEL after USB enumeration. The discrete
+control has only the pads. Follow the
 [bench checks](scan-plane.md#8-bench-verify-additions).
 
 The tile probe uses TP1 for clock, TP2 for data and TP3 for enable.
-GPIO12 on U39 stays disconnected from the data contact. Keep the probe
+Only the discrete control leaves GPIO12 disconnected. On the programmable
+board [remove R331–R333](ci-program.md#external-recovery) before driving
+the common contacts. Keep the probe
 isolated until the [selector conditions](x035-debug.md#trace-contract)
 hold. The test contacts alone cannot enforce them.
 

@@ -2,7 +2,8 @@
 
 Follow the [release review and bring-up plan](ci-bringup.md) before applying power.
 
-Use the [discrete capture](../design/x035_discrete.py) for routing.
+Keep this [capture](../design/x035_discrete.py) as the routing control.
+Use the [programmable successor](ci-program.md) for new work.
 Keep the [placement comparison](x035-ac-board.md) as a control.
 Replace nine UART packs with 36 independent 10 kΩ pulls. Each interface
 takes 31 placements instead of 28. Keep all twelve input filter resistors
