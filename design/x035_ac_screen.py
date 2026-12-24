@@ -1,0 +1,299 @@
+"""Two synchronous loopbacks for the AC prototype. See docs/x035-ac-screen.md."""
+
+import math
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from design.x035_ac import capture
+from design.x035_ac_parts import fitted
+from oparroy.dsl import Circuit, KiCadLibraries
+from oparroy.dsl.values import parse_value
+
+_LENGTHS = (0.02, 0.05, 0.1, 0.3, 1.0, 3.0)
+# Start both links after DC idle. Exercise the extra mark, sync and long runs.
+_BITS = "01" * 40 + "1" * 8 + "0000101111" + "0000111101"
+_START_NS = 1000
+_END_NS = _START_NS + 1000 * len(_BITS)
+
+
+@dataclass(frozen=True)
+class Trial:
+    """Use independent cable lengths and explicit model assumptions."""
+
+    a: float
+    b: float
+    source: float = 22
+    rise_ns: float = 5
+    coupling: float = 1
+    reservoir: float = 1
+    gate_pf: float = 3.5
+    leakage_ua: float = 0
+    step_ns: float = 2
+    distributed: bool = False
+    stop_ns: int = _END_NS
+    open_restore: bool = False
+    supply: float = 3.0
+
+
+def _stimulus(edge: float, supply: float) -> str:
+    levels = [f"0 {supply}"]
+    prior = "1"
+    for bit, level in enumerate(_BITS):
+        if level != prior:
+            t = _START_NS + bit * 1000
+            levels.append(
+                f"{t}n {supply * int(prior)} {t + edge}n {supply * int(level)}"
+            )
+            prior = level
+    return "Vlogic logic 0 pwl(" + "\n+ ".join(levels) + ")"
+
+
+_SHORT = 0.3
+
+
+def _span(lines: list[str], side: str, length: float, *, distributed: bool) -> None:
+    if length <= _SHORT and not distributed:
+        lines.extend(
+            (
+                f"Cnear_{side} near_{side} 0 {length * 23.75}p",
+                f"L{side} near_{side} far_{side} {length * 490}n",
+                f"Cfar_{side} far_{side} 0 {length * 23.75}p",
+            )
+        )
+    else:
+        lines.append(f"T{side} near_{side} 0 far_{side} 0 z0=102 td={length * 4.86}n")
+
+
+def _deck(board: Circuit, case: Trial) -> str:
+    orders = fitted(board)
+
+    def pin(ref: str, n: int) -> str:
+        net = board.parts[ref].pin(n).net
+        if net is None:
+            raise ValueError(f"{ref}.{n} floats")
+        return "0" if net.name == "GND" else net.name
+
+    precharge = f"{pin('D10', 2)} {pin('D10', 1)}"
+    zener = f"{pin('D11', 1)} {pin('D11', 2)}"
+    lines = [
+        "X035 AC trial",
+        f"Vdd vdd 0 {case.supply}",
+        _stimulus(case.rise_ns, case.supply),
+        ".temp 25",
+        ".options tnom=25 method=gear",
+        ".model steer d(is=22n n=1.09 rs=3.4)",
+        ".model restore d(is=23n n=1.025 rs=1)",
+        ".model pre d(is=8n n=1.2 rs=6)",
+        f"Rsense {pin('D9', 3)} sense 1m",
+        f"D10 {precharge} pre",
+        f"Cd10 {precharge} 2p",
+        f"B11 {zener} i=max(0,(v({zener.replace(' ', ',')})-3.45)/90)",
+    ]
+    scale = {
+        "C3": case.reservoir,
+        "C4": case.reservoir,
+        "C5": case.coupling,
+        "C6": case.coupling,
+    }
+    for ref, part in orders.items():
+        if part.symbol in {"Device:R", "Device:C"} and part.value:
+            value = parse_value(part.value, family=part.kind)
+            value *= scale.get(ref, 1.0)
+            lines.append(f"{ref} {pin(ref, 1)} {pin(ref, 2)} {value}")
+    for i in range(1, 5):
+        lines.append(f"Ctv{i} {pin(f'D{i}', 1)} {pin(f'D{i}', 2)} 3.5p")
+        pair = f"D{i + 4}"
+        for j, (anode, cathode) in enumerate(((1, 3), (3, 2))):
+            nodes = f"{pin(pair, anode)} {pin(pair, cathode)}"
+            lines.extend((f"{pair}_{j} {nodes} steer", f"C{pair}_{j} {nodes} 10p"))
+    for i, (side, length) in enumerate(zip("ab", (case.a, case.b), strict=True), 1):
+        gate = pin("D9", i)
+        if not case.open_restore:
+            lines.extend(
+                (f"D9_{side} sense {gate} restore", f"C9_{side} sense {gate} 10p")
+            )
+        _span(lines, side, length, distributed=case.distributed)
+        lines.extend(
+            (
+                f"Cin_{side} {gate} 0 {case.gate_pf}p",
+                f"Iin_{side} {gate} 0 {case.leakage_ua}u",
+                f"Rdriver_{side} logic drive_{side} {case.source}",
+                f"Rnear_{side} send_{side} near_{side} {length * 0.107}",
+                f"Rfar_{side} far_{side} receive_{side} {length * 0.107}",
+            )
+        )
+    lines.extend(
+        (
+            ".control",
+            "set wr_singlescale",
+            "set numdgt=10",
+            f"tran {case.step_ns}n {case.stop_ns}n 0 {case.step_ns}n",
+            (
+                "wrdata trace v(gate_a) v(gate_b) v(bias) v(guard) "
+                "v(bias,sense) v(drive_a) v(drive_b) v(logic)"
+            ),
+            "quit",
+            ".endc",
+            ".end",
+        )
+    )
+    return "\n".join(lines) + "\n"
+
+
+def run(board: Circuit, case: Trial) -> list[list[float]]:
+    """Return time in ns, both gates, bias, guard, D9 A, drives, peak U2 mA."""
+    exe = shutil.which("ngspice")
+    if exe is None:
+        raise FileNotFoundError("ngspice")
+    with TemporaryDirectory() as tmp:
+        result = subprocess.run(  # noqa: S603 - fixed deck
+            [exe, "-n", "-b"],
+            cwd=tmp,
+            input=_deck(board, case),
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=60,
+        )
+        trace = Path(tmp) / "trace"
+        if not trace.exists() or "aborted" in result.stderr:
+            raise ValueError(result.stderr)
+        rows = [list(map(float, row.split())) for row in trace.read_text().splitlines()]
+    for row in rows:
+        if len(row) != 9 or not all(map(math.isfinite, row)):  # noqa: PLR2004
+            raise ValueError("invalid trace row")
+        row[0] *= 1e9
+        row[5] *= 1000
+        row[8] = 1e3 * max(abs(row[8] - v) for v in row[6:8]) / case.source
+    if rows[-1][0] < case.stop_ns - 0.01:
+        raise ValueError("truncated trace")
+    return rows
+
+
+@dataclass(frozen=True)
+class Screen:
+    """Extrema across both links, in V, mA and ns."""
+
+    gate_min: float
+    gate_max: float
+    bias_min: float
+    peak_ma: float
+    driver_ma: float
+    first_peak: float
+    mark_min: float
+    spread_ns: float
+    calibration_ns: float
+
+    @property
+    def exceeds_output_rating(self) -> bool:
+        """Compare the imposed drive with the Table 5 output current limit."""
+        limit_ma = 50
+        return self.driver_ma > limit_ma
+
+
+def transition(
+    samples: list[tuple[float, float]], *, high: bool
+) -> tuple[float, float]:
+    """Bracket one edge, given time offsets and voltages signed toward the new level."""
+    # Reflect falling edges so both scans move upward.
+    early, late, opposite = (1.3, 2.2, 1.5) if high else (-1.5, -0.6, -1.3)
+    peak = prev = samples[0][1]
+    then = samples[0][0]
+    crossings = []
+    if prev >= early:
+        raise ValueError("ambiguous starting level")
+    for t, v in samples[1:]:
+        peak = max(peak, v)
+        if peak >= early and v <= min(opposite, peak - 0.4):
+            raise ValueError("possible Schmitt retrigger")
+        for level in (early, late):
+            if prev < level <= v and (
+                not crossings or (level == late and len(crossings) == 1)
+            ):
+                crossings.append(then + (t - then) * (level - prev) / (v - prev))
+        prev, then = v, t
+    if len(crossings) != 2 or not 0 <= crossings[0] <= crossings[1] < 500:  # noqa: PLR2004
+        raise ValueError("missing or late transition")
+    return crossings[0], crossings[1]
+
+
+def _edges(rows: list[list[float]], channel: int) -> dict[int, tuple[float, float]]:
+    # Discard one training byte for baseline recovery. Check the next seven,
+    # the entire extended mark, sync and the payload character.
+    bits = [i for i in range(10, len(_BITS)) if _BITS[i] != _BITS[i - 1]]
+    edges = {}
+    pos = 0
+    for i, bit in enumerate(bits):
+        start = _START_NS + 1000 * bit
+        stop = _START_NS + 1000 * (bits[i + 1] if i + 1 < len(bits) else len(_BITS))
+        high = _BITS[bit] == "1"
+        while rows[pos + 1][0] < start:
+            pos += 1
+        samples = []
+        while pos < len(rows) and rows[pos][0] < stop:
+            t, v = rows[pos][0], rows[pos][channel]
+            samples.append((t - start, v if high else -v))
+            pos += 1
+        pos -= 1
+        edges[bit] = transition(samples, high=high)
+    return edges
+
+
+def score(rows: list[list[float]]) -> Screen:
+    """Check the 3.0 V operating ranges and envelope threshold crossing times."""
+    if rows[-1][0] < _END_NS - 0.01:
+        raise ValueError("incomplete training and data")
+    gates = [x for row in rows for x in row[1:3]]
+    drives = [x for row in rows for x in row[6:8]]
+    if min(gates) < 0 or max(gates) > 5.5 or min(drives) < 0 or max(drives) > 3:  # noqa: PLR2004
+        raise ValueError("outside buffer operating range")
+    if max(rows[0][1:3]) > 0.6:  # noqa: PLR2004
+        raise ValueError("idle may retain high")
+    edges = [_edges(rows, channel) for channel in (1, 2)]
+    delays = [delay for link in edges for pair in link.values() for delay in pair]
+    drift = max(abs(a - b) for link in edges for a in link[14] for b in link[78])
+    mark = min(min(row[1:3]) for row in rows if 80500 <= row[0] < 89000)  # noqa: PLR2004
+    first = max(max(row[1:3]) for row in rows if 2000 <= row[0] < 3000)  # noqa: PLR2004
+    return Screen(
+        min(gates),
+        max(gates),
+        min(row[3] for row in rows),
+        1000 * max(abs(row[5]) for row in rows),
+        max(row[8] for row in rows),
+        first,
+        mark,
+        max(delays) - min(delays),
+        drift,
+    )
+
+
+def sensitivity(m: float) -> tuple[Trial, Trial]:
+    """Explore stronger/faster and slower/heavier loads at initial tolerances."""
+    return (
+        Trial(m, m, rise_ns=1, source=5, coupling=1.1, reservoir=0.9, leakage_ua=-1),
+        Trial(m, m, rise_ns=10, coupling=0.9, reservoir=0.9, gate_pf=7, leakage_ua=1),
+    )
+
+
+if __name__ == "__main__":
+    board = capture(KiCadLibraries.from_env())
+    trials = [Trial(m, m) for m in _LENGTHS]
+    trials.append(Trial(0.1, 3))
+    for length in (0.02, 0.1, 3):
+        trials.extend(sensitivity(length))
+    trials.append(Trial(0.1, 0.1, distributed=True, step_ns=0.25))
+    for case in trials:
+        result = score(run(board, case))
+        warning = " OVER IO" if result.exceeds_output_rating else ""
+        sys.stdout.write(f"{case} {result}{warning}\n")
+    for length in (0.1, 3):
+        trace = run(board, Trial(length, length, supply=3.3))
+        gates = [v for row in trace for v in row[1:3]]
+        sys.stdout.write(
+            f"{length} m at 3.3 V, gates {min(gates):.3f} to {max(gates):.3f} V, "
+            f"peak U2 {max(row[8] for row in trace):.2f} mA\n"
+        )
