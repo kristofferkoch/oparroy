@@ -1,5 +1,7 @@
 # SRCLK source termination
 
+See the [paired SRCLK and COMMIT study](scan-pairs.md) for independent drive and termination settings.
+
 ## Experiment
 
 Use the [two routed boards](scan-reverse.md#copper-comparison) without
