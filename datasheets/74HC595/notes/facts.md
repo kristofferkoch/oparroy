@@ -46,3 +46,16 @@ There is no 3.3 V guarantee (Rev. 12 §11 Table 7).
   hc595.ibs component (Pin table) on Q0–Q7, supply, ground, DS and OE.
   Use pin 15 or 1–7 for Qn and add IBIS pin capacitance separately.
   The HC595_TRISTN_50 V/T fixtures use 100 Ω.
+
+## Output stress
+
+Rev. 12 §8 Table 4 limits Qn current to ±35 mA with VO between
+−0.5 V and VCC + 0.5 V. Q7S has a separate ±25 mA rating. Supply
+and ground limits are +70 and −70 mA. The table gives no short
+pulse derating. Check both pin and aggregate current during COMMIT.
+
+The [Philips HCMOS family guide](https://assets.nexperia.com/documents/user-manual/HCT_USER_GUIDE.pdf#page=36)
+(1997-11-25, §8.2, Fig. 37 discussion) describes the bus-driver 35 mA
+rating as DC and explicitly anticipates higher switching transients.
+Use peak crossings as diagnostics. The guide supplies no specific
+simultaneous pulse envelope for the 595 ground pin.
