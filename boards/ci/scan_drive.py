@@ -128,13 +128,19 @@ class Source:
     """Ohms specify external series R for RP2040 or total R for a 595."""
 
     drive_ma: int
-    ramp_ns: int
+    ramp_ns: float
     flat: bool
     ohm: int = 0
+    pad_pf: float = 0
 
 
 def pulse(
-    text: str, route: Route, pf: int, src: Source, *, idle_high: bool = False
+    text: str,
+    route: Route,
+    pf: int,
+    src: Source,
+    *,
+    idle_high: bool = False,
 ) -> dict[str, si.Pulse]:
     """Drive one full cycle and bound all receiver crossings."""
     deck, outputs, pad = network(text, route, pf)
@@ -150,6 +156,8 @@ def pulse(
         if src.ohm:
             deck.append(f"Rseries gpio {pad} {src.ohm}")
             pad = "gpio"
+        if src.pad_pf:
+            deck.append(f"Cgpio {pad} 0 {src.pad_pf}p")
         table = pad_table(src.drive_ma, flat=src.flat)
         deck.append(f"Bpad {pad} 0 I=pwl(v({pad},cmd),{table})")
     else:
@@ -214,11 +222,12 @@ def q7(text: str, route: Route, pf: int) -> dict[str, si.Pulse]:
     return {pin: pulse_edges}
 
 
-def _reversals(wave: dict[str, si.Pulse]) -> int:
+def reversals(wave: dict[str, si.Pulse]) -> int:
+    """Count threshold returns across both edges of every receiver."""
     return sum(e.reversals for pair in wave.values() for e in pair.values())
 
 
-def _excursion(wave: dict[str, si.Pulse]) -> float:
+def excursion(wave: dict[str, si.Pulse]) -> float:
     """Largest excursion outside the rails on either normalized polarity."""
     return max(
         max(0.0, e.peak_v - 3.3, -e.trough_v)
@@ -233,10 +242,10 @@ def pair_metrics(
     """Use the idle-high COMMIT release for both control latch and observation."""
     budgets = si.commit_budgets({"srclk": clock, "commit": commit}, period)
     return {
-        "clock_returns": _reversals(clock),
-        "clock_excursion_v": _excursion(clock),
-        "commit_excursion_v": _excursion(commit),
-        "commit_returns": _reversals(commit),
+        "clock_returns": reversals(clock),
+        "clock_excursion_v": excursion(clock),
+        "commit_excursion_v": excursion(commit),
+        "commit_returns": reversals(commit),
         "last_shift_to_commit_ns": min(
             float(v["last_shift_to_commit_ns"]) for v in budgets.values()
         ),
@@ -268,7 +277,7 @@ def shift_metrics(
         "sdo_setup_ns": min(row["sdo"].max_delay_plus_setup_ns for row in budgets),
         "sdi_setup_ns": min(row["sdi"].max_delay_plus_setup_ns for row in budgets),
         "data_returns": max(
-            sum(_reversals(w) for n, w in waves.items() if n != "srclk")
+            sum(reversals(w) for n, w in waves.items() if n != "srclk")
             for waves in variants
         ),
     }
