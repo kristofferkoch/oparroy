@@ -1,6 +1,7 @@
 """Trace the RP2040 programmer through the fitted throws on the saved PCB."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -15,6 +16,7 @@ from boards.ci import (  # noqa: E402
     score,
     x035_jig,
     x035_program_route,
+    x035_reset_route,
 )
 
 Pads = dict[str, dict[int, str]]
@@ -69,8 +71,68 @@ def _paths(pads: Pads, targets: list[str]) -> None:
                 )
 
 
-def test_programmer(tmp_path: Path) -> None:
-    path = x035_program_route.generate(tmp_path)
+def _reset_masks(pads: Pads, targets: list[str], indices: list[int]) -> None:
+    """Shift a complete frame through the actual 595 chain, then sink PC3."""
+    driver = pads["U129"]
+    assert driver[9] == "GND"
+    assert not driver[10]
+    net = "sdo"
+    parallel = []
+    stages = [f"U{i}" for i in (17, 18, 19, *range(22, 30))]
+    for _ in stages:
+        (stage,) = [pads[k] for k in stages if pads[k][14] == net]
+        assert stage[13] == "oe_n"
+        parallel.extend(stage[p] for p in (15, 1, 2, 3, 4, 5, 6, 7))
+        net = stage[9]
+    for i, t in enumerate(targets):
+        assert pads[t][8] == pads[f"TP{12 + i * 11}"][1] == f"T{i}_reset"
+    for mask in range(256):
+        frame = [False] * 104
+        for i, index in enumerate(indices):
+            frame[index] = bool(mask & (1 << i))
+        values = dict(zip(parallel, frame[::-1][: len(parallel)], strict=True))
+        for disabled in (False, True):
+            sinks = {
+                driver[19 - pin]
+                for pin in range(1, 9)
+                if not disabled and values[driver[pin]]
+            }
+            expected = {pads[t][8] for i, t in enumerate(targets) if mask & (1 << i)}
+            assert sinks == (set() if disabled else expected), mask
+
+
+def _reset_trial(
+    board: pcbnew.BOARD, pads: Pads, targets: list[str], scan: str
+) -> None:
+    chip = board.FindFootprintByReference("U129")
+    assert chip.GetValue() == "TBD62083AFNG"
+    assert not chip.IsDNP()
+    assert all(not pads["U39"][i] for i in (11, 12, *range(35, 42)))
+    indices = [
+        int(re.findall(rf"unsigned t{i}_reset_assert = (\d+)U;", scan)[0])
+        for i in range(8)
+    ]
+    _reset_masks(pads, targets, indices)
+    with pytest.raises(AssertionError):
+        _reset_masks(
+            {**pads, "U129": {**pads["U129"], 18: pads[targets[1]][8]}},
+            targets,
+            indices,
+        )
+    with pytest.raises(AssertionError):
+        _reset_masks(pads, targets, indices[::-1])
+    box = pcbnew.BOX2I(pcbnew.VECTOR2I_MM(45, 80), pcbnew.VECTOR2I_MM(27, 20))
+    signals = set(pads["U129"].values()) - {"GND", ""}
+    assert len(signals) == 16  # noqa: PLR2004
+    for track in board.GetTracks():
+        if track.GetNetname() in signals:
+            assert not track.HitTest(box, False)  # noqa: FBT003
+
+
+@pytest.mark.parametrize("population", ["program", "reset"])
+def test_programmer(tmp_path: Path, population: str) -> None:
+    route = x035_reset_route if population == "reset" else x035_program_route
+    path = route.generate(tmp_path)
     board = pcbnew.LoadBoard(str(path))
     gpio = (tmp_path / "x035_program.hpp").read_text()
     for pin, name in enumerate(("request", "clock", "data"), 10):
@@ -110,6 +172,8 @@ def test_programmer(tmp_path: Path) -> None:
         **{f"R{i}": "10k" for i in range(323, 331)},
     }.items():
         assert board.FindFootprintByReference(ref).GetValue() == value
+    if population == "reset":
+        _reset_trial(board, pads, targets, scan)
     _boot(pads)
     _paths(pads, targets)
     for ref, pin, net in (
