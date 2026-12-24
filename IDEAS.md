@@ -11,6 +11,24 @@ real work — **move**, don't copy. Reference, don't duplicate.
   addressing via UNIID enumeration, slotted telemetry.
   See DESIGN.md §2 and docs/phy-analysis.md. Frame format
   detail: the node firmware.
+- **Upgrade node firmware over the oparroy bus.** Try an A/B layout
+  in the [CH32X035's 62 KiB of user flash](datasheets/CH32X035/notes/flash-option-bytes.md).
+  Budget 6 KiB for a write-protected bootloader, 27 KiB each for A
+  and B, and 2 KiB for redundant boot records. Check both image sizes
+  and how the application runs from either address.
+  - Update one node at a time. Reach its neighbours from
+    [opposite ends](docs/two-ports.md#one-forwarding-rule) while it
+    stops forwarding. Write the inactive slot, read it back and verify
+    the whole image before acknowledging it to the supervisor.
+  - On activation, record a single trial boot under watchdog control.
+    Confirm the new slot only after the application exchanges traffic
+    with the supervisor. On reset before confirmation, boot the last
+    confirmed image. Keep its record intact through interrupted writes.
+  - Listen on both ports at reset so the supervisor can request recovery
+    before the application runs. If neither image validates, stay in the
+    loader and accept a replacement. Keep [two-wire debug](datasheets/CH32X035/notes/sdi-debug.md)
+    for provisioning and last-resort recovery. Test power cuts during
+    page writes and boot record changes, plus a trial image that hangs.
 
 ## Fault tolerance
 
