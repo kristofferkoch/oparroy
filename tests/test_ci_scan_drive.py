@@ -214,6 +214,8 @@ def test_dvi_differential_fixture() -> None:
     assert not dvi.sample((0, 0, 2100))[-1]
     assert dvi.sample((8, 2, 1625))[-1]
     assert not dvi.sample((8, 5, 1625))[-1]
+    assert dvi.sample((10, 5, 500))[-1]
+    assert not dvi.sample((10, 5, 500), flat=False)[-1]
     with pytest.raises(ValueError, match="missing differential"):
         dvi.crossing([0, 1], [0, 0.1], 0.5)
 
