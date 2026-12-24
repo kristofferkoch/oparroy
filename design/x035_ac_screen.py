@@ -37,6 +37,8 @@ class Trial:
     stop_ns: int = _END_NS
     open_restore: bool = False
     supply: float = 3.0
+    # Extra shunt load at each end of both spans (fixture contacts and probes).
+    probe_pf: float = 0
 
 
 def _stimulus(edge: float, supply: float) -> str:
@@ -118,6 +120,11 @@ def cable_load(board: Circuit, case: Trial, *, tx_pf: float = 10) -> list[str]:
                 (f"D9_{side} sense {gate} restore", f"C9_{side} sense {gate} 10p")
             )
         _span(lines, side, length, distributed=case.distributed)
+        if case.probe_pf:
+            lines.extend(
+                f"Cprobe_{port}_{side} {port}_{side} 0 {case.probe_pf}p"
+                for port in ("send", "receive")
+            )
         lines.extend(
             (
                 f"Cin_{side} {gate} 0 {case.gate_pf}p",
