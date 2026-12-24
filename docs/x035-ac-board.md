@@ -1,10 +1,9 @@
 # AC fixture placement comparison
 
-Take the **centre band with seed 0** into routing. Keep both input BOMs
-on the same scan map. The four optional arrays save eight fitted parts
-but put an extra 66 mm on the raw button nets. Compare escapes and get
-an assembly quote before choosing the BOM. Carry offset as a fallback
-if the scan crossings cause congestion.
+This comparison retains the UART arrays in both controls. Centre band
+with seed 0 leads this search. The four optional arrays save eight
+fitted parts but add 66 mm to the raw button nets. Use the
+[all-0603 route](x035-discrete.md) for the selected BOM and scan map.
 
 ![Centre band and alternative scan paths](x035-ac-board.svg)
 

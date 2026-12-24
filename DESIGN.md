@@ -672,6 +672,10 @@ application traffic.
 
 ## 6. Test board
 
+Use individual 0603 resistors for the [CI fixture](docs/x035-discrete.md),
+including the UART pulls and input filters. Accept the extra placements
+to avoid depending on stock of isolated resistor arrays.
+
 > Retain the fault coverage goals. The existing tile, SWIO and scan wiring describe the V003 board. See the [X035 migration](#5-mcu-platform) before changing hardware.
 
 Decided: **8 ring nodes + 1 supervisor** (supervisor = MCU or USB bridge
