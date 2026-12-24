@@ -1,5 +1,7 @@
 # CI fixture with individual 0603 resistors
 
+Follow the [release review and bring-up plan](ci-bringup.md) before applying power.
+
 Use the [discrete capture](../design/x035_discrete.py) for routing.
 Keep the [placement comparison](x035-ac-board.md) as a control.
 Replace nine UART packs with 36 independent 10 kΩ pulls. Each interface

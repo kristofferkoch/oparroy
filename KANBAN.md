@@ -122,14 +122,22 @@ V003 board.
   the register model. Check DMA ownership during timer handover and
   ensure recovery on one port keeps the other serving complete frames.
   **Blocked by:** — · **Unblocks:** T72
-- **T78 — Switch both X035 debug wires.** Route clock and bidirectional
+- **T78 — Switch both X035 debug wires.** Choose the
+  [programmer and interlock](docs/ci-bringup.md#decisions-before-ordering)
+  before routing. The discrete board needs an external probe. For
+  autonomous USB flashing prove a two-wire programmer on a stock target
+  and add both GPIO paths, attach arbitration and recovery.
+  Route clock and bidirectional
   data to one powered tile at a time. Check simulated switch paths
   against the [selector contract](docs/x035-debug.md#trace-contract).
   Bound skew, turnaround and leakage from part limits through address
   changes, power cuts and reset. Use the same keyed probe interface on
   the node jig.
   **Blocked by:** — · **Unblocks:** T80, T10c
-- **T32 — Prepare RP2040 supervisor firmware.** Provide
+- **T32 — Prepare RP2040 supervisor firmware.** Build a
+  [safe USB smoke image](docs/ci-bringup.md#supervisor-recovery).
+  Verify the continuous scan echo with OE released before the first
+  commit. Bind firmware to the generated discrete map. Provide
   USB commands, two link endpoints, timestamped capture and fault
   injection. Test the scan zero load, pre-edge SDI sampling, settling
   and earliest valid response in frame N+2. Use the X035 debug pair for
@@ -182,12 +190,15 @@ Reapply every release check to the X035 capture before selecting a layout.
   board support, panel rails and fiducial needs. Regenerate Gerbers,
   drills, BOM and CPL from the same reviewed board. Match rotations,
   DNP and hand-fit exclusions in the assembly preview. Complete the
-  [R234 split-pad review](docs/ci-quote.md#r234-assembly). Check stencil
-  area ratio (aperture area divided by the product of perimeter and
-  foil thickness) for U28 and R234 against the chosen assembly process.
+  [split-pad review](docs/ci-quote.md#r234-assembly) on T6/FI1/RSH.
+  Check stencil area ratio (aperture area divided by the product of
+  perimeter and foil thickness) for SUP/U1 and T6/FI1/RSH against the chosen assembly process.
   **Blocked by:** — · **Unblocks:** T10c
 - **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
-  Extend the [single tile screen](docs/ci-supply.md#tile-restart).
+  Resolve all-on startup before USB enumeration and during RUN reset.
+  Specify a supervisor-only population or hardware power inhibit.
+  Check discharge and backfeed before relying on a power cut.
+  Extend the [plug and restart screen](docs/ci-supply.md#x035-plug-and-cut-cycle).
   Sweep cable and source impedance, existing rail load, effective
   capacitance, ESR and gate slew for single and simultaneous tile
   restart. Record peak USB current, 3V3 minimum, regulator recovery
@@ -197,7 +208,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
-  Supply the [DC screen](docs/ci-supply.md#load-evidence) with
+  Supply the [discrete DC screen](docs/ci-supply.md#x035-dc-budget) with
   evidence-backed current intervals for each 3V3 port and state.
   Track the switched loads under each tile, startup and fault draws.
   Establish the supported source and host limits before and after
@@ -274,8 +285,10 @@ Reapply every release check to the X035 capture before selecting a layout.
   positive margins at 1 and 4 MHz and a failing injected-skew case.
   Record operating limits for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
   **Blocked by:** T86 · **Unblocks:** T45
-- **T81 — Bring up one isolated CI tile at a time.** Start with links
-  disconnected and current limited. Verify rails, reset, supervisor
+- **T81 — Bring up one isolated CI tile at a time.** Follow the
+  [bench sequence](docs/ci-bringup.md#before-power). Confirm the actual
+  population and SEG7 isolation before calling a tile isolated.
+  Verify rails, reset, supervisor
   recovery and safe scan defaults. Measure both selector paths against
   the [trace contract](docs/x035-debug.md#trace-contract) through reset,
   address changes and power cuts. Verify isolation before driving a
@@ -367,16 +380,11 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** T57, T58, T61, T86 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
-  board. The routed candidate gives U21 only
-  221 mm² of total front thermal-zone fill. The
-  [AMS1117 thermal example](datasheets/AMS1117/notes/facts.md#electrical-quick-table)
-  uses 2500 mm² for 55 °C/W. Measure tab-connected copper, necks,
-  vias and plane spreading. Bound dissipation including quiescent
-  current, specify maximum ambient and demonstrate junction margin
-  below 125 °C. Resolve the
-  [ceramic output stability risk](datasheets/AMS1117/notes/quirks.md)
-  with a supported capacitor/regulator combination or a documented
-  rework path and load-step acceptance limits before ordering.
+  board. Review [U30 and the selected TLV1117LV](docs/ci-supply.md#x035-dc-budget)
+  including loaded ground current, input headroom, effective capacitance,
+  tab-connected copper, necks, vias and plane spreading. Specify ambient,
+  demonstrate margin below 125 °C and define load-step acceptance
+  limits before ordering. Keep the AMS1117 analysis on the V003 control.
   **Blocked by:** T36, T45 · **Unblocks:** T10c
 - **T66 — Protect the cut boundary tile from stimulus.** Check
   [tap paths](docs/instrumented-ci.md#5-boundary-node--taps-and-watchdog-defeat)
@@ -394,7 +402,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   times and scope limits.
   **Blocked by:** — · **Unblocks:** T10c
 - **T10c — Release the X035 CI board.** *Shape: chore — needs a human.*
-  Review both port circuits, programming isolation, power switching,
+  Close the [first-power review](docs/ci-bringup.md#decisions-before-ordering)
+  against the board under order. Review both port circuits,
+  programming isolation, power switching,
   scan timing, assembly and independent supervisor recovery against
   design limits and simulations. Match Gerbers, drills, BOM, placement
   and physical checks to one board hash. Review the order before fab.
