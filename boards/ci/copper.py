@@ -113,14 +113,17 @@ def _inline(
     return point == resistor
 
 
-def _cable(
+def _cable(  # noqa: PLR0913
     board: pcbnew.BOARD,
     plane: pcbnew.SHAPE_POLY_SET,
     net: str,
     tvs: str,
     resistor: str | None = None,
+    *,
+    connector: str | None = None,
 ) -> list[str]:
-    connector = "J3" if resistor else "J1"
+    if connector is None:
+        connector = "J3" if resistor else "J1"
     pads = [pad for pad in board.GetPads() if pad.GetNetname() == net]
     by_ref = {pad.GetParentFootprint().GetReference(): pad for pad in pads}
     if connector not in by_ref or tvs not in by_ref:
@@ -246,13 +249,30 @@ def stitching_issues(board: pcbnew.BOARD, references: tuple[str, ...]) -> list[s
     return issues
 
 
-def copper_issues(board: pcbnew.BOARD) -> list[str]:
+def ac_cable_issues(board: pcbnew.BOARD, refs: dict[str, str]) -> list[str]:
+    """Both AC faces have probe branches beyond the external clamps."""
+    plane = _plane(board, pcbnew.In1_Cu, "GND")
+    issues = []
+    for net, connector, tvs in (
+        ("SEG0_A", "J0", "SUP/AC/D2"),
+        ("SEG0_B", "J0", "SUP/AC/D4"),
+        ("CABLE_A", "T0/J1", "T0/AC/D3"),
+        ("CABLE_B", "T0/J1", "T0/AC/D1"),
+    ):
+        issues.extend(_cable(board, plane, net, refs[tvs], connector=refs[connector]))
+    return issues
+
+
+def copper_issues(board: pcbnew.BOARD, refs: dict[str, str] | None = None) -> list[str]:
     """Check fixed TVS escapes and screen plane necks on a refilled CI board."""
     gnd = _plane(board, pcbnew.In1_Cu, "GND")
-    issues = _cable(board, gnd, "SEG0_A", "D1")
-    issues.extend(_cable(board, gnd, "SEG0_B", "D2"))
-    issues.extend(_cable(board, gnd, "CABLE_A", "D3", "R96"))
-    issues.extend(_cable(board, gnd, "CABLE_B", "D4", "R99"))
+    if refs is not None and "SUP/RP1" in refs:
+        issues = ac_cable_issues(board, refs)
+    else:
+        issues = _cable(board, gnd, "SEG0_A", "D1")
+        issues.extend(_cable(board, gnd, "SEG0_B", "D2"))
+        issues.extend(_cable(board, gnd, "CABLE_A", "D3", "R96"))
+        issues.extend(_cable(board, gnd, "CABLE_B", "D4", "R99"))
     issues.extend(_inner_issues(gnd, "In1.Cu GND"))
     issues.extend(_inner_issues(_plane(board, pcbnew.In2_Cu, "3V3"), "In2.Cu 3V3"))
     for layer, lobe in outer_lobes(board):

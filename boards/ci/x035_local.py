@@ -233,6 +233,7 @@ def route(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
         tile = _Cell(board, refs, index)
         tile.power()
         tile.probes()
-        tile.phy()
+        if "AC/U1" not in tile.parts:
+            tile.phy()
         if index == MEASUREMENT_TILE:
             tile.measurement()

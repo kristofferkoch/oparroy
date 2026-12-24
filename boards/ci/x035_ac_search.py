@@ -16,20 +16,25 @@ import pcbnew
 from boards.ci import scan_order as scan
 from boards.ci import x035_spread
 from design import x035_ac_board as ac
-from design import x035_array, x035_band, x035_full
+from design import x035_array, x035_band, x035_discrete, x035_full
+from design.x035_tile import Pose
 from oparroy.dsl import Circuit, KiCadLibraries, annotate
 
 STEPS = 8000
 SEEDS = range(4)
 
 
-def layouts(board: Circuit) -> dict[str, scan.Layout]:
+def layouts(
+    board: Circuit, sites: dict[str, Pose] | None = None
+) -> dict[str, scan.Layout]:
     """Measure the original and moved groups on one actual footprint set."""
     refs = annotate(board).refs
     mapping = {v: k for k, v in refs.items()}
     pcb = pcbnew.BOARD()
     x035_array.outline(pcb)
-    x035_array.populate(pcb, board, refs, ac.placement(board))
+    x035_array.populate(
+        pcb, board, refs, ac.placement(board) if sites is None else sites
+    )
     result = {}
     for trial, groups in ac.TRIALS.items():
         if trial != "band":
@@ -40,16 +45,22 @@ def layouts(board: Circuit) -> dict[str, scan.Layout]:
     return result
 
 
-def search(folder: Path, jobs: int) -> None:
+def search(folder: Path, jobs: int, *, discrete: bool = False) -> None:
     """Save every physical map, including the fixed-pin controls."""
     libs = KiCadLibraries.from_env()
     source = x035_full.capture(libs)
     folder.mkdir(parents=True, exist_ok=True)
+    if discrete:
+        board = x035_discrete.capture(source, libs)
+        cases = [(board, x035_discrete.placement(board))]
+    else:
+        cases = [
+            (ac.capture(source, libs, packed=packed), None) for packed in (False, True)
+        ]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         tasks = {}
-        for packed in (False, True):
-            board = ac.capture(source, libs, packed=packed)
-            for trial, data in layouts(board).items():
+        for board, sites in cases:
+            for trial, data in layouts(board, sites).items():
                 order = data.chain.shortest()
                 for label, sequence, steps, seed in (
                     ("placed", data.order, 0, 0),
@@ -255,7 +266,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--trial", choices=ac.TRIALS, help="limit board export to one trial"
     )
+    parser.add_argument(
+        "--discrete", action="store_true", help="rerun the all-0603 search only"
+    )
     args = parser.parse_args()
+    if args.discrete:
+        search(args.folder, args.jobs, discrete=True)
+        raise SystemExit
     if not args.replay:
         search(args.folder, args.jobs)
     compare(args.folder, (args.trial,) if args.trial else tuple(ac.TRIALS))

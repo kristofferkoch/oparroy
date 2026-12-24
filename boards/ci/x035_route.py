@@ -31,21 +31,23 @@ def _planes(board: pcbnew.BOARD) -> None:
         board.Add(zone)
 
 
-def _trace(board: pcbnew.BOARD, pad: pcbnew.PAD, end: pcbnew.VECTOR2I) -> None:
+def _trace(
+    board: pcbnew.BOARD, pad: pcbnew.PAD, end: pcbnew.VECTOR2I, width: float = 0.5
+) -> None:
     track = pcbnew.PCB_TRACK(board)
     track.SetLayer(pcbnew.F_Cu)
     track.SetStart(pad.GetPosition())
     track.SetEnd(end)
-    track.SetWidth(pcbnew.FromMM(0.5))
+    track.SetWidth(pcbnew.FromMM(width))
     track.SetNetCode(pad.GetNetCode())
     board.Add(track)
 
 
 def _escape(
-    board: pcbnew.BOARD, pad: pcbnew.PAD, offset: pcbnew.VECTOR2I
+    board: pcbnew.BOARD, pad: pcbnew.PAD, offset: pcbnew.VECTOR2I, width: float = 0.5
 ) -> pcbnew.VECTOR2I:
     point = pad.GetPosition() + offset
-    _trace(board, pad, point)
+    _trace(board, pad, point, width)
     via = pcbnew.PCB_VIA(board)
     via.SetPosition(point)
     via.SetViaType(pcbnew.VIATYPE_THROUGH)
@@ -55,6 +57,43 @@ def _escape(
     via.SetNetCode(pad.GetNetCode())
     board.Add(via)
     return point
+
+
+def _buffers(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
+    """Connect each buffer supply pin directly to its own bypass land."""
+    for key, ref in refs.items():
+        if not key.endswith(("/AC/U1", "/AC/U2")):
+            continue
+        chip = board.FindFootprintByReference(ref)
+        cap = board.FindFootprintByReference(refs[key.replace("/AC/U", "/AC/C")])
+        vcc = chip.FindPadByNumber("5")
+        power = cap.FindPadByNumber("1")
+        if vcc.GetNetname() != power.GetNetname():
+            raise ValueError(f"bypass rail mismatch for {key}")
+        ground = chip.FindPadByNumber("2")
+        axis = ground.GetPosition() - vcc.GetPosition()
+        _escape(board, ground, axis.Resize(pcbnew.FromMM(0.9)), 0.25)
+        a, b = vcc.GetPosition(), power.GetPosition()
+        if key.endswith("U2"):
+            # Escape between the two pad rows before turning past output 6.
+            a = chip.GetPosition()
+            _trace(board, vcc, a, 0.25)
+        x, y = b.x - a.x, b.y - a.y
+        diagonal = min(abs(x), abs(y))
+        dx = diagonal if x > 0 else -diagonal
+        dy = diagonal if y > 0 else -diagonal
+        bend = pcbnew.VECTOR2I(b.x - dx, b.y - dy)
+        trace = pcbnew.PCB_TRACK(board)
+        trace.SetLayer(pcbnew.F_Cu)
+        trace.SetStart(a)
+        trace.SetEnd(bend)
+        trace.SetWidth(pcbnew.FromMM(0.25))
+        trace.SetNetCode(vcc.GetNetCode())
+        board.Add(trace)
+        _trace(board, power, bend, 0.3)
+        if key.startswith("SUP/"):
+            offset = (0, -1) if key.endswith("U1") else (0, 1)
+            _escape(board, power, pcbnew.VECTOR2I_MM(*offset))
 
 
 def route(path: Path) -> None:
@@ -93,7 +132,13 @@ def route(path: Path) -> None:
     _trace(board, pin("SUP/U2", "8", "3V3"), feed)
     _escape(board, pin("ViaC28", "2", "GND"), mm(1, 0))
     _escape(board, pin("SUP/U2", "4", "GND"), mm(1.2, 1.2))
+    ac = "SUP/AC/U1" in refs
+    if ac:
+        _buffers(board, refs)
     for key, (_, _, angle) in x035_full.RETURN_SITES.items():
+        if ac and key in {"ViaC23", "ViaC34", "ViaC35", "ViaC38"}:
+            # Use the general plane escape search at the displaced sites.
+            continue
         offset = {0.0: (0, 1), 90.0: (1, 0), 180.0: (0, -1), 270.0: (-1, 0)}[angle]
         a, b = {
             "ViaC20": ((0, 1), (1, 0)),

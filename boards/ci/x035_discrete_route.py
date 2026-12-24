@@ -1,0 +1,56 @@
+"""Generate the all-0603 AC routing candidate and its matching supervisor frame."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pcbnew
+
+from boards.ci import scan_order, x035_ac_search, x035_copper, x035_route
+from design import x035_band, x035_full
+from design import x035_discrete as design
+from oparroy.dsl import KiCadLibraries
+
+ROUTES = Path(__file__).with_name("candidates") / "x035-discrete.txt"
+_FIXED = "f89434d020eb1119fd6aa7b0ac9fd3e625c772eba9a072b22eec9da475b24bbb"
+_SIGNALS = "b9657074f0c60a7e7dc995ab03068e98ef31ba2b4459e5656d3eb62a976d926b"
+
+
+def fixed(directory: Path) -> Path:
+    """Read the actual pad map before writing firmware indices and power copper."""
+    board = design.selected(KiCadLibraries.from_env())
+    path = x035_full.emit(directory, board, design.placement(board))
+    pcb = pcbnew.LoadBoard(str(path))
+    mapping = json.loads(path.with_suffix(".json").read_text())
+    x035_ac_search.verify_pads(pcb, mapping, board)
+    data = scan_order.layout(pcb, mapping)
+    choice = scan_order.estimate(data, data.order)
+    tx, rx = x035_ac_search.frame(choice)
+    path.with_suffix(".scan.json").write_text(
+        json.dumps({**asdict(choice), "tx": tx, "rx": rx}, indent=2) + "\n"
+    )
+    (directory / "x035_scan.hpp").write_text(
+        x035_band.frame_header(tx, rx, "boards.ci.x035_discrete_route")
+    )
+    x035_route.route(path)
+    return path
+
+
+def complete(path: Path, *, outer_ground: bool = True) -> None:
+    """Apply only the signal routes for this assembly and scan assignment."""
+    x035_copper.replay(path, ROUTES, _FIXED, _SIGNALS, outer_ground=outer_ground)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument(
+        "--stage", choices=("fixed", "signals", "stitched"), default="stitched"
+    )
+    args = parser.parse_args()
+    path = fixed(args.directory)
+    if args.stage != "fixed":
+        complete(path, outer_ground=args.stage == "stitched")
