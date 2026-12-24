@@ -116,3 +116,87 @@ def test_sweep_terminates_only_srclk(monkeypatch: pytest.MonkeyPatch) -> None:
         assert waves["commit"]["U1.11"]["rise"].midpoint_ns == 0
     with pytest.raises(ValueError, match="negative source resistance"):
         sim.sweep("", routes, 1, (-1,))
+
+
+def test_idle_high_uses_low_pulse(monkeypatch: pytest.MonkeyPatch) -> None:
+    a, b = (0, 0, pcbnew.F_Cu), (10_000_000, 0, pcbnew.F_Cu)
+    route = measure("CPU.32", {"CPU.32": a, "U1.12": b}, [(a, b)], [])
+
+    def waveform(deck: list[str], *_args: object) -> list[list[float]]:
+        assert any("pulse(3.3 0 " in line for line in deck)
+        return [
+            [t * 1e-9 for t in (2, 3, 4, 5, 127, 130, 133, 136)],
+            [3.3, 2.3, 1, 0, 0, 1, 2.3, 3.3],
+        ]
+
+    monkeypatch.setattr(sim.si, "transient", waveform)
+    edges = sim.pulse("", route, 8, sim.Source(4, 5, flat=True), idle_high=True)[
+        "U1.12"
+    ]
+    assert edges["fall"].midpoint_ns == pytest.approx(1.5)
+    assert edges["rise"].midpoint_ns == pytest.approx(4.5)
+
+
+def test_pair_uses_latest_load_release_and_earliest_latch() -> None:
+    def pulse(first: int, last: int, returns: int = 0) -> sim.si.Pulse:
+        return {
+            "rise": sim.si.Edge(first, last, 0, 3.3, 0, (first + last) / 2),
+            "fall": sim.si.Edge(1, 7, returns, 3.3, 0, 4),
+        }
+
+    clock = {"A.11": pulse(3, 5), "B.2": pulse(4, 9), "C.2": pulse(2, 10, 1)}
+    latch = {"A.12": pulse(5, 9), "B.1": pulse(4, 15, 2), "C.1": pulse(3, 8)}
+    assert sim.pair_metrics(clock, latch, 250) == {
+        "clock_returns": 1,
+        "clock_excursion_v": 0,
+        "commit_excursion_v": 0,
+        "commit_returns": 2,
+        "last_shift_to_commit_ns": 243,
+        "commit_to_next_shift_ns": 239,
+        "min_control_delay_minus_hold_ns": 10,
+        "commit_low_ns": 121,
+    }
+
+
+def test_pair_grid_crosses_both_pad_choices(monkeypatch: pytest.MonkeyPatch) -> None:
+    a, b = (0, 0, pcbnew.F_Cu), (10_000_000, 0, pcbnew.F_Cu)
+    nets = ("srclk", "commit", "sdo", "sdi", "PLANE/chain_obs1")
+    routes = {n: measure(n, {n: a, "U1.11": b}, [(a, b)], []) for n in nets}
+    monkeypatch.setattr(sim, "q7", lambda *_: {})
+    monkeypatch.setattr(sim, "shift_metrics", lambda *_: {})
+
+    def probe(
+        _text: str,
+        route: sim.Route,
+        _pf: int,
+        src: sim.Source,
+        *,
+        idle_high: bool = False,
+    ) -> dict[str, sim.si.Pulse]:
+        assert idle_high == (route.driver == "commit")
+        pin = {"srclk": "U.2", "commit": "U.1"}.get(route.driver, "U.14")
+        edge = sim.si.Edge(1, 3, 100 * src.drive_ma + src.ohm, 3.5, -0.4, 2)
+        wave = {"rise": edge, "fall": edge}
+        if idle_high:
+            return {pin: wave, "V.12": wave}
+        return {pin: wave, "V.11": wave}
+
+    monkeypatch.setattr(sim, "pulse", probe)
+    cases = sim.sweep("", routes, 1, (22,), (33,))
+    assert len(cases) == 28 * 8 * 8
+
+    def setting(row: dict[str, object], key: str) -> int:
+        value = row[key]
+        assert isinstance(value, int)
+        return value
+
+    for row in cases:
+        assert row["clock_returns"] == 4 * (
+            100 * setting(row, "clock_ma") + setting(row, "clock_ohm")
+        )
+        assert row["commit_returns"] == 4 * (
+            100 * setting(row, "commit_ma") + setting(row, "commit_ohm")
+        )
+        assert row["commit_excursion_v"] == pytest.approx(0.4)
+    with pytest.raises(ValueError, match="negative source resistance"):
+        sim.sweep("", routes, 1, (), (-1,))
