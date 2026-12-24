@@ -85,6 +85,9 @@ switched supplies independently. These lengths do not bound rail bounce.
 
 ## Scan edge screen
 
+The 5 ns ramp is an assumed unloaded source. The [pad-curve study](scan-drive.md)
+finds recrossings even at 5 ns with a different source model.
+
 Run the [routed sweep](scan-plane.md#routed-edge-screen) on the selected
 board. Out of 128 scenarios per source resistor, 56 at 0 Ω, 72 at
 33 Ω and 64 at 68 Ω show a reverse threshold crossing on SRCLK or

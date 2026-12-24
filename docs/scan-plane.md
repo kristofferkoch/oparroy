@@ -494,6 +494,8 @@ stackup and supervisor timing are characterized.
 retains every branch, open stub, pin and layer change. The
 [ngspice sweep](../boards/ci/scan_si.py) drives each of 16 nets separately.
 The open-drain enable needs its own reset and release model.
+See the [pad-curve study](scan-drive.md) for the fitted register models
+and the limits of the ramp assumptions.
 
 - Use a uniform lossless 65 Ω, 6 ps/mm line on both faces. For each
   section of at most 10 mm, set series L = Z × delay and split shunt

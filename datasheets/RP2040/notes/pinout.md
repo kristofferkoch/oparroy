@@ -190,3 +190,26 @@ and [offsets and masks](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/r
 [GPIO_SLEW_RATE_SLOW](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/include/hardware/gpio.h)
 is zero. [gpio_set_slew_rate](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/gpio.c)
 uses a masked write to SLEWFAST only.
+
+DRIVE encodes 2, 4, 8 and 12 mA as 0 through 3 (DS §2.19.6.3,
+Table 341). These names specify DC test currents. They neither limit
+instantaneous current nor specify dynamic output impedance. Figure 171
+shows source and sink curves for one typical room-temperature part.
+Observe the separate bank current limits (DS §5.5, Table 625 and
+Figure 171). The Pico SDK 2.2.0 [GPIO enums](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/include/hardware/gpio.h)
+and [masked writes](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/gpio.c)
+agree on both independent fields.
+
+For a static pad approximation, read Figure 171 (DS §5.5.3.5) every
+2 mA. On the 1504 × 1552 embedded graph, current is approximately
+(x − 110) / 45.2 mA, high-side drop is (y − 128.3) / 214 V and
+low-side drop is (1394 − y) / 445 V. The
+[scan model](../../../boards/ci/scan_drive.py) records the sampled
+drops. The curves end at different loads. They provide no relationship
+between SLEWFAST and the transition time on these nets.
+
+The SET alias is +0x2000. GPIO19 (SDO) has offset 0x50. For bench
+selection while the peripheral outputs are disabled, clear bits 5:4
+and 0 via CLR, then write the selected bits via SET. The two writes
+are individually atomic (DS §2.1.2 and §2.19.6.3). The SDK address map
+and pad offsets linked above agree.
