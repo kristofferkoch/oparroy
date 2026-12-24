@@ -254,17 +254,18 @@ Reapply every release check to the X035 capture before selecting a layout.
   flattened netlist. Reject a swapped direction or DC bypass of the capacitor.
   **Blocked by:** T83 · **Unblocks:** T80
 - **T86 — Re-place and reroute the revised CI board.** *Shape: layout.*
-  Start with the [0603 route](docs/x035-discrete.md#open-checks). Close the
-  OE reference gap, review layer transfers and clear the oscillator areas.
+  Start with the [0603 route](docs/x035-discrete.md#open-checks). Preserve
+  return coverage and verify oscillator startup under traffic.
   Repeat the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
   including scan order and legal pin swaps.
-  Reserve space for the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
+  Check the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Place the TVSs at the contacts and keep clamp returns short. Regenerate
   the route and replay from the revised DSL. Check connectivity, DRC,
   probe access, return paths and coupling. Publish comparable scores
   and the board hash for timing and review.
   **Blocked by:** T80 · **Unblocks:** T57, T45
 - **T57 — Check scan timing on routed copper.** *Shape: verification.*
+  Check the [5 ns ramp result](docs/x035-discrete.md#scan-edge-screen).
   Apply fitted Nexperia limits and RP2040 timing to the
   [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
   setup, hold, minimum pulse width and control-to-sense delay at each
@@ -315,8 +316,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
 - **T80 — Integrate eight AC-coupled tiles and both supervisor ports.**
   Qualify the [full AC study](docs/x035-ac-board.md#board-boundary) for
-  each role. Resolve bypass and internal probe loading,
-  replace the legacy tap wiring, price the individual 0603 BOM
+  each role. Settle traffic bypass, measure the
+  [probe load](docs/x035-ac-screen.md#fixture-probes), price the 0603 BOM
   and recheck the shared supply under dual-port traffic. Preserve test access
   for the candidate link and bypass paths. Update scan controls,
   two-wire programming, power domains, observation points and the

@@ -81,6 +81,33 @@ At 3.3 V the model gives gates of 0.197–3.248 V at 10 cm and
 0.198–3.246 V at 3 m. Table 11 lacks a 3.3 V row. Obtain guaranteed
 thresholds over the supply range before using those traces for timing.
 
+## Fixture probes
+
+Add `Trial(probe_pf=...)` at each end of both spans, on the cable side
+of the series resistors. Use equal cable lengths and the reference run
+above. The added capacitance models a contact and its attached probe.
+It excludes lead inductance, switch parasitics and the routed stubs.
+
+| Extra pF per contact | 10 cm spread ns | 10 cm interval error ns | 3 m spread ns | 3 m interval error ns |
+| -------------------: | --------------: | ----------------------: | ------------: | --------------------: |
+|                    0 |           26.26 |                   20.72 |         42.09 |                 32.97 |
+|                    2 |           26.54 |                   20.96 |         42.78 |                 33.71 |
+|                   10 |           27.86 |                   21.92 |         45.19 |                 36.21 |
+|                   20 |           30.11 |                   23.58 |         48.51 |                 39.57 |
+|                   50 |           39.13 |                   30.46 |         57.40 |                 47.86 |
+
+At 3 m, 50 pF exceeds the 41.7 ns interval budget. Even 20 pF leaves
+only 2.1 ns before timer and buffer uncertainties. Start with unloaded
+contacts and compare a measured low-capacitance probe against that
+baseline. None of these cases resolves the ambiguous first high.
+
+For the [GW IBIS replay](x035-ac-ibis.md#reproduction), pass the same
+`probe_pf` to the distributed trial with 10 pF per steering junction.
+At 10 cm, adding 50 pF at each contact changes the typical falling
+peak from 77.10 to 77.75 mA and the fast peak from 149.36 to 150.00 mA.
+The local steering load still dominates this peak. These isolated edges
+use stiff supplies and cannot qualify simultaneous rail current.
+
 ## Output current and model limits
 
 See the [GW IBIS replay](x035-ac-ibis.md) for a vendor-based comparison.
