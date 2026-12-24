@@ -8,6 +8,7 @@ import hashlib
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from itertools import pairwise, product
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -61,10 +62,12 @@ def fixture(
     return (t80 - t20) * 1e9, swing
 
 
-def sample(values: tuple[int, int, int]) -> tuple[int, int, int, float, float, bool]:
+def sample(
+    values: tuple[int, int, int], *, flat: bool = True
+) -> tuple[int, int, int, float, float, bool]:
     """Sweep full command duration in ps."""
     pad, sink, ps = values
-    edge, swing = fixture(ps / 1000, pad, sink)
+    edge, swing = fixture(ps / 1000, pad, sink, flat=flat)
     return pad, sink, ps, edge, swing, MIN_NS <= edge <= MAX_NS
 
 
@@ -77,15 +80,25 @@ def project(board: Path, hc165: Path) -> None:
     if raw != board.read_bytes() or "SUP/RP1" not in mapping.values():
         raise ValueError("expected unchanged discrete AC fixture")
     digest = hashlib.sha256(raw).hexdigest()
-    cases = [(0, 0, 1875), (5, 2, 1775), (8, 2, 1625), (10, 2, 1225), (10, 5, 500)]
-    for case in cases:
-        if not sample(case)[-1]:
-            raise ValueError(f"outside DVI envelope: {case}")
+    # Preserve the tail model when projecting the fitted command.
+    cases = [
+        (0, 0, 1875, 1875),
+        (5, 2, 1775, 1775),
+        (8, 2, 1625, 1625),
+        (10, 2, 1225, 1450),
+        (10, 5, 500, 1300),
+    ]
+    fits = []
+    for pad, sink, limit_ps, linear_ps in cases:
+        for flat, ps in ((True, limit_ps), (False, linear_ps)):
+            if not sample((pad, sink, ps), flat=flat)[-1]:
+                raise ValueError(f"outside DVI envelope: {pad}, {sink}, {ps}, {flat}")
+            fits.append((pad, sink, ps, flat))
 
-    type Job = tuple[tuple[int, int, int], int, tuple[int, int], bool, int]
+    type Job = tuple[tuple[int, int, int, bool], int, tuple[int, int], int]
 
     def run(job: Job) -> list[tuple[object, ...]]:
-        (pad, sink, ps), ma, resistors, flat, load = job
+        (pad, sink, ps, flat), ma, resistors, load = job
         rows = []
         for net, resistance in zip(("srclk", "commit"), resistors, strict=True):
             source = scan.Source(ma, ps / 1000, flat, resistance, pad_pf=pad)
@@ -135,16 +148,20 @@ def project(board: Path, hc165: Path) -> None:
     )
     pairs = ((0, 0), (33, 33), (68, 68), (82, 91), (100, 100), (150, 150), (220, 220))
     with ThreadPoolExecutor(12) as pool:
-        for rows in pool.map(
-            run, product(cases, (2, 12), pairs, (True, False), (4, 8))
-        ):
+        for rows in pool.map(run, product(fits, (2, 12), pairs, (4, 8))):
             writer.writerows(rows)
 
 
 def main() -> None:
     """Write every sample including unmatched cases."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", nargs=2, type=Path, metavar=("BOARD", "HC165"))
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--project", nargs=2, type=Path, metavar=("BOARD", "HC165"))
+    modes.add_argument(
+        "--linear",
+        action="store_true",
+        help="use linear pad extrapolation for the standalone fixture",
+    )
     args = parser.parse_args()
     if args.project:
         project(*args.project)
@@ -155,7 +172,7 @@ def main() -> None:
     )
     grid = product((0, 2, 5, 8, 10, 12, 15, 20), (0, 2, 5), range(25, 2201, 25))
     with ThreadPoolExecutor(8) as pool:
-        writer.writerows(pool.map(sample, grid))
+        writer.writerows(pool.map(partial(sample, flat=not args.linear), grid))
 
 
 if __name__ == "__main__":
