@@ -24,7 +24,8 @@ def _at(curve: Curve, t: float) -> float:
     return y[i - 1] + (t - axis[i - 1]) * (y[i] - y[i - 1]) / (axis[i] - axis[i - 1])
 
 
-def _pwl(curve: Curve) -> str:
+def pwl(curve: Curve) -> str:
+    """Serialize ngspice piecewise linear arguments."""
     return ",".join(f"{x:.12g},{y:.12g}" for x, y in zip(*curve, strict=True))
 
 
@@ -37,22 +38,31 @@ def read_model(path: Path) -> str:
 
 
 @dataclass(frozen=True)
-class _Output:
+class TableModel:
+    """One selected IBIS column with the supported SI table layout."""
+
     text: str
     column: int
+    model_name: str = "LVC_XGOUTN_33"
 
     @property
     def supply(self) -> float:
+        """Voltage for the 3.3 V model column."""
         return (3.3, 3.0, 3.6)[self.column - 1]
 
     @property
     def capacitance(self) -> float:
-        row = self.text.split("[Model]          LVC_XGOUTN_33")[1].split("C_comp")[1]
+        """Die capacitance in farads."""
+        row = self.text.split(f"[Model]          {self.model_name}")[1].split("C_comp")[
+            1
+        ]
         return float(row.split()[self.column - 1].removesuffix("pF")) * 1e-12
 
     def curve(self, name: str, fixture: int = 1) -> Curve:
         """Read a V/I or time/voltage pair in SI units."""
-        model = self.text.split("[Model]          LVC_XGOUTN_33")[1].split("[Model]")[0]
+        model = self.text.split(f"[Model]          {self.model_name}")[1].split(
+            "[Model]"
+        )[0]
         section = model.split(f"[{name}]")[fixture].split("[")[0]
         pairs = [
             line.split()
@@ -92,12 +102,12 @@ class _Output:
             d, e, f = equation(high, i, self.supply)
             up.append((c * e - b * f) / (a * e - b * d))
             down.append((a * f - c * d) / (a * e - b * d))
-        return f"Vu ku 0 pwl({_pwl((t, up))})\nVd kd 0 pwl({_pwl((t, down))})"
+        return f"Vu ku 0 pwl({pwl((t, up))})\nVd kd 0 pwl({pwl((t, down))})"
 
     def driver(self, tag: str, pin: int | None = None) -> str:
         """Add the GW pin network only for external loads."""
         die = f"die{tag}"
-        up, down = _pwl(self.curve("Pullup")), _pwl(self.curve("Pulldown"))
+        up, down = pwl(self.curve("Pullup")), pwl(self.curve("Pulldown"))
         block = f"""Bu{tag} {die} 0 I=v(ku)*pwl(v(vdd,{die}),{up})
 Bd{tag} {die} 0 I=v(kd)*pwl(v({die}),{down})
 Ccomp{tag} {die} 0 {self.capacitance}"""
@@ -157,9 +167,10 @@ quit
     return [list(column) for column in zip(*rows, strict=True)]
 
 
-def _verify(model: _Output, edge: str) -> float:
+def verify_fixture(model: TableModel, edge: str) -> float:
+    """Check reconstruction against both 50 ohm reference loads."""
     fixture = [
-        "GW fixture",
+        "IBIS fixture",
         f"Vdd vdd 0 {model.supply}",
         model.sources(edge),
         model.driver("a"),
@@ -184,9 +195,9 @@ def main(path: Path) -> None:
     text = read_model(path)
     board = capture(KiCadLibraries.from_env())
     for col in (2, 1, 3):
-        model = _Output(text, col)
+        model = TableModel(text, col)
         for edge in ("Falling Waveform", "Rising Waveform"):
-            error = _verify(model, edge)
+            error = verify_fixture(model, edge)
             sources = model.sources(edge)
             fixture = [
                 "GW timing load",

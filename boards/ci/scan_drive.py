@@ -1,0 +1,296 @@
+"""Routed scan sensitivity. See docs/scan-drive.md for model boundaries."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict, dataclass
+from itertools import product
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import pcbnew
+
+from boards.ci import scan_si as si
+from boards.ci.scan_paths import Route, scan_routes
+from design import x035_ac_ibis as ibis
+
+_DIGEST = "e555368235978acfe6c075dc9fb2da48f4015f1e3d0c15bf639bba717fdad521"
+# RP2040 DS Figure 171, see datasheets/RP2040/notes/pinout.md#scan-output-slew.
+# Approximate source and sink drops in mV at successive 2 mA intervals.
+_DROPS = {
+    2: (
+        (125, 256, 396, 541, 700, 877, 1073, 1316, 1639, 2171),
+        (88, 178, 265, 360, 456, 557, 665, 780, 908, 1047),
+    ),
+    4: (
+        (87, 176, 265, 358, 452, 555, 662, 774, 896, 1031, 1181, 1349),
+        (61, 119, 180, 240, 303, 366, 431, 499, 569, 643, 719, 798),
+    ),
+    8: (
+        (59, 106, 162, 214, 270, 326, 386, 443, 508, 569, 634, 704, 774, 849, 921),
+        (38, 74, 110, 148, 187, 225, 261, 301, 342, 380, 420, 463, 506, 548, 590),
+    ),
+    12: (
+        (45, 92, 134, 181, 228, 274, 321, 372, 424, 471, 527, 578, 634, 690, 749),
+        (31, 63, 94, 126, 157, 189, 222, 254, 288, 321, 353, 387, 422, 458, 491),
+    ),
+}
+_EDGES = ("Rising Waveform", "Falling Waveform")
+_VMEAS = 1.65
+_STEP = 0.025
+_START = 2
+_DWELL = 125
+
+
+def pad_table(drive: int, *, flat: bool) -> str:
+    """Return I out of the pad node vs pad voltage minus internal command."""
+    high, low = _DROPS[drive]
+    pairs: list[tuple[int, float]] = [(-v, -i * 2.0) for i, v in enumerate(high, 1)][
+        ::-1
+    ]
+    pairs.append((0, 0))
+    pairs.extend((v, i * 2) for i, v in enumerate(low, 1))
+    if flat:
+        pairs = [(-5000, pairs[0][1]), *pairs, (5000, pairs[-1][1])]
+    else:
+        for k, j in ((0, 1), (-1, -2)):
+            x, y = pairs[k]
+            u, w = pairs[j]
+            end = 5000 if x > 0 else -5000
+            pairs.insert(
+                0 if k == 0 else len(pairs), (end, y + (end - x) * (y - w) / (x - u))
+            )
+    return ",".join(f"{v}m,{i}m" for v, i in pairs)
+
+
+def read_model(path: Path) -> str:
+    """Accept only the audited D pin table and selector revision."""
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != _DIGEST:
+        raise ValueError("expected NXP hc165.ibs revision 1.0")
+    return data.decode("ascii")
+
+
+def package(text: str, pin: str, tag: str, terminal: str, die: str) -> list[str]:
+    """Place the D package between the terminal and the die."""
+    block = text.split("[Component]      74HC165_D\r\n")[1].split(
+        "[Component]", maxsplit=1
+    )[0]
+    r, inductance, c = next(
+        line.split()[-3:] for line in block.splitlines() if line.split()[:1] == [pin]
+    )
+    return [
+        f"Rpkg{tag} {terminal} lead{tag} {r}",
+        f"Lpkg{tag} lead{tag} {die} {inductance}",
+        f"Cpkg{tag} {terminal} 0 {c}",
+    ]
+
+
+def receiver(text: str, pin: str, tag: str, terminal: str) -> list[str]:
+    """Attach the typical 165 input clamps and die capacitance."""
+    model = ibis.TableModel(text, 1, "HC165_IN_33")
+    die = f"in{tag}"
+    low = ibis.pwl(model.curve("GND_clamp"))
+    high = ibis.pwl(model.curve("POWER_clamp"))
+    return [
+        *package(text, pin, tag, terminal, die),
+        f"Cdie{tag} {die} 0 {model.capacitance}",
+        f"Bg{tag} {die} 0 I=pwl(v({die}),{low})",
+        f"Bp{tag} {die} vdd I=pwl(v(vdd,{die}),{high})",
+    ]
+
+
+def network(text: str, route: Route, pf: float) -> tuple[list[str], list[str], str]:
+    """Resolve the X035 receiver types by their physical scan pins."""
+    copper, pins = si.ladder(route)
+    lines = ["CI scan sensitivity", "Vdd vdd 0 3.3", *copper]
+    outputs = []
+    for i, pin in enumerate(route.paths):
+        number = pin.split(".")[1]
+        node = pins[pin]
+        if number in {"1", "2", "10"}:
+            lines.extend(receiver(text, number, str(i), node))
+            node = f"in{i}"
+        elif number in {"11", "12", "14", "31"}:
+            lines.append(f"Cin{i} {node} 0 {pf}p")
+        else:
+            raise ValueError(f"unexpected scan receiver {pin}")
+        outputs.append(f"v({node})")
+    return lines, outputs, pins[route.driver]
+
+
+@dataclass(frozen=True)
+class Source:
+    """Use zero for the assumed 595 source and mA for RP2040 curves."""
+
+    drive_ma: int
+    ramp_ns: int
+    flat: bool
+    ohm: int = 0
+
+
+def pulse(text: str, route: Route, pf: int, src: Source) -> dict[str, si.Pulse]:
+    """Drive one full cycle and bound all receiver crossings."""
+    deck, outputs, pad = network(text, route, pf)
+    ramp = src.ramp_ns
+    deck.append(
+        f"Vcmd cmd 0 pulse(0 3.3 {_START}n {ramp}n {ramp}n {_DWELL - ramp}n 1u)"
+    )
+    if src.drive_ma:
+        table = pad_table(src.drive_ma, flat=src.flat)
+        deck.append(f"Bpad {pad} 0 I=pwl(v({pad},cmd),{table})")
+    else:
+        deck.append(f"Rpad {pad} cmd {src.ohm}")
+    with TemporaryDirectory() as tmp:
+        times, *waves = si.transient(
+            deck, outputs, Path(tmp), _START + 2 * _DWELL, _STEP
+        )
+    ns = [s * 1e9 - _START for s in times]
+    cut = next(i for i, t in enumerate(ns) if t >= _DWELL)
+    return {
+        pin: {
+            "rise": si.edge(ns[:cut], wave[:cut]),
+            "fall": si.edge(
+                [t - _DWELL for t in ns[cut:]], [3.3 - v for v in wave[cut:]]
+            ),
+        }
+        for pin, wave in zip(route.paths, waves, strict=True)
+    }
+
+
+def q7(text: str, route: Route, pf: int) -> dict[str, si.Pulse]:
+    """Express the receiver window relative to Q7's 50 pF timing fixture."""
+    model = ibis.TableModel(text, 1, "HC165_STDOUTN_33")
+    (pin,) = route.paths
+    pulse_edges = {}
+    for edge, direction in zip(_EDGES, ("rise", "fall"), strict=True):
+        deck, outputs, pad = network(text, route, pf)
+        deck.extend(
+            [
+                model.sources(edge),
+                model.driver("a"),
+                *package(text, "9", "q", pad, "diea"),
+                model.driver("b"),
+                *package(text, "9", "ref", "ref", "dieb"),
+                "Cref ref 0 50p",
+                "Rref ref 0 1meg",
+            ]
+        )
+        with TemporaryDirectory() as tmp:
+            t, ref, wave = si.transient(
+                deck, ["v(ref)", *outputs], Path(tmp), 60, _STEP
+            )
+        if direction == "fall":
+            ref, wave = ([3.3 - v for v in values] for values in (ref, wave))
+        anchor = next(i for i, v in enumerate(ref) if v >= _VMEAS)
+        ns = [v * 1e9 for v in t]
+        result = si.edge(ns, wave)
+        pulse_edges[direction] = si.Edge(
+            result.first_ns - ns[anchor],
+            result.settled_ns - ns[anchor - 1],
+            result.reversals,
+            result.peak_v,
+            result.trough_v,
+        )
+    return {pin: pulse_edges}
+
+
+def sweep(text: str, routes: dict[str, Route], jobs: int) -> list[dict[str, object]]:
+    """Cross pad curves and edge assumptions, sharing identical simulations."""
+    pads = ("srclk", "commit", "sdo")
+    obs = ("sdi", "PLANE/chain_obs1")
+    serial = set(routes) - set(pads) - set(obs) - {"oe_n"}
+    cases: list[dict[str, object]] = []
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for pf in (4, 8):
+            registers = {n: q7(text, routes[n], pf) for n in obs}
+            chains = {
+                (ohm, ramp): {
+                    n: pulse(text, routes[n], pf, Source(0, ramp, flat=False, ohm=ohm))
+                    for n in sorted(serial)
+                }
+                for ohm, ramp in product((20, 50), (1, 5))
+            }
+            sources = [
+                Source(*args)
+                for args in product(_DROPS, (1, 2, 3, 4, 5, 10, 20), (True, False))
+            ]
+            pending = {
+                src: {n: pool.submit(pulse, text, routes[n], pf, src) for n in pads}
+                for src in sources
+            }
+            for src, tasks in pending.items():
+                cpu = {n: f.result() for n, f in tasks.items()}
+                for (ohm, ramp), chain in chains.items():
+                    signals = cpu | chain | registers
+                    cases.append(
+                        {
+                            "pad": {
+                                "drive_ma": src.drive_ma,
+                                "ramp_ns": src.ramp_ns,
+                                "flat": src.flat,
+                            },
+                            "hc595_ohm": ohm,
+                            "load_pf": pf,
+                            "hc595_ramp_ns": ramp,
+                            "signals": signals,
+                            "threshold_returns": [
+                                f"{n} {p} {d}"
+                                for n, values in signals.items()
+                                for p, edges in values.items()
+                                for d, e in edges.items()
+                                if e.reversals
+                            ],
+                            "timing": [
+                                si.timing(routes, signals, period)
+                                for period in (1000, 250)
+                            ],
+                        }
+                    )
+    return cases
+
+
+def main() -> None:
+    """Emit board-bound scenarios without redistributing the IBIS file."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("board", type=Path)
+    parser.add_argument("hc165", type=Path)
+    parser.add_argument("--jobs", type=int, default=4)
+    args = parser.parse_args()
+    text = read_model(args.hc165)
+    errors = [
+        ibis.verify_fixture(ibis.TableModel(text, c, "HC165_STDOUTN_33"), edge)
+        for c in (1, 2, 3)
+        for edge in _EDGES
+    ]
+    path = args.board
+    raw = path.read_bytes()
+    mapping = json.loads(path.with_name("placement-map.json").read_text())
+    routes = scan_routes(pcbnew.LoadBoard(str(path)), mapping)
+    if "SUP/RP1" not in mapping.values():
+        raise ValueError("expected discrete AC fixture")
+    if path.read_bytes() != raw:
+        raise ValueError("board changed during extraction")
+    results = sweep(text, routes, args.jobs)
+    json.dump(
+        {
+            "board_sha256": hashlib.sha256(raw).hexdigest(),
+            "hc165_sha256": _DIGEST,
+            "max_fixture_error_v": max(errors),
+            "slew_mapping": "unknown",
+            "device_margins": "unchecked",
+            "cases": results,
+        },
+        sys.stdout,
+        default=asdict,
+        indent=2,
+        allow_nan=False,
+    )
+
+
+if __name__ == "__main__":
+    main()
