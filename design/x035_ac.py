@@ -3,6 +3,7 @@
 from typing import ClassVar
 
 from design.bins import C0603, R0603
+from design.x035_ac_parts import fitted
 from oparroy.dsl import Bat54s, Circuit, MultiUnitPart, Net, SymbolTable, TvsDiode
 
 
@@ -91,4 +92,6 @@ def capture(libs: SymbolTable) -> Circuit:
                 ),
             )
             board.part(f"D{n + 4}", Bat54s(anode=ground, com=pad, cathode=guard))
+    for ref, record in fitted(board).items():
+        board.parts[ref].note = f"{record.name} ({record.lcsc})"
     return board
