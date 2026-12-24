@@ -1,0 +1,85 @@
+"""Active-high X035 CI power capture. Preserve the routed PMOS control."""
+
+from typing import ClassVar
+
+from design import x035_local
+from design.ci_board import TILE_COUNT
+from design.ci_parts import N2n7002
+from design.ci_tiles import MEASUREMENT_TILE
+from design.parts_db import C0603, PARTS, R0603
+from design.x035_core import X035Symbols
+from design.x035_restart import branch
+from oparroy.dsl import Circuit, KiCadLibraries, Net, TypedPart
+
+
+class _FixedSwitch(TypedPart):
+    """Tie QOD to output upstream of any shunt. Pin 4 stays open."""
+
+    pin_map: ClassVar[dict[str, str | tuple[str, ...]]] = {
+        "vin": "1",
+        "gnd": "2",
+        "on": "3",
+        "out": ("5", "6"),
+    }
+
+    def __init__(self, *, vin: Net, gnd: Net, on: Net, out: Net) -> None:
+        super().__init__(None, None, {"vin": vin, "gnd": gnd, "on": on, "out": out})
+
+
+Tps22919 = PARTS.bind("tps22919", _FixedSwitch, class_name="Tps22919")
+
+
+SmallSink = PARTS.bind("2sk3018", N2n7002, class_name="SmallSink")
+
+
+def capture(libs: KiCadLibraries) -> Circuit:
+    """Rename the power bits so old active-low consumers cannot silently reuse them."""
+    source = x035_local.capture(libs)
+    board = Circuit("ac-tps", X035Symbols(libs))
+    controls = {}
+    skip = set()
+    for i in range(TILE_COUNT):
+        branch(source, i)
+        controls[f"T{i}/PWR"] = f"T{i}/POWER_ON"
+        skip.update((f"T{i}/FI1/QPW", f"T{i}/FI1/RPW"))
+    sinks = {f"T{i}/RESET_ASSERT" for i in range(TILE_COUNT)}
+    sinks.update(f"T{i}/BTN_{k}" for i in (1, 3, 5, 7) for k in "AB")
+    drains = {}
+    for gate in sorted(sinks):
+        pins = source.nets[gate].pins
+        (old,) = (p.part for p in pins if p.part.value == "2N7002" and p.number == "1")
+        (bias,) = (p.part for p in pins if p.part.value == "47k")
+        drain = old.pin(3).net
+        if (
+            old.dnp
+            or bias.dnp
+            or old.pin(2).net is not source.nets["GND"]
+            or drain is None
+            or not any(p.net is source.nets["GND"] for p in bias.pins)
+        ):
+            raise ValueError(f"unexpected sink wiring at {old.ref}")
+        drains[gate] = drain.name
+        skip.update((old.ref, bias.ref))
+    for ref, part in source.parts.items():
+        if ref not in skip:
+            board.layout_part(
+                part,
+                {
+                    p.number: controls.get(p.net.name, p.net.name)
+                    for p in part.pins
+                    if p.net
+                },
+            )
+    n = board.nets
+    for i, enable in enumerate(controls.values()):
+        out = f"T{i}/F8_sns" if i == MEASUREMENT_TILE else f"T{i}/3V3N"
+        board.part(
+            f"Xswitch{i}",
+            Tps22919(vin=n["3V3"], gnd=n["GND"], on=n[enable], out=n[out]),
+        )
+        board.part(f"XidlePower{i}", R0603("10k", a=n[enable], b=n["GND"]))
+        board.part(f"Xcin{i}", C0603("1u", a=n["3V3"], b=n["GND"]))
+    for i, (gate, drain) in enumerate(drains.items()):
+        board.part(f"Xsink{i}", SmallSink(g=n[gate], s=n["GND"], d=n[drain]))
+        board.part(f"XidleSink{i}", R0603("10k", a=n[gate], b=n["GND"]))
+    return board
