@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from boards.ci import x035_copper, x035_discrete_route, x035_route
 from design import x035_program
 
-_CHANGES = Path(__file__).with_name("candidates") / "x035-program.txt"
+CHANGES = Path(__file__).with_name("candidates") / "x035-program.txt"
 _FIXED = "a2c2a9236d3a10d5f1defc1268b9c0c1b4ac631842fc8435f174bb827812d409"
 _SIGNALS = "e0666b768474045680a2524b56eb38eda16dcb4cb45b901efefa699a487b9bad"
 
@@ -20,7 +20,7 @@ def generate(directory: Path) -> Path:
     x035_route.route(path)
     with TemporaryDirectory() as folder:
         snapshot = Path(folder) / "signals.txt"
-        snapshot.write_text(x035_discrete_route.overlay(_CHANGES))
+        snapshot.write_text(x035_discrete_route.overlay(CHANGES))
         x035_copper.replay(path, snapshot, _FIXED, _SIGNALS, outer_ground=True)
     return path
 

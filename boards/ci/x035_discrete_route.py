@@ -72,7 +72,7 @@ _REVERSE = ROUTES.with_name("x035-reverse.txt")
 _REVERSE_SIGNALS = "b856d92ecd79bc58682b417c2cd2dd5447b942bfb6fd2a4b836e241657b4b98b"
 
 
-def overlay(changes: Path) -> str:
+def overlay(changes: Path, *revisions: Path) -> str:
     """Overlay whole nets on the control so unchanged tracks have one source."""
 
     def blocks(path: Path) -> dict[str, str]:
@@ -81,7 +81,8 @@ def overlay(changes: Path) -> str:
         }
 
     signals = blocks(ROUTES)
-    signals.update(blocks(changes))
+    for path in (changes, *revisions):
+        signals.update(blocks(path))
     return "".join("@ " + block for block in signals.values())
 
 
