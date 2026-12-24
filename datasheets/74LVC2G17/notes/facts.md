@@ -13,7 +13,8 @@ GND 2, VCC 5 (Tables 1, 3). Check the land pattern against Fig. 10.
   Input capacitance 3.5 pF typical. Input leakage ±1 µA at VCC 5.5 V
   and input 0 or 5.5 V. IOFF ±2 µA at VCC 0 and input or output 5.5 V.
 - Tables 8 and 10 give 1–5.7 ns through 85 °C for 3.0–3.6 V,
-  50 pF, 500 Ω and ≤2.5 ns input edges. Cable edges need characterization.
+  2.7 V stimulus, 50 pF, 500 Ω, open VEXT and ≤2.5 ns input edges.
+  Cable edges need characterization.
 - Table 6 recommends input 0–5.5 V and output 0–VCC. Table 5 stress
   limits are −0.5 to 6.5 V input, −0.5 to VCC + 0.5 V active output
   or −0.5 to 6.5 V output at zero supply. Note 1 conditions excursions
