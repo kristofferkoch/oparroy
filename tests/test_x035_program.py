@@ -1,0 +1,133 @@
+"""Trace the RP2040 programmer through the fitted throws on the saved PCB."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+pcbnew = pytest.importorskip("pcbnew")
+from boards.ci import emc, score, x035_jig, x035_program_route  # noqa: E402
+
+Pads = dict[str, dict[int, str]]
+
+
+def _boot(pads: Pads) -> None:
+    assert pads["SW9"] == {1: "usb_boot", 2: "GND"}
+    assert pads["TP96"][1] == pads["SW9"][1]
+    assert pads["TP97"][1] == pads["SW9"][2]
+    assert pads["R80"] == {1: pads["U39"][56], 2: "usb_boot"}
+    assert pads["R81"] == {1: "SUP/qspi_ss", 2: "3V3"}
+    assert pads["U39"][56] == pads["R81"][1]
+
+
+def _paths(pads: Pads, targets: list[str]) -> None:
+    assert [pads["U39"][i] for i in (13, 14, 15)] == [
+        "prog_request",
+        "prog_clock",
+        "prog_data",
+    ]
+    assert pads["U128"][2] == "GND"
+    assert pads["U128"][5] == "3V3"
+    assert pads["R334"] == {1: pads["U39"][13], 2: "GND"}
+    assert pads["R333"] == {1: pads["U128"][4], 2: pads["TP3"][1]}
+    assert pads["R1"] == {1: pads["TP3"][1], 2: "GND"}
+    assert pads["C171"] == {1: "3V3", 2: "GND"}
+    for address in range(8):
+        for oe, request in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            levels = {"GND": 0, "oe_n": oe, pads["U39"][13]: request}
+            for i in range(3):
+                levels[pads[f"TP{103 + i}"][1]] = (address >> i) & 1
+            gate = pads["U128"]
+            levels[pads["TP3"][1]] = levels[gate[1 if levels[gate[6]] else 3]]
+            edges = []
+            for ref in [*range(1, 10), *range(41, 48)]:
+                switch = pads[f"U{ref}"]
+                edges.append((switch[4], switch[1 if levels[switch[6]] else 3]))
+            for i, pin in enumerate((1, 28)):
+                link = pads[f"R{331 + i}"]
+                assert link == {1: pads["U39"][14 + i], 2: pads[f"TP{i + 1}"][1]}
+                reached = {link[2]}
+                for _ in range(len(edges)):
+                    for a, b in edges:
+                        if a in reached or b in reached:
+                            reached.update((a, b))
+                found = [j for j, t in enumerate(targets) if pads[t][pin] in reached]
+                assert found == ([address] if request and not oe else []), (
+                    address,
+                    pin,
+                    oe,
+                    request,
+                )
+
+
+def test_programmer(tmp_path: Path) -> None:
+    path = x035_program_route.generate(tmp_path)
+    board = pcbnew.LoadBoard(str(path))
+    gpio = (tmp_path / "x035_program.hpp").read_text()
+    for pin, name in enumerate(("request", "clock", "data"), 10):
+        assert f"unsigned {name} = {pin}U;" in gpio
+    scan = (tmp_path / "x035_scan.hpp").read_text()
+    for bit, index in enumerate((96, 101, 54)):
+        assert f"unsigned swio_a{bit} = {index}U;" in scan
+    assert "BOOTSEL" in {
+        item.GetText()
+        for item in board.GetDrawings()
+        if isinstance(item, pcbnew.PCB_TEXT) and item.GetLayer() == pcbnew.F_SilkS
+    }
+    refs = {
+        key: ref
+        for ref, key in json.loads(path.with_suffix(".json").read_text()).items()
+    }
+    assert x035_jig.jig_clearance(board, refs) >= 1.25  # noqa: PLR2004
+    pads = {
+        fp.GetReference(): {
+            int(p.GetNumber()): p.GetNetname()
+            for p in fp.Pads()
+            if p.GetNumber().isdigit()
+        }
+        for fp in board.GetFootprints()
+    }
+    targets = [refs[f"T{i}/CORE/U1"] for i in range(8)]
+    for i, t in enumerate(targets):
+        assert pads[f"R{323 + i}"] == {1: pads[t][1], 2: "GND"}
+    for ref, value in {
+        "R80": "1k",
+        "R81": "10k",
+        "R331": "27",
+        "R332": "27",
+        "R333": "1k",
+        "R334": "10k",
+        "R1": "10k",
+        **{f"R{i}": "10k" for i in range(323, 331)},
+    }.items():
+        assert board.FindFootprintByReference(ref).GetValue() == value
+    _boot(pads)
+    _paths(pads, targets)
+    for ref, pin, net in (
+        ("U128", 1, "prog_request"),
+        ("U47", 1, pads[targets[6]][28]),
+    ):
+        with pytest.raises(AssertionError):
+            _paths({**pads, ref: {**pads[ref], pin: net}}, targets)
+    with pytest.raises(AssertionError):
+        _boot({**pads, "SW9": {1: pads["U39"][56], 2: "GND"}})
+    cli = shutil.which("kicad-cli")
+    assert cli
+    report = tmp_path / "drc.json"
+    subprocess.run(  # noqa: S603
+        [cli, "pcb", "drc", "--format", "json", "-o", str(report), str(path)],
+        check=True,
+    )
+    result = json.loads(report.read_text())
+    assert not result["violations"]
+    assert not result["unconnected_items"]
+    x035_jig.check_jig_paths(board, refs)
+    assert not score.via_land_conflicts(board)
+    returns = emc.screen_x035(board)
+    assert {"prog_clock", "prog_data", "prog_request", "prog_grant"} <= set(
+        returns["nets"]
+    )
+    assert not returns["incomplete"]
+    assert not returns["violations"]

@@ -20,7 +20,7 @@ _FIXED = "f89434d020eb1119fd6aa7b0ac9fd3e625c772eba9a072b22eec9da475b24bbb"
 _SIGNALS = "e390e98acb111ca39f2983bb6ce305d6b30cf60f67526aff712f863d23167a12"
 
 
-def _markings(board: pcbnew.BOARD) -> None:
+def markings(board: pcbnew.BOARD) -> None:
     """Reserve the upper front strip between the stitch row and components."""
     mm = pcbnew.VECTOR2I_MM
     for text, x, height in (
@@ -61,7 +61,7 @@ def fixed(directory: Path) -> Path:
     (directory / "x035_scan.hpp").write_text(
         x035_band.frame_header(tx, rx, "boards.ci.x035_discrete_route")
     )
-    _markings(pcb)
+    markings(pcb)
     if not pcbnew.SaveBoard(str(path), pcb):
         raise OSError(path)
     x035_route.route(path)
@@ -72,7 +72,7 @@ _REVERSE = ROUTES.with_name("x035-reverse.txt")
 _REVERSE_SIGNALS = "b856d92ecd79bc58682b417c2cd2dd5447b942bfb6fd2a4b836e241657b4b98b"
 
 
-def reverse_signals() -> str:
+def overlay(changes: Path) -> str:
     """Overlay whole nets on the control so unchanged tracks have one source."""
 
     def blocks(path: Path) -> dict[str, str]:
@@ -81,8 +81,13 @@ def reverse_signals() -> str:
         }
 
     signals = blocks(ROUTES)
-    signals.update(blocks(_REVERSE))
+    signals.update(blocks(changes))
     return "".join("@ " + block for block in signals.values())
+
+
+def reverse_signals() -> str:
+    """Keep the reverse-clock comparison separate from the control."""
+    return overlay(_REVERSE)
 
 
 def complete(
