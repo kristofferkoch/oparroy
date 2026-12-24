@@ -319,33 +319,36 @@ and measure both edges on hardware before release.
 
 ### Supervisor recovery
 
-Use the front test pads on the X035 fixture. Coordinates are millimetres
+Use only the [discrete board](x035-discrete.md#reproduction) with U39.
+Confirm the [bring-up checks](ci-bringup.md#before-power) first.
+**Do not use the older TP60–TP70 map. Its RUN number is a tile supply here.**
+Use the front test pads. Coordinates are millimetres
 from the upper left, with y increasing downwards. The placement test
 checks 1.5 mm square exposed lands and 1.25 mm radial clearance from
 each probe axis to other footprint boxes. Verify the actual tip and
 fixture tolerances before use.
 
-| Pad  |    x |     y | Connection                            |
-| ---- | ---: | ----: | ------------------------------------- |
-| TP60 | 81.5 |    84 | BOOTSEL through R72 (1 kΩ) to QSPI_SS |
-| TP61 | 84.5 |    84 | Ground for BOOTSEL                    |
-| TP62 | 55.5 |   104 | Probe ground                          |
-| TP63 |   52 |  98.5 | RUN, U37.26                           |
-| TP64 | 57.5 | 100.4 | SWCLK, U37.24                         |
-| TP65 | 54.6 | 98.35 | SWDIO, U37.25                         |
-| TP66 | 58.5 |   104 | 3V3 target reference, sense only      |
+| Pad   |    x |     y | Connection                            |
+| ----- | ---: | ----: | ------------------------------------- |
+| TP96  | 81.5 |    84 | BOOTSEL through R80 (1 kΩ) to QSPI_SS |
+| TP97  | 84.5 |    84 | Ground for BOOTSEL                    |
+| TP98  | 55.5 |   104 | Probe ground                          |
+| TP99  |   52 |  98.5 | RUN, U39.26                           |
+| TP100 | 57.5 | 100.4 | SWCLK, U39.24                         |
+| TP101 | 54.6 | 98.35 | SWDIO, U39.25                         |
+| TP102 | 58.5 |   104 | 3V3 target reference, sense only      |
 
-Verify isolation from 3V3 on the unpowered board. Legacy boards and
+Verify RUN isolation from 3V3 on the unpowered board. Legacy boards and
 earlier X035 layouts tie RUN high. Connect ground first and leave
 probe power disconnected. Use the board supply. Let the
 [internal RUN pull-up](../datasheets/RP2040/notes/flash-crystal.md#reset-run-and-bootsel-wiring)
-release reset. Pull TP63 low with an open drain to reset U37 alone.
-For forced USB recovery, hold RUN low, bridge TP60 to TP61 and release
+release reset. Pull TP99 low with an open drain to reset U39 alone.
+For forced USB recovery, hold RUN low, bridge TP96 to TP97 and release
 RUN. Remove the strap after USB enumeration. Follow the
 [bench checks](scan-plane.md#8-bench-verify-additions).
 
 The tile probe uses TP1 for clock, TP2 for data and TP3 for enable.
-GPIO12 on U37 stays disconnected from the data contact. Keep the probe
+GPIO12 on U39 stays disconnected from the data contact. Keep the probe
 isolated until the [selector conditions](x035-debug.md#trace-contract)
 hold. The test contacts alone cannot enforce them.
 
@@ -353,19 +356,19 @@ hold. The test contacts alone cannot enforce them.
 
 Read the selector at the board. A requested address alone cannot
 confirm which tile the switches connect. Use high impedance inputs on
-TP67–TP70 and sense RUN on TP63, 3V3 on TP66 and the selected tile's
-local supply on its own `Tn/TP1`. Use TP62 for ground. The global TP1
+TP103–TP106 and sense RUN on TP99, 3V3 on TP102 and the selected tile's
+local supply on its own `Tn/TP1`. Use TP98 for ground. The global TP1
 is the probe clock. Key the rail contact to the physical tile.
 
-| Pad  |      x |      y | Connection |
-| ---- | -----: | -----: | ---------- |
-| TP1  |     91 |     81 | SDI clock  |
-| TP2  |  88.75 |   91.9 | SWIO data  |
-| TP3  |     91 |     99 | SDI enable |
-| TP67 |     91 | 105.55 | swio_a0    |
-| TP68 |   87.5 |  96.95 | swio_a1    |
-| TP69 | 132.85 |    101 | swio_a2    |
-| TP70 |     91 |  120.8 | oe_n       |
+| Pad   |      x |      y | Connection |
+| ----- | -----: | -----: | ---------- |
+| TP1   |     91 |     81 | SDI clock  |
+| TP2   |  88.75 |   91.9 | SWIO data  |
+| TP3   |     91 |     99 | SDI enable |
+| TP103 |     91 | 105.55 | swio_a0    |
+| TP104 |   87.5 |  96.95 | swio_a1    |
+| TP105 | 132.85 |    101 | swio_a2    |
+| TP106 |     91 |  120.8 | oe_n       |
 
 All four monitor contacts land on existing traces.
 Include pad, fixture and monitor

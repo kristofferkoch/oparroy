@@ -88,6 +88,7 @@ transaction and verify continuity before enabling. Allow about
 
 ### Contact map
 
+Use this table only with the [discrete board](ci-bringup.md#before-power).
 Use the [front contact coordinates](ci-layout.md#tile-probe-and-monitor-contacts).
 Global TP1, TP2 and TP3 carry probe clock, data and enable.
 Each tile's **local** TP1–TP4 carry rail, ground, clock and data.
@@ -95,21 +96,20 @@ Keep the high impedance monitor for data separate from the programmer.
 
 | Tile | Local TP1–TP4 on board | Ground centre x, y (mm) | Pitch along x |
 | ---- | ---------------------- | ----------------------- | ------------- |
-| 0    | TP4–TP7                | 37.5, 29                | +3 mm         |
-| 1    | TP11–TP14              | 92.5, 29                | +3 mm         |
-| 2    | TP18–TP21              | 147.5, 29               | +3 mm         |
-| 3    | TP25–TP28              | 202.5, 29               | +3 mm         |
-| 4    | TP32–TP35              | 202.5, 151              | −3 mm         |
-| 5    | TP39–TP42              | 147.5, 151              | −3 mm         |
-| 6    | TP46–TP49              | 92.5, 151               | −3 mm         |
-| 7    | TP53–TP56              | 37.5, 151               | −3 mm         |
+| 0    | TP8–TP11               | 37.5, 29                | +3 mm         |
+| 1    | TP19–TP22              | 92.5, 29                | +3 mm         |
+| 2    | TP30–TP33              | 147.5, 29               | +3 mm         |
+| 3    | TP41–TP44              | 202.5, 29               | +3 mm         |
+| 4    | TP52–TP55              | 202.5, 151              | −3 mm         |
+| 5    | TP63–TP66              | 147.5, 151              | −3 mm         |
+| 6    | TP74–TP77              | 92.5, 151               | −3 mm         |
+| 7    | TP85–TP88              | 37.5, 151               | −3 mm         |
 
 The [routed check](../boards/ci/x035_jig.py) follows actual copper
 from the four contacts to each MCU. It checks probe roots, selector
 outputs, all three address trees, shift-register disables and RUN.
-Board `71deca765611` gives ≥1.345 mm free radius to other footprint
-boxes across 32 exposed 1.5 mm square lands. Tile 4 data and tile 7
-sense set the minimum. Keep barrel radius plus error ≤1.25 mm.
+The [discrete board](x035-discrete.md#reproduction) `a21231c5bcb8` gives ≥1.345 mm free radius to other footprint
+boxes across 32 exposed 1.5 mm square lands. Keep barrel radius plus error ≤1.25 mm.
 Use the [drawing comparison](x035-jig.md#drawing-comparison) for each
 four-pin row. Include mask tolerances and keep tip radius plus error
 inside the exposed half-width. Stroke, keying and compression need
@@ -120,7 +120,7 @@ the mating drawing and sample.
 Use a separately powered jig. Keep the key fixed and arm only
 after verified supply, ground, clock bleed and logic contact.
 Inhibit the key on any contact fault. Connect neither jig rail
-to a board supply. Feed TP66 only into the board-rail monitor.
+to a board supply. Feed TP102 only into the board-rail monitor.
 
 1. Use a [TLV3201 DBV](../datasheets/TLV3201/notes/facts.md) on
    precision 5 V ±0.1%. Pin 5 takes power with 100 nF to pin 2
