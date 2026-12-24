@@ -22,3 +22,10 @@ GND 2, VCC 5 (Tables 1, 3). Check the land pattern against Fig. 10.
   or −0.5 to 6.5 V output at zero supply. Note 1 conditions excursions
   on current. Negative clamp limit 50 mA magnitude, output ±50 mA
   within rails, supply and ground 100 mA magnitude each.
+
+## Static supply screen
+
+Rev 12 §11 Table 7 lists 4 µA maximum ICC at 5.5 V with rail inputs
+and zero output load. ΔICC reaches 500 µA at VI = VCC − 0.6 V under
+the table conditions. Neither row bounds arbitrary midrail bias.
+This logic device has no SDK.
