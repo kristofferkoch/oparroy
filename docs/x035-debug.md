@@ -11,7 +11,9 @@ the disconnected state.
 
 For the [programmable board](ci-program.md), U39 is the probe. Follow
 [external recovery](ci-program.md#external-recovery) before attaching a
-common external driver. The candidate still needs independent protection.
+common external driver. Use the [onboard sequence](ci-program.md#attach-sequence)
+for commanded cuts. The following trace contract targets the external
+jig with independent protection. Keep its loss-of-power tests intact.
 
 Feed ordered [phases](../design/x035_debug.py) to `check_trace`. Record
 every intermediate connection and driver change. Bit *i* of each mask

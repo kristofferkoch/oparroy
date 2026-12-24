@@ -2,7 +2,7 @@
 
 Use U39 as the USB endpoint and two-wire programmer for one of eight
 CH32X035G8R6s. Hold fabrication. The routed candidate gives U39 physical
-access. Firmware, fault isolation and flashing on hardware remain open.
+access. Firmware, individual reset and flashing on hardware remain open.
 Follow the [bring-up plan](ci-bringup.md) and [release queue](../KANBAN.md).
 
 ## Reproduction
@@ -50,7 +50,46 @@ The 240 × 180 mm outline has 920 sites including contacts and mounting
 holes. The 15 additions are SW9, U128, C171 and twelve 0603 resistors.
 Keep all [106 contacts](ci-layout.md#supervisor-recovery).
 
+## Individual reset options
+
+PC3 (pin 8) reaches a local test point on each tile. U39 has no direct
+control on this revision. Leave PC17 BOOT independent. Verify the
+[reset option and timing](../datasheets/CH32X035/notes/startup.md#reset-and-debug-access)
+before driving PC3. Keep the reset pin reserved in all test images.
+
+The 104-clock map has 88 parallel outputs across eleven 595s and
+16 observation clocks. Of the 88 outputs, 79 have loads. The other
+nine reach only their own pad. Read these from the routed board and
+the generated scan JSON. The spare net names predate the pin swaps.
+
+| 595 | Free package pins | TX indices in pin order |
+| --- | ----------------- | ----------------------- |
+| U19 | 3, 4, 5, 6        | 100, 99, 98, 97         |
+| U22 | 5                 | 74                      |
+| U26 | 2, 3              | 37, 36                  |
+| U28 | 5, 7              | 18, 16                  |
+
+Start with eight spare Q outputs feeding one [octal sink](../datasheets/TBD62083A/notes/facts.md).
+One asserted bit grounds one PC3. Zero releases it to its local bias.
+Check that a floating input releases reset when OE is high. Verify
+the local pull-up before counting on just one placement. Compare
+central routing with distributed sinks near the tiles. Never drive
+a cut tile high from the always-powered 595. Regenerate indices after
+pin optimization. With scan reset, detach debug before changing
+the reset mask and test how soon RVSWD can attach after release.
+
+A zero-placement alternative uses eight of U39 GPIO8, GPIO9 and
+GPIO23–29. Preload low and switch only output enable. Release to
+high impedance with pulls disabled. This permits a reset edge without
+COMMIT. The [reset pull-downs](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
+remain during supervisor reset and ROM boot. Check the resulting PC3
+voltage and all power sequences. Reject the direct option if it needs
+firmware to establish a valid level during startup.
+
 ## Attach sequence
+
+Give the supervisor exclusive ownership of debug, COMMIT and tile
+power changes for the entire session. Reject conflicting commands.
 
 1. Float GPIO11 and GPIO12. Disable internal pulls during handoff.
    Hold GPIO10 low. Verify TP3 low and both switches open.
@@ -58,19 +97,30 @@ Keep all [106 contacts](ci-layout.md#supervisor-recovery).
    indices 96, 101 and 54 respectively, preserving all other controls.
    Address zero selects T0. Confirm TP103–TP105, RUN, OE, selected
    supply and reset. A scan bit cannot prove rail voltage.
-1. With independent protection qualified, request attach. Check TP3,
+1. On a stable, powered target request attach. Check TP3,
    then start [RVSWD](../datasheets/CH32X035/notes/sdi-debug.md).
    Release the outgoing driver before turnaround. Verify UID against the
    local map before erasing. Write and read back the smoke image. Check
    all seven peers for unexpected writes.
-1. Float both pins and drop request before any COMMIT, cut or reset.
-   Observe both paths open and the clock discharged before switching.
-   Require fresh authorization after faults.
+1. On completion, abort or timeout, stop the transaction engine and
+   prevent queued transfers from restarting it. Float both GPIOs and
+   drop request before any COMMIT, cut or reset. Keep power on if
+   disarm fails. Measure isolation and discharge on the bench and
+   enforce the qualified delay before permitting a cut. Check both
+   [pad voltages](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
+   throughout rail decay. Require a fresh attach after cancellation.
+1. Treat interrupted writes as an invalid image. Restore stable power,
+   reset, reattach and confirm the UID. Erase and rewrite user flash,
+   verify readback and check a fresh boot. Preserve option bytes and
+   system flash. Use local recovery if attach fails.
 
-**U128 alone cannot enforce this sequence.** It cannot sense selected
-power, check the address or latch a fault. A stale high request can
-reconnect on OE release. Keep cuts and live fault tests disabled until
-the [interlock contract](x035-debug.md#trace-contract) holds.
+U128 inhibits attach while OE is high. It cannot detect a failed tile
+supply or latch a trip. A stale high request can reconnect on OE
+release. Default to disarmed before enabling the scan outputs.
+Unexpected rail loss while attached can overstress the pads. Exclude
+live cuts while attached from onboard operation. The stronger
+[external jig contract](x035-debug.md#trace-contract) covers a separate
+fault model.
 
 ## External recovery
 

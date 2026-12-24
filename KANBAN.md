@@ -44,7 +44,8 @@ graph TD
     T86 --> T45
     T39[T39 Partial connector faults] --> T79
     T77[T77 X035 node capture] --> T80
-    T78[T78 Two-wire debug fan-out] --> T80
+    T87[T87 Individual tile reset] --> T78[T78 Onboard programming]
+    T78 --> T80
     T80 --> T10c
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
@@ -122,19 +123,31 @@ V003 board.
   the register model. Check DMA ownership during timer handover and
   ensure recovery on one port keeps the other serving complete frames.
   **Blocked by:** — · **Unblocks:** T72
+- **T87 — Reset each tile from the supervisor.** Compare the
+  [reset options](docs/ci-program.md#individual-reset-options) against
+  placement, routing, power-off leakage and supervisor reset defaults.
+  Keep all eight resets independently assertable and retain local access.
+  Confirm PC3 reset options, bias, pulse width, release time and noise
+  margin. Test OE high, zero frame, stale latch, RUN, USB boot and
+  tile power transitions. Reject backfeed and spurious neighbour resets.
+  Capture the chosen circuit in the DSL, generate the control map and
+  exercise all 256 masks in the register model. Check reset recovery
+  with debug disconnected before relying on it for a broken image.
+  **Blocked by:** — · **Unblocks:** T78
 - **T78 — Qualify autonomous two-wire programming.** Use the
   [onboard RP2040 paths](docs/ci-program.md) for all eight G8R6s.
   Prove RVSWD transactions, UID selection, erase, write, verify and
   bad-image recovery over USB. Reject out-of-range addresses and
-  stale requests. Require independent selected-rail qualification,
-  latched disarm on faults and loss of RUN, and isolation with scan
-  wedged. Check GPIO pulls, U128 input thresholds and delay, R333/R1
+  stale requests. Enforce [mutual exclusion](docs/ci-program.md#attach-sequence)
+  across USB, scan, debug and fault injection. Test cancellation in
+  every phase, queued COMMIT, DMA still driving, timeout, disconnect
+  and RUN reset. Bound normal rail droop and discharge before a cut.
+  Check GPIO pulls, U128 input thresholds and delay, R333/R1
   levels, target clock bleeds, data turnaround and break before COMMIT.
-  Test backfeed and wrong-target writes under every reset and cut.
-  Compare the [selector contract](docs/x035-debug.md#trace-contract)
-  with measured paths. Qualify the keyed external fallback with the
-  three links removed and retain local recovery on every tile.
-  **Blocked by:** — · **Unblocks:** T80, T10c
+  Test backfeed and wrong-target writes across commanded transitions.
+  Recover interrupted user flash on the same UID after safe detach.
+  Check the external fallback with all three links removed.
+  **Blocked by:** T87 · **Unblocks:** T80, T10c
 - **T32 — Prepare RP2040 supervisor firmware.** Build a
   [safe USB smoke image](docs/ci-bringup.md#supervisor-recovery).
   Verify the continuous scan echo with OE released before the first
@@ -297,9 +310,10 @@ Reapply every release check to the X035 capture before selecting a layout.
   Check cold USB boot and RUN reset via both SW9 and TP96/97 with
   blank and valid flash in both plug orientations. Verify rails, SWD
   fallback and safe scan defaults. Measure both selector paths against
-  the [trace contract](docs/x035-debug.md#trace-contract) through reset,
-  address changes and power cuts. Verify isolation before driving a
-  neighbour. Flash and recover a bad image on each tile, check cold
+  the [onboard sequence](docs/ci-program.md#attach-sequence) through
+  reset, address changes and commanded power cuts. Verify isolation before driving a
+  neighbour. Pulse each reset and confirm the seven peers keep running.
+  Flash and recover a bad image on each tile, check cold
   and warm RAM markers, reset flags and watchdog restart. Compare all
   three UID words across starts and tiles and log each UID by serial.
   **Blocked by:** T10c, T70, T12 · **Unblocks:** T72
