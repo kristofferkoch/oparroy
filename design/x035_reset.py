@@ -35,13 +35,15 @@ CHANNELS = (
 )
 
 
-def capture(libs: KiCadLibraries) -> Circuit:
+def controls(
+    libs: KiCadLibraries, name: str, channels: tuple[tuple[str, int, int], ...]
+) -> Circuit:
     """Replace only unused parallel outputs. Keep PC3 contacts and local bias."""
     base = x035_program.capture(libs)
-    board = Circuit("ac-reset", _Symbols(libs))
+    board = Circuit(name, _Symbols(libs))
     replace = {
         (f"PLANE/{stage}/U1", str(pin)): f"T{tile}/RESET_ASSERT"
-        for stage, pin, tile in CHANNELS
+        for stage, pin, tile in channels
     }
     for ref, part in base.parts.items():
         wiring = {p.number: p.net.name for p in part.pins if p.net}
@@ -51,6 +53,12 @@ def capture(libs: KiCadLibraries) -> Circuit:
                     raise ValueError(f"occupied scan output {ref}.{pin}")
                 wiring[pin] = replace[ref, pin]
         board.layout_part(part, wiring)
+    return board
+
+
+def capture(libs: KiCadLibraries) -> Circuit:
+    """Fit the shared octal sink."""
+    board = controls(libs, "ac-reset", CHANNELS)
     driver = board.part(
         "Xreset",
         symbol=_DRIVER.ref,
