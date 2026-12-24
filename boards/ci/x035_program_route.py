@@ -11,7 +11,7 @@ from design import x035_program
 
 _CHANGES = Path(__file__).with_name("candidates") / "x035-program.txt"
 _FIXED = "a2c2a9236d3a10d5f1defc1268b9c0c1b4ac631842fc8435f174bb827812d409"
-_SIGNALS = "d4b12d6aecfc580acd702c37ac1b182c704b6382c373db1ffd69a1db331feb1d"
+_SIGNALS = "e0666b768474045680a2524b56eb38eda16dcb4cb45b901efefa699a487b9bad"
 
 
 def generate(directory: Path) -> Path:
