@@ -36,6 +36,7 @@ DEFAULT_PREFIX_RULES: tuple[tuple[str, str], ...] = (
     ("Connector:TestPoint*", "TP"),
     ("Connector*:*", "J"),
     ("Device:R", "R"),
+    ("Device:R_Pack04", "RN"),
     ("Device:C", "C"),
     ("Device:L", "L"),
     ("Device:LED", "LED"),

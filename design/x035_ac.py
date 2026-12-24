@@ -41,6 +41,12 @@ def _bias(board: Circuit, vdd: Net, ground: Net, guard: Net) -> Net:
 def capture(libs: SymbolTable) -> Circuit:
     """Expose the four node UART nets and the four cable contacts separately."""
     board = Circuit("x035-ac", libs)
+    populate(board)
+    return board
+
+
+def populate(board: Circuit) -> None:
+    """Place the fitted network in a fresh child circuit."""
     vdd, ground = board.port("VDD"), board.port("GND")
     guard = board.net("guard")
     bias = _bias(board, vdd, ground, guard)
@@ -94,4 +100,3 @@ def capture(libs: SymbolTable) -> Circuit:
             board.part(f"D{n + 4}", Bat54s(anode=ground, com=pad, cathode=guard))
     for ref, record in fitted(board).items():
         board.parts[ref].note = f"{record.name} ({record.lcsc})"
-    return board
