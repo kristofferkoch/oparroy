@@ -95,6 +95,7 @@ next design.
 
 ## X035 CI placement study
 
+Start from the [routed 0603 fixture](x035-discrete.md).
 Compare the [AC input cell](x035-input.md) and the [full AC fixture](x035-ac-board.md)
 separately. The generator below retains the legacy cable interface as a control.
 

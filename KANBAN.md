@@ -38,7 +38,6 @@ graph TD
     T83 --> T77
     T69 --> T80[T80 X035 CI tiles]
     T39 --> T80
-    T84[T84 CI resistor arrays] --> T80
     T85[T85 Balanced framing] --> T72
     T80 --> T86[T86 New placement and copper]
     T86 --> T57
@@ -102,15 +101,6 @@ V003 board.
   TVS capacitance and residual voltage. Extract vendor limits and model
   uncertainty. Compare the two package reductions separately.
   **Blocked by:** — · **Unblocks:** T69, T39, T77
-- **T84 — Optimize CI resistor feeders and placement.** *Shape: DFM.*
-  Inventory the [whole board](docs/x035-ac.md#assembly-comparison)
-  from the flattened capture. Compare four singles with one isolated
-  array at each interface. Price the [input filter pack](docs/x035-input.md#comparison)
-  against three singles. Check button escapes on all four input tiles.
-  Count unused elements, placement and feeder charges and remaining
-  0603 lines. Check each switched rail separately. Reject a commoned
-  substitution and compare escape routing before selecting groups.
-  **Blocked by:** — · **Unblocks:** T80
 - **T85 — Implement balanced UART framing and reacquisition.** Freeze
   the [6b/8b mapping](docs/x035-ac.md#acquire-from-silence), padding,
   filler and marker with host vectors. Test all starting phases, break
@@ -264,9 +254,10 @@ Reapply every release check to the X035 capture before selecting a layout.
   flattened netlist. Reject a swapped direction or DC bypass of the capacitor.
   **Blocked by:** T83 · **Unblocks:** T80
 - **T86 — Re-place and reroute the revised CI board.** *Shape: layout.*
-  Start with the [paired centre-band layouts](docs/x035-ac-board.md#scan-search).
+  Start with the [0603 route](docs/x035-discrete.md#open-checks). Close the
+  OE reference gap, review layer transfers and clear the oscillator areas.
   Repeat the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
-  including scan order, legal pin swaps and array permutations.
+  including scan order and legal pin swaps.
   Reserve space for the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Place the TVSs at the contacts and keep clamp returns short. Regenerate
   the route and replay from the revised DSL. Check connectivity, DRC,
@@ -325,14 +316,14 @@ Reapply every release check to the X035 capture before selecting a layout.
 - **T80 — Integrate eight AC-coupled tiles and both supervisor ports.**
   Qualify the [full AC study](docs/x035-ac-board.md#board-boundary) for
   each role. Resolve bypass and internal probe loading,
-  replace the legacy tap wiring, apply the selected resistor groups
+  replace the legacy tap wiring, price the individual 0603 BOM
   and recheck the shared supply under dual-port traffic. Preserve test access
   for the candidate link and bypass paths. Update scan controls,
   two-wire programming, power domains, observation points and the
   measurement shunt. Verify reset equivalence, trace every control and
   reject a V003 pin map. Regenerate fixtures and repeat the electrical
   and physical reviews against the same board hash.
-  **Blocked by:** T69, T39, T77, T78, T84 · **Unblocks:** T86, T10c
+  **Blocked by:** T69, T39, T77, T78 · **Unblocks:** T86, T10c
 - **T7bd — DSL connection sugar.** Use only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
