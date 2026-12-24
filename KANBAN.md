@@ -127,6 +127,9 @@ V003 board.
   [local NFET comparison](docs/ci-reset-bank.md#local-nfet-comparison).
   Check A0 settling and close the 39 remote transfers. Compare the
   [T1 pin exchange](docs/fdv-gates.md#t1-reassignment) before rerouting.
+  Test [unterminated AO3400A and 2SK3018](docs/fdv-gates.md#unterminated-alternatives)
+  on U28 with all four sinks switching. Bound high-impedance release
+  and quiet-output glitches before choosing one part for both roles.
   Bench the [FDV301N screen](docs/fdv-gates.md) against the 2N7002
   for reset and button sinks. Try 27 and 33 Ω at the 595. Verify
   gate undershoot, loaded high, false turn-on and OE release.

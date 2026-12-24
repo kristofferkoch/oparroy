@@ -127,3 +127,84 @@ At fast 3.3 V, −40 °C, 1 ns the 22 pF result improves from −0.362
 to −0.212 V, but 9.5 pF still gives −0.427 V. Address both the
 displaced control and the return paths before changing the DSL,
 scan header or routed board.
+
+## Unterminated alternatives
+
+Prototype the **AO3400A** if Basic assembly drives cost. Compare the
+**2SK3018** if prompt release matters. Both fit G1/S2/D3 SOT-23 and
+keep all 16 placements and the existing 47 kΩ pulls. Leave production
+capture unchanged until the release and simultaneous switching checks
+close. The [2N7002](../datasheets/2N7002/notes/facts.md) lacks the
+requested 2.5 V guarantee.
+
+JLCPCB snapshot on 2026-12-24, USD before setup or assembly charges.
+Prices use the first quantity tier for one board. Check the exact
+manufacturer and ordering code on reorder.
+
+| Part                                                                                                       | Tier     |   Stock |   Each |   16 | Guaranteed RDS(on) at 2.5 V, 25 °C | VGS rating |
+| ---------------------------------------------------------------------------------------------------------- | -------- | ------: | -----: | ---: | ---------------------------------- | ---------- |
+| [AOS AO3400A](../datasheets/AO3400A/notes/facts.md) [C20917](https://jlcpcb.com/partdetail/AO3400A/C20917) | Basic    | 1249773 | 0.0780 | 1.25 | 48 mΩ at 3 A                       | ±12 V      |
+| [2SK3018](../datasheets/2SK3018/notes/facts.md) [C8562](https://jlcpcb.com/partdetail/2SK3018/C8562)       | Extended |   97280 | 0.0232 | 0.37 | 13 Ω at 1 mA                       | ±20 V      |
+
+Use the same [routed board, package and core](#models-and-replay).
+Run both modes of the [load comparison](../boards/ci/sink_gate.py).
+
+```sh
+uv run python -m boards.ci.sink_gate build/local/ac-local.kicad_pcb hc.zip hc595.ibs >build/fall.csv
+uv run python -m boards.ci.sink_gate build/local/ac-local.kicad_pcb hc.zip hc595.ibs --enable >build/enable.csv
+```
+
+For each edge run 16 single outputs and five groups (U19, U25, U26,
+U28, U29) with every fitted NFET on each package switching together.
+Share one pair of supply leads per group. Use a 6 ns falling data
+command with OE low, then a separate falling OE command with high
+data. Run typical and fast at 3.3 V and 25 °C, fast at 3.6 V and
+−40 °C, slow at 3 V and 85 °C. Hold the other board loads quiet.
+Ideal ground at the FET source excludes return-path and source bounce.
+Independent output cores omit internal clock and register current.
+
+Use typical Ciss plus a sensitivity case for each device. Triple
+the explicitly unverified 13 pF value and use 1 mΩ as an approximate
+short for unknown gate resistance. For AOS use 3 Ω internal resistance
+and 630 pF or 7 nC / 4.5 V. These fixed loads omit Miller feedback
+and carry no tolerance guarantee. No external series resistor.
+
+All 672 runs complete. Read the first sample at about 100 ns for
+active discharge. Check final voltage at 100 ns for small loads,
+700 ns for AOS (1800 ns at slow). Each column takes its own extreme.
+
+|   pF | Min VGS (V) | Max VGS (V) | Highest falling gate at 100 ns (V) | Lowest final enabled high (V) | Peak Q (mA) | Longest total above 35 mA on discharge (ns) |
+| ---: | ----------: | ----------: | ---------------------------------: | ----------------------------: | ----------: | ------------------------------------------: |
+|   13 |      −0.972 |       3.609 |                            \<0.001 |                         2.989 |        47.6 |                                        2.73 |
+|   39 |      −0.371 |       3.596 |                            \<0.001 |                         2.955 |        49.6 |                                        3.86 |
+|  630 |       0.000 |       3.601 |                              1.135 |                         2.989 |        51.8 |                                       34.11 |
+| 1556 |       0.000 |       3.601 |                              2.179 |                         2.880 |        53.1 |                                       80.83 |
+
+Both pass the voltage screen. All driven lows finish below 1 mV.
+The [HC current guidance](../datasheets/74HC595/notes/facts.md#output-stress)
+allows for switching peaks above DC ratings. U28 releasing both T5
+buttons and T5/T6 resets together gives up to 192 mA peak ground
+current and about 0.65 V simulated die ground movement relative to
+the board. Probe quiet outputs, scan integrity and PC3 under that
+pattern. The shared package model cannot establish a noise margin.
+
+For [both sinks](#dc-and-release) confirm at least 2.5 V loaded
+gate drive at minimum rail. At 3.3 V with the 10 kΩ button pull-up,
+the resistance estimates give 16 µV (AOS) or 4.3 mV (2SK3018).
+Those extrapolations assume a high-impedance MCU input. Verify the
+actual pin including its 1 kΩ series path and internal pulls.
+Measure PC3 sink current and released high on each tile. Confirm the
+[reset pulse](../datasheets/CH32X035/notes/startup.md#reset-bias)
+at the drain after gate settling. Avoid a large reset capacitor
+until its discharge current is bounded.
+
+**OE release dominates the choice.** Add 25 pF wiring to each load.
+For a floating output use 47 kΩ × C × ln((3.6 − Vf)/(0.7 − Vf)),
+where Vf is net leakage times 47 kΩ. With zero leakage the 13/39 pF
+cases take 2.9/4.9 µs and 630/1556 pF take 50/122 µs. With 10 µA
+sourced they take 4.7/7.9 µs and 80/194 µs. The 0.7 V marker gives
+no off-state guarantee. Drive zeros before disabling OE when possible.
+Bench abrupt RUN, power loss and re-enable with stale data. Check
+released drain levels, unwanted button presses and neighbouring resets.
+Hold production approval until these measurements close. None of the
+simulated VGS extremes justifies adding 16 termination resistors.
