@@ -263,7 +263,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   flattened netlist. Reject a swapped direction or DC bypass of the capacitor.
   **Blocked by:** T83 · **Unblocks:** T80
 - **T86 — Re-place and reroute the revised CI board.** *Shape: layout.*
-  Run the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
+  Start with the [paired centre-band layouts](docs/x035-ac-board.md#scan-search).
+  Repeat the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
   including scan order, legal pin swaps and array permutations.
   Place the TVSs at the contacts and keep clamp returns short. Regenerate
   the route and replay from the revised DSL. Check connectivity, DRC,
@@ -320,8 +321,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   Compare recurring cost and board area, including protection.
   **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
 - **T80 — Integrate eight AC-coupled tiles and both supervisor ports.**
-  Extend the [first input tile](docs/x035-input.md#electrical-boundary)
-  to the other roles. Resolve bypass and internal probe loading,
+  Qualify the [full AC study](docs/x035-ac-board.md#board-boundary) for
+  each role. Resolve bypass and internal probe loading,
   replace the legacy tap wiring, apply the selected resistor groups
   and recheck the shared supply under dual-port traffic. Preserve test access
   for the candidate link and bypass paths. Update scan controls,
