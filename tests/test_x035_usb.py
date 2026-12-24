@@ -1,0 +1,93 @@
+"""Check active-high candidate wiring, current accounting and inrush controls."""
+
+from typing import TYPE_CHECKING
+
+import pytest
+
+pytest.importorskip("pcbnew")
+from design.ci_restart import capacitance
+from design.ci_tiles import MEASUREMENT_TILE
+from design.x035_tps import capture
+from design.x035_usb import budget, inventory, plug
+from oparroy.dsl import KiCadLibraries, raise_on_errors, solve
+
+if TYPE_CHECKING:
+    from oparroy.dsl import Circuit
+
+
+@pytest.fixture(scope="module")
+def tps(kicad_libs: KiCadLibraries) -> Circuit:
+    board = capture(kicad_libs)
+    raise_on_errors(solve(board).issues)
+    return board
+
+
+def test_switches(tps: Circuit, kicad_libs: KiCadLibraries) -> None:
+    for i in range(8):
+        control = f"T{i}/POWER_ON"
+        out = f"T{i}/F8_sns" if i == MEASUREMENT_TILE else f"T{i}/3V3N"
+        assert f"T{i}/PWR" not in tps.nets
+        part = tps.parts[f"Xswitch{i}"]
+        assert part.value == "TPS22919DCKR"
+        assert part.footprint
+        assert kicad_libs.exists(part.footprint)
+        assert [part.pin(k).net for k in range(1, 7)] == [
+            tps.nets["3V3"],
+            tps.nets["GND"],
+            tps.nets[control],
+            None,
+            tps.nets[out],
+            tps.nets[out],
+        ]
+        assert sorted(str(p.part.value) for p in tps.nets[control].pins) == [
+            "10k",
+            "74HC595",
+            "TPS22919DCKR",
+        ]
+        assert tps.parts[f"XidlePower{i}"].pin(2).net is tps.nets["GND"]
+    assert capacitance(tps, "3V3") == pytest.approx(39.3e-6)
+    assert capacitance(tps, "5V") == pytest.approx(10e-6)
+    assert [tps.parts["T6/FI1/RSH"].pin(i).net for i in (1, 2)] == [
+        tps.nets["T6/F8_sns"],
+        tps.nets["T6/3V3N"],
+    ]
+
+
+def test_sinks(tps: Circuit) -> None:
+    gates = set()
+    for i in range(16):
+        part = tps.parts[f"Xsink{i}"]
+        assert part.value == "2SK3018"
+        gate = part.pin(1).net
+        assert gate
+        assert part.pin(2).net is tps.nets["GND"]
+        gates.add(gate.name)
+        assert sorted(str(p.part.value) for p in gate.pins) == [
+            "10k",
+            "2SK3018",
+            "74HC595",
+        ]
+        assert tps.parts[f"XidleSink{i}"].pin(2).net is tps.nets["GND"]
+        if gate.name.endswith("/RESET_ASSERT"):
+            assert part.pin(3).net is tps.nets[gate.name.split("/")[0] + "_reset"]
+    assert gates == {f"T{i}/RESET_ASSERT" for i in range(8)} | {
+        f"T{i}/BTN_{j}" for i in (1, 3, 5, 7) for j in "AB"
+    }
+
+
+def test_budget(tps: Circuit, monkeypatch: pytest.MonkeyPatch) -> None:
+    counts = inventory(tps)
+    assert sum(budget(counts, "write").values()) == pytest.approx(76.677, abs=0.001)
+    monkeypatch.setattr(tps.parts["Xswitch0"], "dnp", True)
+    with pytest.raises(ValueError, match="inventory"):
+        inventory(tps)
+
+
+def test_attach() -> None:
+    hard, soft = [
+        plug(10e-6, 39.3e-6, 76.677, ramp_ms=1, ceiling_ma=500, soft_ms=ms)
+        for ms in (0, 10)
+    ]
+    assert hard["peak_a"] > 0.25 > soft["peak_a"]  # noqa: PLR2004
+    assert hard["steady_a"] == pytest.approx(soft["steady_a"])
+    assert soft["rail_14ms_v"] > 3.2  # noqa: PLR2004
