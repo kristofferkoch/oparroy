@@ -68,6 +68,28 @@ of 18.18, 14.78, 12.93 and 12.51 ns in drive order. At 1 MHz the
 next-edge setup budget grows by 750 ns. Same-edge hold is unchanged.
 Neither register specifies a guaranteed minimum delay at 3.3 V.
 
+## Hold breakdown
+
+For the 4 mA, 5 ns command, constant current extension and 8 pF
+scenario, inspect `timing[].shift["PLANE/chain_obs1"].hold_terms`.
+U21 launches rising Q7 data to U20. The [five contributions](scan-plane.md#routed-edge-screen)
+give the same bound at both scan rates.
+
+| Contribution                                           |          ns |
+| ------------------------------------------------------ | ----------: |
+| U20 clock midpoint minus U21 clock midpoint            |     +0.0342 |
+| Early launch allowance                                 |     +4.4884 |
+| Late capture allowance                                 |     +4.7757 |
+| Data midpoint advance relative to the 50 pF Q7 fixture |     +4.9458 |
+| Early data allowance                                   |     +0.5334 |
+| Required minimum clock-to-output minus hold            | **14.7775** |
+
+The two clock windows dominate. The 34 ps midpoint difference alone
+tells little about hold. Changing clock routing can also change the
+windows and ringing, so compare all terms after a reroute. Only apply
+a device delay measured against the matching reference. These figures
+give a model requirement, with actual device margin still unchecked.
+
 ## Bench decision
 
 Start at 4 mA slow as a baseline. Exercise both slew settings at all

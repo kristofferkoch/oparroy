@@ -525,11 +525,32 @@ For each serial link let A, B and D denote the arrival windows of the
 launch clock, capture clock and data. D spans both data polarities.
 For period P the allowable device delay plus setup is at most
 `P + B.first − A.last − D.last`. The required minimum device delay
-minus hold is at least `B.last − A.first − D.first`. Device delay runs
-from the input transition to the **start of the internal source ramp**.
+minus hold is at least `B.last − A.first − D.first`. For linear sources, device
+delay runs from the input transition to the **start of the internal source ramp**.
 Translate any pin-to-pin timing specification to that reference before
 using it. Adding loaded clock-to-Q directly would count part of the
 output transition twice.
+
+Each shift budget includes `hold_terms`. Add the five signed times
+to recover the original bound. Use the polarity with the earliest
+data crossing for both data terms. Interpolate the first 50% crossing
+of each normalized waveform for diagnostics only.
+
+| Field                      | Contribution to required delay minus hold                                |
+| -------------------------- | ------------------------------------------------------------------------ |
+| `clock_skew_ns`            | Capture midpoint minus launch midpoint. Positive skew costs hold margin. |
+| `launch_early_ns`          | Launch midpoint minus first launch bound                                 |
+| `capture_late_ns`          | Final capture bound minus capture midpoint                               |
+| `data_midpoint_advance_ns` | Reference time minus receiver data midpoint                              |
+| `data_early_ns`            | Data midpoint minus first data bound, including sample rounding          |
+
+For SDO and SDI one clock endpoint is a fixed supervisor phase, so
+the skew term includes that phase. `data_reference` identifies the
+source ramp start or the [Q7 fixture midpoint](scan-drive.md#hold-breakdown).
+The windows include ringing and sample bracketing. They do not measure
+part-to-part threshold variation. If `has_recrossing` is true, inspect
+the two active clocks and both data polarities before interpreting the
+budget. The full sweep also checks other edges in `threshold_returns`.
 
 The example supervisor launches SDO at half period and samples SDI
 at 80% of the period following each shift. Check the first preloaded bit
