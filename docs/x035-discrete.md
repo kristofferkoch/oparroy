@@ -85,6 +85,8 @@ switched supplies independently. These lengths do not bound rail bounce.
 
 ## Scan edge screen
 
+Compare the [reverse clock trial](scan-reverse.md) for the full scan chain.
+
 The 5 ns ramp is an assumed unloaded source. The [pad-curve study](scan-drive.md)
 finds recrossings even at 5 ns with a different source model.
 
