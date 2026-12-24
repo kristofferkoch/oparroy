@@ -732,6 +732,18 @@ PARTS = PartsDb(
             ),
         ),
         PartRecord(
+            name="tps22919",
+            kind="load-switch",
+            lcsc="C2149796",
+            symbol="Power_Management:TPS22919DCK",
+            footprint="Package_TO_SOT_SMD:SOT-363_SC-70-6",
+            value="TPS22919DCKR",
+            tier=Tier.EXTENDED,
+            stock=Stock(16_612, date(2026, 12, 24), "JLCPCB C2149796 product listing"),
+            datasheet="datasheets/TPS22919",
+            note="CI active-high fixed-slew switch. Short QOD to OUT.",
+        ),
+        PartRecord(
             name="tps22917",
             kind="load-switch",
             lcsc="C2681320",
@@ -868,6 +880,18 @@ PARTS = PartsDb(
                 "1 = G, 2 = S, 3 = D, matching the KiCad "
                 "Transistor_FET:AO3401A symbol"
             ),
+        ),
+        PartRecord(
+            name="2sk3018",
+            kind="n-mosfet",
+            lcsc="C8562",
+            symbol="Transistor_FET:2N7002",
+            footprint="Package_TO_SOT_SMD:SOT-23",
+            value="2SK3018",
+            tier=Tier.EXTENDED,
+            stock=Stock(97_280, date(2026, 12, 24), "JLCPCB C8562 product listing"),
+            datasheet="datasheets/2SK3018",
+            note="CI low-capacitance sink trial. The symbol supplies G1 S2 D3 only.",
         ),
         PartRecord(
             name="2n7002",
