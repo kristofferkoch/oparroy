@@ -155,6 +155,7 @@ _OSC_PADS = {
 }
 _OSC_NETS = {"SUP/xin", "SUP/xosc", "SUP/xout"}
 _OSC_MARGIN_MM = 0.5
+_CI_LAYERS = 4
 _OSC_EXEMPT = _OSC_NETS | {"GND", "3V3", "SUP/dvdd"}
 
 
@@ -215,6 +216,51 @@ def _nearby_pads(
     return sorted(hits)
 
 
+def _shield(board: pcbnew.BOARD, area: pcbnew.BOX2I) -> pcbnew.SHAPE_POLY_SET | None:
+    """Use a single saved In1 ground island only for a front-only oscillator."""
+    if board.GetCopperLayerCount() != _CI_LAYERS or any(
+        isinstance(item, pcbnew.PCB_VIA)
+        or not item.IsOnLayer(pcbnew.F_Cu)
+        or item.IsOnLayer(pcbnew.B_Cu)
+        for items in (board.GetTracks(), board.GetPads())
+        for item in items
+        if item.GetNetname() in _OSC_NETS
+    ):
+        return None
+    ground = _plane(board, pcbnew.In1_Cu, "GND")
+    if ground.OutlineCount() != 1:
+        return None
+    gaps = pcbnew.SHAPE_POLY_SET()
+    gaps.NewOutline()
+    for x, y in (
+        (area.GetLeft(), area.GetTop()),
+        (area.GetRight(), area.GetTop()),
+        (area.GetRight(), area.GetBottom()),
+        (area.GetLeft(), area.GetBottom()),
+    ):
+        gaps.Append(x, y)
+    gaps.BooleanSubtract(ground)
+    return gaps
+
+
+def _covered(track: pcbnew.PCB_TRACK, gaps: pcbnew.SHAPE_POLY_SET | None) -> bool:
+    """Test the full rear trace width inside the window, including end caps."""
+    if (
+        gaps is None
+        or isinstance(track, pcbnew.PCB_VIA)
+        or track.GetLayer() != pcbnew.B_Cu
+    ):
+        return False
+    copper = pcbnew.SHAPE_POLY_SET()
+    track.TransformShapeToPolygon(
+        copper, pcbnew.B_Cu, 0, pcbnew.FromMM(0.001), pcbnew.ERROR_OUTSIDE
+    )
+    if not copper.OutlineCount():
+        return False
+    copper.BooleanIntersection(gaps)
+    return not copper.OutlineCount()
+
+
 def oscillator_screen(
     board: pcbnew.BOARD, mapping: dict[str, str]
 ) -> dict[str, object]:
@@ -228,6 +274,8 @@ def oscillator_screen(
         t.GetEffectiveShape() for t in board.GetTracks() if t.GetNetname() in _OSC_NETS
     ]
     hits = []
+    shielded = []
+    gaps = _shield(board, area)
     for track in board.GetTracks():
         if track.GetNetname() in _OSC_EXEMPT:
             continue
@@ -236,7 +284,8 @@ def oscillator_screen(
             close = any(track.HitTest(box, False) for box in boxes) or any(  # noqa: FBT003
                 shape.Collide(track.GetEffectiveShape(), margin) for shape in routes
             )
-            hits.append(
+            bucket = shielded if _covered(track, gaps) else hits
+            bucket.append(
                 {
                     "net": track.GetNetname(),
                     "near_pad_group_or_trace": close,
@@ -250,6 +299,7 @@ def oscillator_screen(
         "max_mm": _mm(area.GetEnd()),
         "margin_mm": _OSC_MARGIN_MM,
         "intrusions": hits,
+        "shielded": shielded,
         "nearby_pads": _nearby_pads(board, area, boxes, routes),
     }
 
