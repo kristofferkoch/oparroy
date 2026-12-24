@@ -9,7 +9,10 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import (  # noqa: E402
+    bypass,
     copper,
+    coupling,
+    emc,
     measurement,
     scan_paths,
     score,
@@ -31,6 +34,7 @@ def test_routed_discrete(tmp_path: Path) -> None:
     _challenge_supply(path, refs)
     route.complete(path)
     pcb = pcbnew.LoadBoard(str(path))
+    _physical_review(pcb, {ref: key for key, ref in refs.items()})
     assert not copper.ac_cable_issues(pcb, refs)
     assert not measurement.measurement_issues(pcb, refs)
     assert not score.via_land_conflicts(pcb)
@@ -66,3 +70,36 @@ def _challenge_supply(path: Path, refs: dict[str, str]) -> None:
     )
     with pytest.raises(ValueError, match="bypass rail mismatch"):
         x035_route._buffers(pcb, refs)  # noqa: SLF001
+
+
+def _physical_review(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
+    report = emc.screen_x035(pcb)
+    assert not report["incomplete"]
+    assert report["transfers"]
+    assert not report["violations"]
+    assert not coupling.coupling_issues(pcb)
+    oscillator = bypass.oscillator_screen(pcb, mapping)
+    assert not oscillator["nearby_pads"]
+    hits = oscillator["intrusions"]
+    assert isinstance(hits, list)
+    assert not [hit for hit in hits if hit["near_pad_group_or_trace"]]
+    silk = [item for item in pcb.GetDrawings() if item.GetLayer() == pcbnew.F_SilkS]
+    labels = {item.GetText() for item in silk if isinstance(item, pcbnew.PCB_TEXT)}
+    assert {"oparroy CI board", "v1", "S/N"} <= labels
+    (panel,) = [
+        item
+        for item in silk
+        if isinstance(item, pcbnew.PCB_SHAPE)
+        and item.GetShape() == pcbnew.SHAPE_T_RECT
+        and item.IsSolidFill()
+    ]
+    box = panel.GetBoundingBox()
+    assert not any(
+        box.Intersects(fp.GetBoundingBox(False, False))  # noqa: FBT003
+        for fp in pcb.GetFootprints()
+    )
+    assert not any(
+        box.Intersects(t.GetBoundingBox())
+        for t in pcb.GetTracks()
+        if isinstance(t, pcbnew.PCB_VIA)
+    )

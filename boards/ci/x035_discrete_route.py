@@ -16,7 +16,32 @@ from oparroy.dsl import KiCadLibraries
 
 ROUTES = Path(__file__).with_name("candidates") / "x035-discrete.txt"
 _FIXED = "f89434d020eb1119fd6aa7b0ac9fd3e625c772eba9a072b22eec9da475b24bbb"
-_SIGNALS = "b9657074f0c60a7e7dc995ab03068e98ef31ba2b4459e5656d3eb62a976d926b"
+_SIGNALS = "e390e98acb111ca39f2983bb6ce305d6b30cf60f67526aff712f863d23167a12"
+
+
+def _markings(board: pcbnew.BOARD) -> None:
+    """Reserve the upper front strip between the stitch row and components."""
+    mm = pcbnew.VECTOR2I_MM
+    for text, x, height in (
+        ("oparroy CI board", 163, 2.4),
+        ("v1", 183, 2),
+        ("S/N", 190, 1.5),
+    ):
+        label = pcbnew.PCB_TEXT(board)
+        label.SetLayer(pcbnew.F_SilkS)
+        label.SetText(text)
+        label.SetTextSize(mm(height, height))
+        label.SetTextThickness(pcbnew.FromMM(0.28))
+        label.SetPosition(mm(x, 6.25))
+        board.Add(label)
+    panel = pcbnew.PCB_SHAPE(board)
+    panel.SetLayer(pcbnew.F_SilkS)
+    panel.SetShape(pcbnew.SHAPE_T_RECT)
+    panel.SetWidth(pcbnew.FromMM(0.15))
+    panel.SetFilled(True)  # noqa: FBT003
+    panel.SetStart(mm(194, 3.25))
+    panel.SetEnd(mm(222, 9.25))
+    board.Add(panel)
 
 
 def fixed(directory: Path) -> Path:
@@ -35,6 +60,9 @@ def fixed(directory: Path) -> Path:
     (directory / "x035_scan.hpp").write_text(
         x035_band.frame_header(tx, rx, "boards.ci.x035_discrete_route")
     )
+    _markings(pcb)
+    if not pcbnew.SaveBoard(str(path), pcb):
+        raise OSError(path)
     x035_route.route(path)
     return path
 
