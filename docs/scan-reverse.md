@@ -53,6 +53,8 @@ Regeneration can change KiCad UUIDs.
 
 ## Timing comparison
 
+For a resistor at U39.29 on either layout, see the [source termination sweep](scan-termination.md).
+
 Compare each of the [448 scenarios](scan-drive.md#replay) with the same
 model inputs on the other layout. The 15 non-clock nets reproduce the
 same simulated edges. Each row below counts scenarios with at least
