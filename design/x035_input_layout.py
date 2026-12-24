@@ -75,10 +75,6 @@ def placement(board: Circuit, layout: str, array: str, payload: str) -> dict[str
         for k, (x, y, a) in original.items()
         if k in board.parts
     }
-    sites.update(_FIXED)
-    sites["AC/RN1"] = _ARRAY[array]
-    if payload != "singles":
-        sites["RN2"] = _PAYLOAD[payload]
     if layout not in _LAYOUTS:
         raise ValueError(layout)
     if layout == "south":
@@ -87,6 +83,15 @@ def placement(board: Circuit, layout: str, array: str, payload: str) -> dict[str
                 sites[key] = (x - 16, y - 8, a)
             if key.startswith("PLANE/R_"):
                 sites[key] = (x, 52, a)
+    return sites | interface(layout, array, payload)
+
+
+def interface(layout: str, array: str, payload: str) -> dict[str, Pose]:
+    """Local AC, probe and optional filter-pack sites for either board size."""
+    sites = _FIXED.copy()
+    sites["AC/RN1"] = _ARRAY[array]
+    if payload != "singles":
+        sites["RN2"] = _PAYLOAD[payload]
     for ref, pose in (_RX | _TX).items():
         sites[f"AC/{ref}"] = _position(layout, ref, pose)
     return sites
