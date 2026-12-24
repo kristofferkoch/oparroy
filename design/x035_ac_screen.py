@@ -68,7 +68,8 @@ def _span(lines: list[str], side: str, length: float, *, distributed: bool) -> N
         lines.append(f"T{side} near_{side} 0 far_{side} 0 z0=102 td={length * 4.86}n")
 
 
-def _deck(board: Circuit, case: Trial) -> str:
+def cable_load(board: Circuit, case: Trial, *, tx_pf: float = 10) -> list[str]:
+    """Return the two-port load without drivers or simulation commands."""
     orders = fitted(board)
 
     def pin(ref: str, n: int) -> str:
@@ -82,7 +83,6 @@ def _deck(board: Circuit, case: Trial) -> str:
     lines = [
         "X035 AC trial",
         f"Vdd vdd 0 {case.supply}",
-        _stimulus(case.rise_ns, case.supply),
         ".temp 25",
         ".options tnom=25 method=gear",
         ".model steer d(is=22n n=1.09 rs=3.4)",
@@ -107,9 +107,10 @@ def _deck(board: Circuit, case: Trial) -> str:
     for i in range(1, 5):
         lines.append(f"Ctv{i} {pin(f'D{i}', 1)} {pin(f'D{i}', 2)} 3.5p")
         pair = f"D{i + 4}"
+        pf = tx_pf if pair in {"D5", "D6"} else 10
         for j, (anode, cathode) in enumerate(((1, 3), (3, 2))):
             nodes = f"{pin(pair, anode)} {pin(pair, cathode)}"
-            lines.extend((f"{pair}_{j} {nodes} steer", f"C{pair}_{j} {nodes} 10p"))
+            lines.extend((f"{pair}_{j} {nodes} steer", f"C{pair}_{j} {nodes} {pf}p"))
     for i, (side, length) in enumerate(zip("ab", (case.a, case.b), strict=True), 1):
         gate = pin("D9", i)
         if not case.open_restore:
@@ -121,11 +122,17 @@ def _deck(board: Circuit, case: Trial) -> str:
             (
                 f"Cin_{side} {gate} 0 {case.gate_pf}p",
                 f"Iin_{side} {gate} 0 {case.leakage_ua}u",
-                f"Rdriver_{side} logic drive_{side} {case.source}",
                 f"Rnear_{side} send_{side} near_{side} {length * 0.107}",
                 f"Rfar_{side} far_{side} receive_{side} {length * 0.107}",
             )
         )
+    return lines
+
+
+def _deck(board: Circuit, case: Trial) -> str:
+    lines = cable_load(board, case)
+    lines.append(_stimulus(case.rise_ns, case.supply))
+    lines.extend(f"Rdriver_{side} logic drive_{side} {case.source}" for side in "ab")
     lines.extend(
         (
             ".control",
