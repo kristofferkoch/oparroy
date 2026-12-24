@@ -125,9 +125,11 @@ V003 board.
   **Blocked by:** — · **Unblocks:** T72
 - **T87 — Qualify individual tile resets.** Start from the
   [local NFET comparison](docs/ci-reset-bank.md#local-nfet-comparison).
-  Close the 39 remote transfers and check A0 settling. Compare the
-  FDV301N and 2N7002 for all reset and button sinks at minimum 595
-  drive. Bound gate undershoot, false turn-on and OE release.
+  Check A0 settling and close the 39 remote transfers. Compare the
+  [T1 pin exchange](docs/fdv-gates.md#t1-reassignment) before rerouting.
+  Bench the [FDV301N screen](docs/fdv-gates.md) against the 2N7002
+  for reset and button sinks. Try 27 and 33 Ω at the 595. Verify
+  gate undershoot, loaded high, false turn-on and OE release.
   If U129 wins on placement cost, close its 92 remote transfers,
   SSOP toe coverage and input drive margins.
   Measure PC3 bias, release, pulse width and noise under traffic.

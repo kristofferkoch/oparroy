@@ -30,3 +30,19 @@ See the [pin mapping caveats](quirks.md).
 
 SHCP to Q7S delay rows at 2, 4.5 and 6 V leave the minimum blank.
 There is no 3.3 V guarantee (Rev. 12 §11 Table 7).
+
+## Parallel drive
+
+- Rev. 12 §10 Table 6 specifies VOH ≥ 4.4 V at −20 µA and
+  ≥ 3.7 V for Qn at −6 mA at 4.5 V across −40 to +125 °C.
+  At 6 V with the output at either rail, |IOZ| is at most 5 µA
+  through +85 °C and 10 µA through +125 °C. No 3.3 V row.
+- The [Nexperia model listing](https://www.nexperia.com/products/analog-logic-ics/logic/flip-flops-latches-registers-counters-dividers/shift-registers/serie/74hc595-74hct595/)
+  links the [HC archive](https://web.archive.org/web/20251121094559id_/https://assets.nexperia.com/documents/spice-model/hc.zip).
+  Each hc_t\*.cir v1.3 HC595pck maps a data input and active-low OE to
+  NINV3 and SO pk16. This is a combinational output approximation.
+  The hct.cir example uses 6 ns edges and 50 pF at 4.5 V.
+  The so.s pk16 lead resistances and inductances match the first
+  hc595.ibs component (Pin table) on Q0–Q7, supply, ground, DS and OE.
+  Use pin 15 or 1–7 for Qn and add IBIS pin capacitance separately.
+  The HC595_TRISTN_50 V/T fixtures use 100 Ω.

@@ -20,3 +20,15 @@ as the [button NFET](../../2N7002/notes/facts.md#pinout-jscj-ds-front-page)
 [JLCPCB C15310](https://jlcpcb.com/partdetail/FDV301N/C15310)
 lists onsemi FDV301N as extended, USD 0.0385 at 1–199 on 2026-12-24.
 Recheck inventory, assembly fees and orientation before ordering.
+
+## Gate and off-state screen
+
+- At VGS = 0 V and VDS = 20 V, IDSS is at most 1 µA at 25 °C
+  and 10 µA at TJ = 55 °C. IGSS is at most 100 nA at VGS = 8 V,
+  VDS = 0 V (DS p. 2, Electrical Characteristics). These test points
+  do not specify leakage at a partially biased gate.
+- At VGS = 0 V, Ciss rises to about 21 pF at VDS = 0.1 V and Crss
+  approaches 9 pF (DS Fig. 9). The large-signal charge curve reaches
+  about 0.22 nC at 2.1 V before the plateau at 0.2 A (DS Fig. 8).
+  Its roughly 100 pF slope differs from the small-signal curve.
+  Neither supplies a guaranteed transient model at sub-mA drain load.
