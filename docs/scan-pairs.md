@@ -1,5 +1,8 @@
 # Joint SRCLK and COMMIT termination
 
+See the [PicoDVI fixture replay](scan-dvi.md) for the fast-edge risk and
+the revised bench comparison at 2 and 12 mA.
+
 Use 12 mA on both outputs with 82 Ω on SRCLK and 91 Ω on COMMIT
 as the first bench trial. Keep the centre-fed tree. This pair gives
 the fewest sampled threshold flags and the smallest hold requirements
