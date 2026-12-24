@@ -83,6 +83,7 @@ thresholds over the supply range before using those traces for timing.
 
 ## Output current and model limits
 
+See the [GW IBIS replay](x035-ac-ibis.md) for a vendor-based comparison.
 The 150 Ω resistors follow the local steering diodes. They cannot
 limit current into those junctions. With 5 Ω imposed drive and a
 distributed 10 cm line, the first two edges demand the following

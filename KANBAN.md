@@ -95,7 +95,8 @@ V003 board.
 
 - **T83 — Bind and characterize the AC interface parts.** *Shape: hardware.*
   Use the [fitted orders](design/x035_ac_parts.py). Verify loaded U2 slew
-  and D5/D6 capacitance against the [current screen](docs/x035-ac-screen.md#output-current-and-model-limits).
+  and D5/D6 junction charge against the [GW replay](docs/x035-ac-ibis.md).
+  Obtain Nexperia guidance on repetitive switching peaks for both outputs.
   Confirm land patterns, pulse ratings, D10 inrush, RN1
   element order, U1/U2 thresholds, powered-off paths, steering polarity,
   TVS capacitance and residual voltage. Extract vendor limits and model
