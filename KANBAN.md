@@ -127,6 +127,7 @@ V003 board.
   [local NFET comparison](docs/ci-reset-bank.md#local-nfet-comparison).
   Check A0 settling and close the 39 remote transfers. Compare the
   [T1 pin exchange](docs/fdv-gates.md#t1-reassignment) before rerouting.
+  Start with the [2SK3018 and 10 kΩ candidate](docs/x035-usb.md#reset-and-button-sinks).
   Test [unterminated AO3400A and 2SK3018](docs/fdv-gates.md#unterminated-alternatives)
   on U28 with all four sinks switching. Bound high-impedance release
   and quiet-output glitches before choosing one part for both roles.
@@ -221,7 +222,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** — · **Unblocks:** T10c
 - **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
   Start with the [eight-tile comparison](docs/x035-switch.md#eight-tile-power-comparison).
-  Trial TPS22919 with 10 kΩ ON pulls and local 1 µF input bypasses.
+  Verify the [TPS22919 capture](design/x035_tps.py), regenerate the active-high
+  map and repeat reset-state and isolation proofs before routing.
   Check QOD ground currents and keep TPS22917 as the slower fallback.
   Resolve all-on startup before USB enumeration and during RUN reset.
   Check simultaneous restart on OE release during a cut. Decide
@@ -238,6 +240,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
+  Validate [supervisor-only USB recovery](docs/x035-usb.md) and compare
+  a controlled inlet with direct VBUS before freezing the power entry.
   Supply the [discrete DC screen](docs/ci-supply.md#x035-dc-budget) with
   evidence-backed current intervals for each 3V3 port and state.
   Include U128, the selected clock bleed and programmer activity.
