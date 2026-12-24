@@ -8,7 +8,14 @@ from pathlib import Path
 import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
-from boards.ci import emc, score, x035_jig, x035_program_route  # noqa: E402
+from boards.ci import (  # noqa: E402
+    bypass,
+    coupling,
+    emc,
+    score,
+    x035_jig,
+    x035_program_route,
+)
 
 Pads = dict[str, dict[int, str]]
 
@@ -131,3 +138,10 @@ def test_programmer(tmp_path: Path) -> None:
     )
     assert not returns["incomplete"]
     assert not returns["violations"]
+
+    assert not coupling.coupling_issues(board)
+    osc = bypass.oscillator_screen(board, {ref: key for key, ref in refs.items()})
+    assert not osc["nearby_pads"]
+    hits = osc["intrusions"]
+    assert isinstance(hits, list)
+    assert not [hit for hit in hits if hit["near_pad_group_or_trace"]]
