@@ -165,3 +165,23 @@ def test_oscillator_shield_requires_full_width_ground(
     check(shielded=False)
     ground = pcbnew.SHAPE_POLY_SET()
     check(shielded=False)
+
+
+def test_ac_buffers_use_their_own_rails() -> None:
+    units = ("SUP", *(f"T{i}" for i in range(8)))
+    refs = {
+        f"{u}/AC/{part}{i}": f"{part}{2 * index + i}"
+        for index, u in enumerate(units)
+        for part in "UC"
+        for i in (1, 2)
+    }
+    parts = bypass._buffers(refs)  # noqa: SLF001
+    assert len(parts) == 2 * len(units)
+    for index, part in enumerate(parts):
+        assert part.rule
+        assert part.rule.supply_net == (
+            "3V3" if units[index // 2] == "SUP" else f"{units[index // 2]}/3V3N"
+        )
+        assert part.rule.target_pin == "5"
+        assert part.rule.capacitor == f"C{index + 1}"
+        assert part.rule.max_supply_vias == 0
