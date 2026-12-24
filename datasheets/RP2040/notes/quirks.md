@@ -15,3 +15,14 @@ sourced bullet each.
   W25Q16JV datasheet requires /CS to track VCC at power-up and
   suggests a pull-up to do it (W25Q16JV DS §4.1) — the DNF does not
   transfer; fit the pull-up for W25Q16JV.
+- **Slow slew can still give nanosecond edges on a terminated link.**
+  PicoDVI reports clock rise/fall of 1.0882/1.1128 ns and D0 rise/fall
+  of 1.0924/1.1304 ns at [252 Mb/s](https://github.com/Wren6991/PicoDVI/blob/34bc82555860de4b35ed87e9383536660f91fcef/img/table_vga60.png).
+  At [372 Mb/s](https://github.com/Wren6991/PicoDVI/blob/34bc82555860de4b35ed87e9383536660f91fcef/img/table_720p30.png) the corresponding pairs
+  are 1.1005/1.1060 ns and 1.1065/1.1482 ns.
+  The [author](https://github.com/Wren6991/PicoDVI/blob/34bc82555860de4b35ed87e9383536660f91fcef/Readme.md#improved-output-circuit) reports reducing
+  drive and slew. The [published firmware](https://github.com/Wren6991/PicoDVI/blob/34bc82555860de4b35ed87e9383536660f91fcef/software/libdvi/dvi_serialiser.c#L16-L54)
+  sets 2 mA slow on clock and data. The captures omit register readback.
+  The [fixture](https://github.com/Wren6991/PicoDVI/blob/34bc82555860de4b35ed87e9383536660f91fcef/img/dc_coupling.png) puts 270 Ω per leg into
+  about 50 Ω to 3.3 V. Keep these small-swing TMDS measurements separate
+  from the [scan model's full-swing command](../../../docs/scan-drive.md#model-coverage).
