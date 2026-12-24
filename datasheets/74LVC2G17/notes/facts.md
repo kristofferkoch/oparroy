@@ -1,5 +1,7 @@
 # 74LVC2G17 — X035 AC trial
 
+See the [GW output model](ibis.md).
+
 [Vendor sheet](../74LVC2G17-C80500-v12.pdf) via [LCSC C80500](https://datasheet.lcsc.com/datasheet/pdf/df73e86b8822ee2ea9fc0915b8db982b.pdf).
 
 Nexperia 74LVC2G17GW,125 uses SOT363-2. Inputs 1 and 3 drive 6 and 4,
