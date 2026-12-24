@@ -123,16 +123,16 @@ V003 board.
   the register model. Check DMA ownership during timer handover and
   ensure recovery on one port keeps the other serving complete frames.
   **Blocked by:** — · **Unblocks:** T72
-- **T87 — Reset each tile from the supervisor.** Compare the
-  [reset options](docs/ci-program.md#individual-reset-options) against
-  placement, routing, power-off leakage and supervisor reset defaults.
-  Keep all eight resets independently assertable and retain local access.
-  Confirm PC3 reset options, bias, pulse width, release time and noise
-  margin. Test OE high, zero frame, stale latch, RUN, USB boot and
-  tile power transitions. Reject backfeed and spurious neighbour resets.
-  Capture the chosen circuit in the DSL, generate the control map and
-  exercise all 256 masks in the register model. Check reset recovery
-  with debug disconnected before relying on it for a broken image.
+- **T87 — Qualify the octal reset bank.** Start from the routed
+  [U129 trial](docs/ci-reset-bank.md). Close the 92 remote return
+  transfers, SSOP toe coverage and loaded 595 drive margins.
+  Measure PC3 bias, release, pulse width and noise under traffic.
+  Compare local filtering with the single-placement option. Test OE
+  high, zero frame, stale latch, RUN, USB boot and tile power transitions.
+  Reject backfeed and spurious neighbour resets. Drive all 256 masks
+  from supervisor firmware using the generated map and preserve every
+  other control. Check reset recovery with debug disconnected before
+  relying on it for a broken image.
   **Blocked by:** — · **Unblocks:** T78
 - **T78 — Qualify autonomous two-wire programming.** Use the
   [onboard RP2040 paths](docs/ci-program.md) for all eight G8R6s.
@@ -284,7 +284,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   flattened netlist. Reject a swapped direction or DC bypass of the capacitor.
   **Blocked by:** T83 · **Unblocks:** T80
 - **T86 — Re-place and reroute the revised CI board.** *Shape: layout.*
-  Start with the [programmable board](docs/ci-program.md). Preserve
+  Start with the [reset bank trial](docs/ci-reset-bank.md). Preserve
   return coverage and verify oscillator startup under traffic.
   Repeat the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
   including scan order and legal pin swaps.

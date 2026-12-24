@@ -111,6 +111,10 @@ against one board hash. Archive the matching scan header, parts and plots.
    Check TP12 reset and TP13 BOOT against the
    [reset options](../datasheets/CH32X035/notes/startup.md#reset-and-debug-access).
    On tile n add 11n to each number. Verify options before driving reset.
+   On boards fitted with U129 keep the reset mask zero for local
+   recovery. Before automatic operation run the
+   [bank checks](ci-reset-bank.md#electrical-qualification) with debug
+   detached. Never drive PC3 high against an active sink.
 1. Read ID and flash size. Program and verify the
    [smoke image](../firmware/x035/README.md) in user flash. Require
    status `0x600D0350` and stable UID words after warm and cold starts.
