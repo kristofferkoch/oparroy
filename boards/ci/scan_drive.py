@@ -162,6 +162,21 @@ def pulse(text: str, route: Route, pf: int, src: Source) -> dict[str, si.Pulse]:
     }
 
 
+def q7_edge(ns: list[float], ref: list[float], wave: list[float]) -> si.Edge:
+    """Keep sample bounds for margin checks and interpolate only for diagnostics."""
+    anchor = next(i for i, v in enumerate(ref) if v >= _VMEAS)
+    result = si.edge(ns, wave)
+    return si.Edge(
+        result.first_ns - ns[anchor],
+        result.settled_ns - ns[anchor - 1],
+        result.reversals,
+        result.peak_v,
+        result.trough_v,
+        result.midpoint_ns - si.midpoint(ns, ref),
+        "q7_50pf_midpoint",
+    )
+
+
 def q7(text: str, route: Route, pf: int) -> dict[str, si.Pulse]:
     """Express the receiver window relative to Q7's 50 pF timing fixture."""
     model = ibis.TableModel(text, 1, "HC165_STDOUTN_33")
@@ -186,16 +201,7 @@ def q7(text: str, route: Route, pf: int) -> dict[str, si.Pulse]:
             )
         if direction == "fall":
             ref, wave = ([3.3 - v for v in values] for values in (ref, wave))
-        anchor = next(i for i, v in enumerate(ref) if v >= _VMEAS)
-        ns = [v * 1e9 for v in t]
-        result = si.edge(ns, wave)
-        pulse_edges[direction] = si.Edge(
-            result.first_ns - ns[anchor],
-            result.settled_ns - ns[anchor - 1],
-            result.reversals,
-            result.peak_v,
-            result.trough_v,
-        )
+        pulse_edges[direction] = q7_edge([v * 1e9 for v in t], ref, wave)
     return {pin: pulse_edges}
 
 

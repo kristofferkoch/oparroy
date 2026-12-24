@@ -107,6 +107,17 @@ class Edge:
     reversals: int
     peak_v: float
     trough_v: float
+    midpoint_ns: float
+    reference: str = "source_start"
+
+
+def midpoint(times: list[float], levels: list[float]) -> float:
+    """Interpolate the first upward 50% crossing on a normalized edge."""
+    half = _VDD / 2
+    for i, (a, b) in enumerate(pairwise(levels)):
+        if a < half <= b:
+            return times[i] + (times[i + 1] - times[i]) * (half - a) / (b - a)
+    raise ValueError("missing upward midpoint crossing")
 
 
 def edge(times: list[float], levels: list[float]) -> Edge:
@@ -124,7 +135,14 @@ def edge(times: list[float], levels: list[float]) -> Edge:
         for a, b in pairwise(levels)
         for threshold in (low, _VDD / 2, high)
     )
-    return Edge(times[first - 1], times[last + 1], returns, max(levels), min(levels))
+    return Edge(
+        times[first - 1],
+        times[last + 1],
+        returns,
+        max(levels),
+        min(levels),
+        midpoint(times, levels),
+    )
 
 
 def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
@@ -253,6 +271,20 @@ type Signals = dict[str, dict[str, Pulse]]
 
 
 @dataclass(frozen=True)
+class HoldTerms:
+    """Signed contributions in ns for the earliest data polarity."""
+
+    clock_skew_ns: float
+    launch_early_ns: float
+    capture_late_ns: float
+    data_midpoint_advance_ns: float
+    data_early_ns: float
+    data_direction: str
+    data_reference: str
+    has_recrossing: bool
+
+
+@dataclass(frozen=True)
 class Budget:
     """Allowed device delays after subtracting simulated interconnect windows."""
 
@@ -260,6 +292,7 @@ class Budget:
     capture: str
     max_delay_plus_setup_ns: float
     min_delay_minus_hold_ns: float
+    hold_terms: HoldTerms
 
 
 def _budget(
@@ -270,13 +303,25 @@ def _budget(
 ) -> Budget:
     a, clk_a = launch
     b, clk_b = capture
-    earliest = min(edge.first_ns for edge in data.values())
+    direction = min(data, key=lambda d: data[d].first_ns)
+    change = data[direction]
+    earliest = change.first_ns
     latest = max(edge.settled_ns for edge in data.values())
     return Budget(
         a,
         b,
         period + clk_b.first_ns - clk_a.settled_ns - latest,
         clk_b.settled_ns - clk_a.first_ns - earliest,
+        HoldTerms(
+            clock_skew_ns=clk_b.midpoint_ns - clk_a.midpoint_ns,
+            launch_early_ns=clk_a.midpoint_ns - clk_a.first_ns,
+            capture_late_ns=clk_b.settled_ns - clk_b.midpoint_ns,
+            data_midpoint_advance_ns=-change.midpoint_ns,
+            data_early_ns=change.midpoint_ns - earliest,
+            data_direction=direction,
+            data_reference=change.reference,
+            has_recrossing=any(e.reversals for e in (clk_a, clk_b, *data.values())),
+        ),
     )
 
 
@@ -294,13 +339,13 @@ def shift_budgets(
         (pin,) = route.paths
         if net == "sdo":
             t = period / 2
-            launch = (route.driver, Edge(t, t, 0, 0, 0))
+            launch = (route.driver, Edge(t, t, 0, 0, 0, t))
         else:
             launch = clocks[route.driver.split(".")[0]]
         if net == "sdi":
             # Receiver sample just before the *next* shift, relative to it.
             t = -0.2 * period
-            capture = (pin, Edge(t, t, 0, 0, 0))
+            capture = (pin, Edge(t, t, 0, 0, 0, t))
         else:
             capture = clocks[pin.split(".")[0]]
         budgets[net] = _budget(launch, capture, signals[net][pin], period)
