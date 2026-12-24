@@ -33,11 +33,19 @@ Critical paths only — every card also carries its own
 
 ```mermaid
 graph TD
-    T69[T69 Power-off interface] --> T80[T80 X035 CI tiles]
+    T83[T83 Fitted AC parts] --> T69[T69 AC eye and pad limits]
+    T83 --> T39
+    T83 --> T77
+    T69 --> T80[T80 X035 CI tiles]
+    T39 --> T80
+    T84[T84 CI resistor arrays] --> T80
+    T85[T85 Balanced framing] --> T72
+    T80 --> T86[T86 New placement and copper]
+    T86 --> T57
+    T86 --> T45
     T39[T39 Partial connector faults] --> T79
     T77[T77 X035 node capture] --> T80
     T78[T78 Two-wire debug fan-out] --> T80
-    T80 --> T45
     T80 --> T10c
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
@@ -85,14 +93,28 @@ then two links, then all eight tiles before ordering product-form nodes.
 Reuse V003 simulations and captures as controls. Do not order either
 V003 board.
 
-- **T69 — Close power-off limits for one X035 cable.** *Shape: simulation.*
-  Resolve the [receiver screen](docs/two-ports.md#receiver-screen)
-  gaps for TX, RX and disconnected inputs. Bound leakage at each
-  pad, negative excursions, idle high, shared ground offset, ramp
-  and lost ground, including partial connector faults. Capture the revised circuit and derive pull bounds
-  and the 3 m eye from part limits. Reject any unbounded pad voltage.
-  Publish fitted count and recurring cost including protection and
-  supply parts. **Blocked by:** — · **Unblocks:** T80
+- **T83 — Bind and characterize the AC interface parts.** *Shape: hardware.*
+  Start from the [28 placements](docs/x035-ac.md#one-node). Bind the
+  exact packages, stock and pulse ratings in the parts DB. Verify RN1
+  element order, U1/U2 thresholds, powered-off paths, steering polarity,
+  TVS capacitance and residual voltage. Extract vendor limits and model
+  uncertainty. Compare the two package reductions separately.
+  **Blocked by:** — · **Unblocks:** T69, T39, T77
+- **T84 — Optimize CI resistor feeders and placement.** *Shape: DFM.*
+  Inventory the [whole board](docs/x035-ac.md#assembly-comparison)
+  from the flattened capture. Compare four singles with one isolated
+  array at each interface. Try the same SKU on nearby CI loads.
+  Count unused elements, placement and feeder charges and remaining
+  0603 lines. Check each switched rail separately. Reject a commoned
+  substitution and compare escape routing before selecting groups.
+  **Blocked by:** — · **Unblocks:** T80
+- **T85 — Implement balanced UART framing and reacquisition.** Freeze
+  the [6b/8b mapping](docs/x035-ac.md#acquire-from-silence), padding,
+  filler and marker with host vectors. Test all starting phases, break
+  recovery, stale DMA bytes and corrupted symbols. Reproduce missed
+  sync without the mark. Budget mark droop, UART rearming and drift.
+  Recompute both branch deadlines with streamed CRC and slot updates.
+  **Blocked by:** — · **Unblocks:** T72
 - **T70 — Prepare G8R6 boot and recovery tools.** Check the link map
   and RAM bounds. Script two-wire flash, identity read, watchdog restart
   and bad-image recovery. Provide cold and warm reset traces with RAM
@@ -106,13 +128,6 @@ V003 board.
   the register model. Check DMA ownership during timer handover and
   ensure recovery on one port keeps the other serving complete frames.
   **Blocked by:** — · **Unblocks:** T72
-- **T77 — Close the G8R6 node interfaces.** Fit the cable protection
-  and payload to the local MCU block. Check the actual bypass values,
-  BOOT strap and LED loads across rail corners. Compare both USARTs,
-  timer capture, reset and debug in the emitted header and netlist
-  against the fixture wiring. Reject pin aliases and backfeed from a
-  live cable, payload or probe when the local rail is cut.
-  **Blocked by:** — · **Unblocks:** T80
 - **T78 — Switch both X035 debug wires.** Route clock and bidirectional
   data to one powered tile at a time. Check simulated switch paths
   against the [selector contract](docs/x035-debug.md#trace-contract).
@@ -126,10 +141,6 @@ V003 board.
   and earliest valid response in frame N+2. Use the X035 debug pair for
   programming. Keep one-wire SWIO only in the V003 comparison.
   **Blocked by:** — · **Unblocks:** T12, T41
-- **T39 — Bound X035 floating rails and pad injection.** Include
-  nonlinear protection, the second feed, stored charge and reconnect
-  timing. Use the [DC fixture positions](docs/x035-contacts.md).
-  **Blocked by:** — · **Unblocks:** T79
 
 ### Shared CI and DSL work
 
@@ -137,14 +148,6 @@ Use the existing board to exercise the review tools. Treat reference
 designators and component counts below as V003 regression inputs.
 Reapply every release check to the X035 capture before selecting a layout.
 
-- **T57 — Check scan timing on routed copper.** *Shape: verification.*
-  Apply fitted Nexperia limits and RP2040 timing to the
-  [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
-  setup, hold, minimum pulse width and control-to-sense delay at each
-  74HC165. Cover the preloaded SDI bit and firmware sample phase. Require
-  positive margins at 1 and 4 MHz and a failing injected-skew case.
-  Record operating limits for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
-  **Blocked by:** — · **Unblocks:** T45
 - **T58 — Decide scan termination before release.** *Shape: simulation.*
   Replace the [edge sweep](docs/scan-plane.md#routed-edge-screen)
   assumptions with fab stackup, driver, package, clamps, loads and
@@ -234,6 +237,42 @@ Reapply every release check to the X035 capture before selecting a layout.
 
 ## Backlog
 
+- **T69 — Bound the AC receiver eye and terminal stress.** *Shape: simulation.*
+  Derive the 3 m line and both active channels from the fitted DSL.
+  Sweep drivers, bias, leakage, temperature, clamp load, symbol history
+  and silence. Check both gates and pads, all threshold crossings and
+  per-pulse delay spread with executable limits. Reject a missing
+  ground clamp and an unbalanced stream. Qualify passive substitutes
+  before live silicon.
+  **Blocked by:** T83 · **Unblocks:** T80
+- **T39 — Bound floating rails and partial connector faults.** Start
+  powered and cut either end under traffic. Include local TX clamps,
+  nonzero leakage, both feeds, the probe, shared guard and bias charge.
+  Sweep [contact order](docs/x035-contacts.md), bounce and reattachment.
+  Measure injection and discharge through restart. Short the blocking
+  diode as a control. Keep unsafe sequences out of live fault tests.
+  **Blocked by:** T83 · **Unblocks:** T80, T79
+- **T77 — Integrate the AC block with the G8R6 node.** Bind both UARTs
+  and payload, check pin headers, reset pulls, BOOT, bypasses, indicators
+  and probe isolation. Check the actual connector-to-pad paths in the
+  flattened netlist. Reject a swapped direction or DC bypass of the capacitor.
+  **Blocked by:** T83 · **Unblocks:** T80
+- **T86 — Re-place and reroute the revised CI board.** *Shape: layout.*
+  Run the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
+  including scan order, legal pin swaps and array permutations.
+  Place the TVSs at the contacts and keep clamp returns short. Regenerate
+  the route and replay from the revised DSL. Check connectivity, DRC,
+  probe access, return paths and coupling. Publish comparable scores
+  and the board hash for timing and review.
+  **Blocked by:** T80 · **Unblocks:** T57, T45
+- **T57 — Check scan timing on routed copper.** *Shape: verification.*
+  Apply fitted Nexperia limits and RP2040 timing to the
+  [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
+  setup, hold, minimum pulse width and control-to-sense delay at each
+  74HC165. Cover the preloaded SDI bit and firmware sample phase. Require
+  positive margins at 1 and 4 MHz and a failing injected-skew case.
+  Record operating limits for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
+  **Blocked by:** T86 · **Unblocks:** T45
 - **T81 — Bring up one isolated CI tile at a time.** Start with links
   disconnected and current limited. Verify rails, reset, supervisor
   recovery and safe scan defaults. Measure both selector paths against
@@ -251,7 +290,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   while checking every byte on the healthy port. Measure queue high
   water, relay delay, payload headroom and current. Retain a digital
   PWM comparison path.
-  **Blocked by:** T81, T76 · **Unblocks:** T73, T74, T82, T15, T41
+  **Blocked by:** T81, T76, T85 · **Unblocks:** T73, T74, T82, T15, T41
 - **T73 — Measure link training and latch skew.** Train PA3 in
   parallel on each span, verify the [timing assumptions](docs/two-ports.md#timing-screen)
   at 48 and 36 ticks per bit and sweep drift, supply, 3 m wiring and
@@ -266,7 +305,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   V003 scanning relay and the independent bypass where available.
   **Blocked by:** T72 · **Unblocks:** T79
 - **T79 — Freeze link and fault requirements.** *Shape: decision.*
-  Choose line coding and external bypass policy from the two-link
+  Confirm or revise balanced coding and bypass policy from the two-link
   evidence. Specify normal and degraded deadlines, latch skew, retry
   semantics and intermittent fault hysteresis. Require convergence
   across reconnects, a failed neighbour and every single cable cut.
@@ -275,14 +314,15 @@ Reapply every release check to the X035 capture before selecting a layout.
   at the shortest legal gap. Reject partial writes and stale replies.
   Compare recurring cost and board area, including protection.
   **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
-- **T80 — Replace the CI tiles with X035 nodes.** Bind eight instances
-  of the captured node and both supervisor ports. Preserve test access
+- **T80 — Integrate eight AC-coupled tiles and both supervisor ports.**
+  Replace the legacy tap wiring, apply the selected resistor groups
+  and recheck the shared supply under dual-port traffic. Preserve test access
   for the candidate link and bypass paths. Update scan controls,
   two-wire programming, power domains, observation points and the
   measurement shunt. Verify reset equivalence, trace every control and
   reject a V003 pin map. Regenerate fixtures and repeat the electrical
   and physical reviews against the same board hash.
-  **Blocked by:** T69, T77, T78 · **Unblocks:** T45, T10c
+  **Blocked by:** T69, T39, T77, T78, T84 · **Unblocks:** T86, T10c
 - **T7bd — DSL connection sugar.** Use only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
@@ -321,7 +361,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   timing margins.
   Compare via count and copper length between qualifying candidates.
   Archive the inputs, score and layer renders for fabrication review.
-  **Blocked by:** T57, T58, T61, T80 · **Unblocks:** T56, T10c
+  **Blocked by:** T57, T58, T61, T86 · **Unblocks:** T56, T10c
 - **T56 — Close CI regulator thermal and stability margins.**
   *Shape: design review.* Use the approved rail budget and final filled
   board. The routed candidate gives U21 only

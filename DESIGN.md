@@ -25,8 +25,8 @@ Settled:
 - **Node MCU — [CH32X035](#5-mcu-platform)**. Target the G8R6 for
   bring-up. Retain the RP2040 supervisor.
 - **Links under test** — [two independent ports](docs/two-ports.md)
-  per node. Qualify the receiver, clock training, framing and bypass
-  policy separately.
+  per node. Prototype [single-ended AC coupling](docs/x035-ac.md) with
+  balanced UART characters and five ground returns.
 - PCBA: **JLCPCB** assembles the [CI prototypes](#6-test-board). Fallback
   for unstocked parts is PCBWay partial-turnkey
 - Firmware build system: **Meson + ninja** — §8
@@ -603,10 +603,11 @@ and [pin and DMA assignments](datasheets/CH32X035/notes/ports.md).
 
 Use USART2 on the left and USART3 on the right on each CI tile.
 Measure clock acquisition, sustained relay cost, latch skew and the
-effect of a stalled or unpowered neighbour. Keep the line code, cable
-receiver and need for an external bypass open until those measurements
-support a decision. Include protection, supply parts and assembly in
-the per-node cost. The V003 price cannot establish that budget.
+effect of a stalled or unpowered neighbour. Start with the
+[Schmitt receiver and 6b/8b trial](docs/x035-ac.md).
+Qualify the fitted parts, timing and need for a bypass before release.
+Include protection, supply parts and assembly in the per-node cost.
+The V003 price cannot establish that budget.
 
 Preserve the V003 captures, firmware and proofs as regression fixtures.
 Keep X035 startup, pin headers and board outputs separate. Reuse the
