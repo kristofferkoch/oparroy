@@ -42,7 +42,8 @@ def _local(name: str) -> str:
     return _UART.get(local, local)
 
 
-def _pack(board: Circuit) -> None:
+def add_pack(board: Circuit) -> None:
+    """Share one isolated pack between PWM and both switched button pulls."""
     part = PARTS.find("YC164-FR-0710KL")
     pack = board.part(
         "RN2",
@@ -81,7 +82,7 @@ def capture(libs: KiCadLibraries, *, packed: bool = False) -> Circuit:
             },
         )
     if packed:
-        _pack(board)
+        add_pack(board)
     nets = board.nets
     board.instance(
         "AC",
