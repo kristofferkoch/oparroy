@@ -83,3 +83,13 @@ def test_drive_slew(kicad_libs: KiCadLibraries) -> None:
         for t in (1, 2, 3, 5)
     ]
     assert peak == pytest.approx([70.95, 41.51, 30.02, 20.27], abs=0.5)
+
+
+def test_loaded_contacts(kicad_libs: KiCadLibraries) -> None:
+    """Exercise a heavy probe at each end of both short spans."""
+    board = capture(kicad_libs)
+    trial = Trial(0.1, 0.1)
+    plain = score(run(board, trial))
+    loaded = score(run(board, replace(trial, probe_pf=50)))
+    assert loaded.spread_ns > plain.spread_ns + 10
+    assert loaded.driver_ma > plain.driver_ma
