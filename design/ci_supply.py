@@ -232,8 +232,12 @@ def _read_draws(path: Path, digest: str, model: Supply) -> Interval:
 def main() -> int:
     """Print trial assumptions and margins. Actual board draws remain open."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--x035", action="store_true", help="use the routed X035 capture"
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument(
+        "--discrete", action="store_true", help="use the selected all-0603 X035 capture"
+    )
+    variant.add_argument(
+        "--x035", action="store_true", help="use the earlier X035 comparison capture"
     )
     load = parser.add_mutually_exclusive_group()
     load.add_argument("--load-ma", type=float, default=500)
@@ -255,11 +259,14 @@ def main() -> int:
     parser.add_argument("--theta-ja", type=float, default=90)
     args = parser.parse_args()
     libs = KiCadLibraries.from_env()
-    fixture = capture(libs, tlv1117lv=True) if args.x035 else capture(libs)
-    if args.x035:
-        from design import x035_full  # noqa: PLC0415 — requires pcbnew
+    x035 = args.x035 or args.discrete
+    fixture = capture(libs, tlv1117lv=True) if x035 else capture(libs)
+    if x035:
+        from design import x035_discrete, x035_full  # noqa: PLC0415 — requires pcbnew
 
-        board = x035_full.capture(libs)
+        board = (
+            x035_discrete.selected(libs) if args.discrete else x035_full.capture(libs)
+        )
         model = x035_supply(board, fixture)
     else:
         board = fixture
@@ -289,9 +296,7 @@ def main() -> int:
         "trial": asdict(trial),
         "trial_margins": margins,
         "regulator": asdict(model.regulator),
-        "ground_current_basis": "stress assumption"
-        if args.x035
-        else "specified maximum",
+        "ground_current_basis": "stress assumption" if x035 else "specified maximum",
         "dc_load_ceiling_a": model.load_ceiling(trial),
         "trial_draw_a": asdict(draws) if draws else None,
         "input_v": asdict(model.input_v),
