@@ -123,9 +123,13 @@ V003 board.
   the register model. Check DMA ownership during timer handover and
   ensure recovery on one port keeps the other serving complete frames.
   **Blocked by:** — · **Unblocks:** T72
-- **T87 — Qualify the octal reset bank.** Start from the routed
-  [U129 trial](docs/ci-reset-bank.md). Close the 92 remote return
-  transfers, SSOP toe coverage and loaded 595 drive margins.
+- **T87 — Qualify individual tile resets.** Start from the
+  [local NFET comparison](docs/ci-reset-bank.md#local-nfet-comparison).
+  Close the 39 remote transfers and check A0 settling. Compare the
+  FDV301N and 2N7002 for all reset and button sinks at minimum 595
+  drive. Bound gate undershoot, false turn-on and OE release.
+  If U129 wins on placement cost, close its 92 remote transfers,
+  SSOP toe coverage and input drive margins.
   Measure PC3 bias, release, pulse width and noise under traffic.
   Compare local filtering with the single-placement option. Test OE
   high, zero frame, stale latch, RUN, USB boot and tile power transitions.
