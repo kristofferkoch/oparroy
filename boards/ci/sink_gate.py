@@ -34,7 +34,7 @@ def groups(gates: list[fd.Gate]) -> list[list[fd.Gate]]:
     return result
 
 
-def simulate(
+def simulate(  # noqa: PLR0913 — independent model and fixture controls
     bank: list[fd.Gate],
     case: fd.Case,
     lib: str,
