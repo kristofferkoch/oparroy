@@ -6,6 +6,7 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import fdv_gate as gate  # noqa: E402
+from boards.ci import sink_gate  # noqa: E402
 
 
 def test_model_digest(tmp_path: Path) -> None:
@@ -49,3 +50,28 @@ def test_fixture_stimulus() -> None:
         return float(str(row["minimum"]))
 
     assert minimum(0) < -0.3 < minimum(47)  # noqa: PLR2004
+
+
+def test_shared_ground() -> None:
+    """Two loaded outputs discharge through one ground pin."""
+    a, b, c = [(x, 0, pcbnew.F_Cu) for x in (0, 5_000_000, 7_000_000)]
+
+    def branch(pin: str) -> gate.Gate:
+        route = gate.paths.measure(
+            pin, {pin: a, "Q1.1": b, "R1.1": c}, [(a, b), (b, c)], []
+        )
+        return gate.Gate(pin, "Q1.1", "R1.1", route)
+
+    x, y, z = map(branch, ("U1.4", "U2.4", "U1.5"))
+    assert sink_gate.groups([x, y, z]) == [[x], [y], [z], [x, z]]
+    pins = dict.fromkeys((4, 5, 8, 16), (0.1, 2e-9, 5e-13))
+    lib = ".subckt NINV3 data en q vdd gnd\nE1 cmd gnd data 0 1\nR1 cmd q 40\n.ends"
+    case = gate.Case("test", 3.3, 25, 6, 630, 3)
+    one, both = [sink_gate.simulate(bank, case, lib, pins) for bank in ([x], [x, z])]
+    assert float(one["above35_ns"]) > 0
+    assert float(both["GND_mA"]) == pytest.approx(2 * float(one["GND_mA"]), rel=0.05)
+    enabled = sink_gate.simulate(
+        [x], case, lib.replace("data 0 1", "data en 1"), pins, enable=True
+    )
+    assert float(enabled["final_min_V"]) == pytest.approx(3.3, abs=0.01)
+    assert float(one["final_max_V"]) == pytest.approx(0, abs=0.01)
