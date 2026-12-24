@@ -103,3 +103,82 @@ does not qualify the return path or predict induced voltage.
   peer reset flags. Test supervisor-only reset, ROM boot, OE release
   and a cut neighbour. Measure backfeed through the common clamp
   network and verify the detached-to-attach timing on a failed image.
+
+## Local NFET comparison
+
+Use Q17–Q24 to pull the individual PC3 nets low. Each source goes to
+GND. R335–R342 pull each gate to ground through 47 kΩ when the 595s
+float. The existing recovery pads and all eight BOOT straps stay local.
+The same 104 clocks carry every reset mask. The reset bits move between
+variants, so use the header from the matching board generation.
+
+| Tile | 595 pad | TX bit | NFET | Gate pull |
+| ---- | ------- | -----: | ---- | --------- |
+| 0    | U22.5   |     74 | Q17  | R335      |
+| 1    | U19.4   |     99 | Q18  | R336      |
+| 2    | U19.3   |    100 | Q19  | R337      |
+| 3    | U26.3   |     36 | Q20  | R338      |
+| 4    | U26.2   |     37 | Q21  | R339      |
+| 5    | U28.7   |     16 | Q22  | R340      |
+| 6    | U28.5   |     18 | Q23  | R341      |
+| 7    | U19.6   |     97 | Q24  | R342      |
+
+Compare horizontal and vertical SOT-23 sites and four rotations near
+each contact. Check both land patterns against occupied copper and
+preserve probe access. The two top gates at T1 and T3 sit farther
+out to clear the tile circuitry. Move the R338 label clear of the
+serial field. Assign eight of nine spare outputs by minimizing the
+sum of octilinear pad-to-gate distances over 362,880 permutations.
+Two choices tie at 565.05 mm versus 892.05 mm with U129's tile map.
+Give T2 the east pad of the tied pair. U19.5 stays free.
+
+Repeat the [placement search](#layout-decision) with the FET loads.
+Band wins at 9943.60, ahead of offset (10002.41), inset (10018.66)
+and wide (10127.00). Retain the band order and existing non-reset
+assignments at 10195.11. This keeps the 628.78 mm serial chain,
+centre-fed clock and COMMIT routes. Rework the A0 selector branch
+under U19 to escape both top-bank controls. Require all its transfers
+to meet the 5 mm screen. Moving the worst T3 gate transition away
+from the board edge costs two vias and about 12 mm of track, but
+removes a 38.70 mm return distance.
+
+Compare the same [programmable control](ci-program.md) after cleanup
+and before stitching for the track and via deltas. Include the local
+recovery contacts in PC3 lengths. Screen all 16 reset nets after fill.
+
+| Measurement                           |     U129 |   Local |
+| ------------------------------------- | -------: | ------: |
+| Added placements                      |        1 |      16 |
+| Added track (mm)                      |  1529.44 |  853.65 |
+| Added vias before stitching           |      127 |      70 |
+| Total board vias after stitching      |     2593 |    2517 |
+| Total PC3 copper (mm)                 |  1148.63 |  182.69 |
+| Longest PC3 net (mm)                  |   200.55 |   31.65 |
+| Longest gate or driver input net (mm) |   161.61 |  158.77 |
+| Selector A0 net (mm)                  |   279.93 |  317.24 |
+| Reset transfers beyond 5 mm           | 92 / 144 | 39 / 70 |
+| Worst return distance (mm)            |    19.18 |   20.22 |
+
+Prefer local sinks for qualification. They shorten the weakly biased
+PC3 nets and remove the shared clamp. The trade is 15 more placements,
+a longer A0 route and a slightly worse maximum return distance.
+Of the 39 misses, 19 sit on PC3 and 20 on gate drives.
+Check selector settling before attach. Both variants pass KiCad DRC
+and connectivity. Both fail the separate return check. Hold fabrication.
+
+The [local capture](../design/x035_local.py) reuses the
+[2N7002](../datasheets/2N7002/notes/facts.md) from the two button
+overrides on each of T1, T3, T5 and T7. Its 5 V and 10 V resistance
+limits leave 3.3 V operation unqualified. Evaluate the
+[FDV301N](../datasheets/FDV301N/notes/facts.md) across all 16 sinks.
+Check 595 VOH at minimum supply, gate undershoot, off-state leakage,
+false turn-on and release through 47 kΩ when OE floats. The
+[AO3400A](../datasheets/AO3400A/notes/facts.md) gives lower resistance
+but loads the gates more heavily. Keep the eight AO3401A high-side
+tile power switches separate. The mask test assumes ideal switches.
+
+```sh
+uv run python -m boards.ci.x035_local_route build/local
+uv run pytest -q 'tests/test_x035_program.py::test_programmer[local]'
+uv run python -m boards.ci.emc --x035 build/local/ac-local.kicad_pcb > build/local/returns.json
+```
