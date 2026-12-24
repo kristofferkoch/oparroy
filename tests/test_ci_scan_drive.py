@@ -7,6 +7,7 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_drive as sim  # noqa: E402
+from boards.ci import scan_dvi as dvi  # noqa: E402
 from boards.ci.scan_paths import measure  # noqa: E402
 
 
@@ -200,3 +201,31 @@ def test_pair_grid_crosses_both_pad_choices(monkeypatch: pytest.MonkeyPatch) -> 
         assert row["commit_excursion_v"] == pytest.approx(0.4)
     with pytest.raises(ValueError, match="negative source resistance"):
         sim.sweep("", routes, 1, (), (-1,))
+
+
+def test_dvi_differential_fixture() -> None:
+    # Solve 3.3 V = I * (270 + 50) + V_sink(I) in the 8-10 mA segment.
+    current = (3.3 - 0.360 + 0.008 * 48) / (320 + 48)
+    edge, swing = dvi.fixture(1.875, 0, 0)
+    assert swing == pytest.approx(2 * 50 * current, abs=1e-6)
+    assert edge == pytest.approx(1.125, abs=0.003)
+    assert dvi.sample((0, 0, 1875))[-1]
+    assert not dvi.sample((0, 0, 1100))[-1]
+    assert not dvi.sample((0, 0, 2100))[-1]
+    assert dvi.sample((8, 2, 1625))[-1]
+    assert not dvi.sample((8, 5, 1625))[-1]
+    with pytest.raises(ValueError, match="missing differential"):
+        dvi.crossing([0, 1], [0, 0.1], 0.5)
+
+
+def test_scan_pad_capacitance_precedes_resistor() -> None:
+    a, b = (0, 0, pcbnew.F_Cu), (10_000_000, 0, pcbnew.F_Cu)
+    route = measure("CPU.29", {"CPU.29": a, "U1.11": b}, [(a, b)], [])
+
+    def midpoint(pf: int) -> float:
+        src = sim.Source(12, 1.625, flat=False, ohm=220, pad_pf=pf)
+        return sim.pulse("", route, 8, src)["U1.11"]["rise"].midpoint_ns
+
+    # 10 pF after 220 ohms would add about 1.5 ns.
+    min_ns, max_ns = 0.05, 0.6
+    assert min_ns < midpoint(10) - midpoint(0) < max_ns
