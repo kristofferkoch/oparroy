@@ -124,3 +124,39 @@ Check quiet gate pickup during drain ramps and actual off leakage.
 Confirm PC3 current and drain voltage, especially before adding
 reset capacitance. A 13 Ω maximum at 1 mA and 25 °C does not
 establish transient discharge capability.
+
+### U28 quiet outputs
+
+Append `--bank U28` to both replay commands above. Each mask selects
+the high data bits in this order, least significant first, for the
+[routed control](fdv-gates.md#models-and-replay).
+
+| Bit | Pin   | Net             |
+| --- | ----- | --------------- |
+| 0   | U28.3 | T5/BTN_A        |
+| 1   | U28.1 | T5/BTN_B        |
+| 2   | U28.7 | T5/RESET_ASSERT |
+| 3   | U28.5 | T6/RESET_ASSERT |
+
+Keep all four loads on the shared power pins. Drive selected data
+high to low with OE active, or assert OE with the selected data high.
+Hold other data low. Each command covers 16 masks, two loads and
+four corners. Both sets of 128 runs complete.
+
+- On driven release, mask 14 lifts the quiet T5 button A gate to
+  0.349 V at fast 3.6 V, −40 °C and 13 pF. The maximum across quiet
+  gates at 3.3 V is 0.244 V. All four falling together at fast 3.6 V
+  and 39 pF produce 0.652 V of ground bounce and 180 mA peak through
+  pin 8. The latest sample at or above 0.7 V on any gate is 19.74 ns
+  from simulation start. The command starts at 2 ns.
+- On OE assertion the highest quiet gate reaches 0.0304 V. Blank
+  quiet columns mean every data bit is high.
+- **OE deassertion remains open.** Reversing the OE edge on masks
+  7 and 15 fails to converge in all 16 trials with a 2 µs window and
+  maximum steps from 200 to 25 ps. Neither driven release nor the
+  passive estimate establishes a safe recovery delay.
+
+The 0.7 V marker does not establish cutoff. The model omits drain
+feedback, other U28 loads, local ground movement and trace coupling.
+Measure quiet VGS and PC3 during adjacent switching, OE release and
+tile rail ramps before accepting the sink.
