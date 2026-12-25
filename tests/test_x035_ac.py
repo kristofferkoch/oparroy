@@ -67,7 +67,9 @@ def test_balanced_marker() -> None:
     assert (_frame(0x0F) * 2)[5:15] == marker
 
 
-def _acquires(extra_high: int, listening: int, *, miss_first_high: bool = False) -> bool:
+def _acquires(
+    extra_high: int, listening: int, *, miss_first_high: bool = False
+) -> bool:
     """Ideal 8N1. Start on a falling edge and rearm after sampling the stop."""
     training = _frame(0x55) * 8 + "1" * extra_high
     marker = _frame(0xE8)
