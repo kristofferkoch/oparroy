@@ -61,6 +61,7 @@ class Tree:
 
     anchors: dict[str, Node]
     edges: list[Segment]
+    series: tuple[tuple[str, int], ...] = ()  # reference and ohms
 
 
 @dataclass
@@ -195,11 +196,10 @@ def _board_pads(
     return pads
 
 
-def scan_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> dict[str, Route]:
-    """Require the capture's scan pads and resolve their drivers on the PCB."""
-    refs = {path: ref for ref, path in mapping.items()}
-    x035 = "T0/CORE/U1" in refs
-    nets = X035_SCAN_NETS if x035 else SCAN_NETS
+def geometry(
+    board: pcbnew.BOARD, nets: frozenset[str]
+) -> tuple[dict[str, dict[str, Node]], dict[str, list[pcbnew.PCB_TRACK]]]:
+    """Read outer-layer scan pads and tracks and reject signal zones."""
     pads = _board_pads(board, nets)
     tracks: dict[str, list[pcbnew.PCB_TRACK]] = defaultdict(list)
     for track in board.GetTracks():
@@ -207,6 +207,15 @@ def scan_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> dict[str, Route
     for zone in board.Zones():
         if not zone.GetIsRuleArea() and zone.GetNetname() in nets:
             raise ValueError(f"{zone.GetNetname()}: unsupported signal zone")
+    return pads, tracks
+
+
+def scan_routes(board: pcbnew.BOARD, mapping: dict[str, str]) -> dict[str, Route]:
+    """Require the capture's scan pads and resolve their drivers on the PCB."""
+    refs = {path: ref for ref, path in mapping.items()}
+    x035 = "T0/CORE/U1" in refs
+    nets = X035_SCAN_NETS if x035 else SCAN_NETS
+    pads, tracks = geometry(board, nets)
     libs = KiCadLibraries.from_env()
     if "SUP/RP1" in refs:
         circuit = x035_discrete.selected(libs)
