@@ -103,9 +103,9 @@ V003 board.
   uncertainty. Compare the two package reductions separately.
   **Blocked by:** — · **Unblocks:** T69, T39, T77
 - **T85 — Integrate balanced UART framing and reacquisition.** Bind
-  the [6b/8b framer](firmware/x035/ac_framing.hpp) to the training and
-  DMA scheduler. Flush stale DMA on break and qualify the mark before
-  arming. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
+  the [block scheduler](firmware/x035/link_scheduler.hpp) to the board's
+  capture and mark events. Check stale-DMA flush on break and qualify
+  the mark before arming. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
   Bound the 64-bit capture error, mark droop, UART rearming and drift.
   Recompute both branch deadlines with streamed CRC and slot updates.
   **Blocked by:** — · **Unblocks:** T72
@@ -116,11 +116,11 @@ V003 board.
   reject incomplete reads. For optional stock-board captures, check
   the [pin allocation](design/x035_pins.py) against the board wiring first.
   **Blocked by:** — · **Unblocks:** T81
-- **T76 — Exercise two X035 USARTs with DMA.** Drive two separate
-  receive streams and two transmit queues. Test one-shot and repeated
-  transfers, partial trains, simultaneous completion and overrun in
-  the register model. Check DMA ownership during timer handover and
-  ensure recovery on one port keeps the other serving complete frames.
+- **T76 — Exercise two X035 USARTs with DMA.** Extend the
+  [bounded block diagnostic](firmware/x035/README.md#scheduled-ac-link-blocks)
+  to independent receive streams and transmit queues. Measure service
+  time between blocks and compare with a continuous receive path.
+  Check the timer handoff and UART error retention on silicon.
   **Blocked by:** — · **Unblocks:** T72
 - **T87 — Qualify individual tile resets.** Start from the
   [local NFET comparison](docs/ci-reset-bank.md#local-nfet-comparison).

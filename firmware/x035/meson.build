@@ -1,7 +1,11 @@
 static_library('x035-duplex', 'duplex.cpp')
-x035_ac_framing = static_library('x035-ac-framing', 'ac_framing.cpp')
+x035_ac_framing = static_library('x035-ac-framing', ['ac_framing.cpp', 'link_scheduler.cpp'])
 
 if not meson.is_cross_build()
+  test('x035-link-scheduler', executable('x035-link-scheduler-test',
+    ['test_link_scheduler.cpp', '../lib/test_main.cpp'],
+    link_with: x035_ac_framing,
+  ), suite: 'firmware')
   test('x035-ac-framing', executable('x035-ac-framing-test',
     ['test_ac_framing.cpp', '../lib/test_main.cpp'],
     link_with: x035_ac_framing,
