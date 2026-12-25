@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from itertools import product
 from pathlib import Path
@@ -130,7 +131,7 @@ def main() -> None:
         "flagged": sum(bool(c["clock_returns"] or c["commit_returns"]) for c in cases),
         "cases": cases,
     }
-    print(json.dumps(report, indent=2))  # noqa: T201
+    sys.stdout.write(json.dumps(report, indent=2) + "\n")
 
 
 if __name__ == "__main__":
