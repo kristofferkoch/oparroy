@@ -90,10 +90,10 @@ def placement_board(directory: Path, *, returns: bool = False) -> Path:
     return clear_label(path)
 
 
-def clear_label(path: Path) -> Path:
+def clear_label(path: Path, ref: str = "R338") -> Path:
     """Clear the serial-number field above the top-right gate pull-down."""
     pcb = pcbnew.LoadBoard(str(path))
-    pcb.FindFootprintByReference("R338").Reference().SetPosition(
+    pcb.FindFootprintByReference(ref).Reference().SetPosition(
         pcbnew.VECTOR2I_MM(191.5, 9.2)
     )
     if not pcbnew.SaveBoard(str(path), pcb):
