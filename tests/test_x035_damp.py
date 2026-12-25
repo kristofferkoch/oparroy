@@ -1,0 +1,42 @@
+"""Check both split scan trees against the local board's measured forks."""
+
+import pytest
+
+from oparroy.dsl import (
+    KiCadLibraries,
+    annotate,
+    apply_annotation,
+    raise_on_errors,
+    solve,
+)
+
+pytest.importorskip("pcbnew")
+from design import x035_damp
+
+
+def test_scan_forks(kicad_libs: KiCadLibraries) -> None:
+    capture = x035_damp.capture(kicad_libs)
+    raise_on_errors(solve(capture).issues)
+    board = apply_annotation(capture, annotate(capture))
+
+    def pins(name: str) -> set[str]:
+        return {f"{p.part.ref}.{p.number}" for p in board.nets[name].pins}
+
+    receivers = ((17, 19, 22, 29), (23,), (18, 20, 24, 25), (21, 26, 27, 28))
+    for tree, gpio, source, shift, observe in (
+        ("srclk", 29, 343, 11, 2),
+        ("commit", 32, 348, 12, 1),
+    ):
+        assert pins(f"{tree}_src") == {f"U39.{gpio}", f"R{source}.1"}
+        assert pins(tree) == {f"R{source}.2"} | {
+            f"R{source + i}.1" for i in range(1, 5)
+        }
+        for i, group in enumerate(receivers, 1):
+            assert pins(f"{tree}_{i}") == {f"R{source + i}.2"} | {
+                f"U{u}.{observe if u in (20, 21) else shift}" for u in group
+            }
+        for i in range(5):
+            resistor = board.parts[f"R{source + i}"]
+            assert resistor.value == ("68" if i else "33")
+            assert resistor.footprint == "Resistor_SMD:R_0603_1608Metric"
+            assert not resistor.dnp
