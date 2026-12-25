@@ -15,6 +15,7 @@ import pcbnew
 from boards.ci import fdv_gate as fd
 from boards.ci import scan_si as si
 
+_MARKER_V = 0.7
 _DC_A = 0.035
 _SAMPLE_S = 99.999e-9  # Allow 1 ps for the nominal 100 ns endpoint.
 
@@ -42,10 +43,12 @@ def simulate(  # noqa: PLR0913 — independent model and fixture controls
     *,
     enable: bool = False,
     small_sink: bool = False,
+    mask: int | None = None,
 ) -> dict[str, str | float]:
     """Share power pins across independent NINV3 output cores."""
     pull = "10k" if small_sink else "47k"
     command, static = ("en", "data") if enable else ("data", "en")
+    active = (1 << len(bank)) - 1 if mask is None else mask
     deck = [
         "gate screen",
         lib,
@@ -62,6 +65,7 @@ def simulate(  # noqa: PLR0913 — independent model and fixture controls
         package = fd.package(pins, int(g.route.driver.split(".")[1]))
         if i == 0:
             deck.extend(package[3:])
+        data = "data" if active & (1 << i) else "0"
         deck.extend(
             [
                 f".subckt branch{i} data en power ref terminal q launch",
@@ -74,7 +78,7 @@ def simulate(  # noqa: PLR0913 — independent model and fixture controls
                 f"Cgate gg 0 {case.pf}p",
                 f"Etest terminal 0 {target} 0 1",
                 ".ends",
-                f"Xg{i} data en power ref gate{i} q{i} launch{i} branch{i}",
+                f"Xg{i} {data} en power ref gate{i} q{i} launch{i} branch{i}",
                 f"Vs{i} q{i} launch{i} 0",
             ]
         )
@@ -96,7 +100,30 @@ def simulate(  # noqa: PLR0913 — independent model and fixture controls
                     raise
     volts = waves[::2]
     currents = waves[1::2]
+    extra: dict[str, str | float] = {}
+    if mask is not None:
+        quiet = [
+            (max(w), g.net)
+            for i, (w, g) in enumerate(zip(volts, bank, strict=True))
+            if not active & (1 << i)
+        ]
+        peak, victim = max(quiet, default=("", ""))
+        extra = {
+            "mask": mask,
+            "quiet_net": victim,
+            "quiet_peak_V": peak,
+            "initial_max_V": max(w[0] for w in volts),
+            "last_above_0.7_ns": max(
+                (
+                    1e9 * t
+                    for t, row in zip(time, zip(*volts, strict=True), strict=True)
+                    if max(row) >= _MARKER_V
+                ),
+                default="",
+            ),
+        }
     return {
+        **extra,
         "edge": "enable" if enable else "fall",
         "at100_max_V": max(
             w[next(k for k, t in enumerate(time) if t >= _SAMPLE_S)] for w in volts
@@ -132,13 +159,25 @@ def main() -> None:
         parser.add_argument(arg, type=Path)
     parser.add_argument("--enable", action="store_true")
     parser.add_argument(
+        "--bank", help="Sweep all data masks on one package, bit 0 first"
+    )
+    parser.add_argument(
         "--small-sink",
         action="store_true",
         help="Trial 10k pulls with the two 2SK3018 loads on the original local routes",
     )
     args = parser.parse_args()
     libs, pins = fd.models(args.archive, args.ibis)
-    banks = groups(fd.extract(pcbnew.LoadBoard(str(args.board))))
+    gates = fd.extract(pcbnew.LoadBoard(str(args.board)))
+    masks: list[int | None] = [None]
+    if args.bank:
+        bank = [g for g in gates if chip(g) == args.bank]
+        if not bank:
+            parser.error("no sinks on this package")
+        masks = list(range(1 << len(bank)))
+        banks = [bank]
+    else:
+        banks = groups(gates)
     cases = [
         fd.Case(*corner, 6, pf, rg)
         for corner, (pf, rg) in product(
@@ -149,19 +188,20 @@ def main() -> None:
         )
     ]
 
-    def run(pair: tuple[list[fd.Gate], fd.Case]) -> dict[str, str | float]:
-        bank, case = pair
+    def run(pair: tuple[list[fd.Gate], fd.Case, int | None]) -> dict[str, str | float]:
+        bank, case, mask = pair
         return simulate(
             bank,
             case,
             libs[case.process],
             pins,
             enable=args.enable,
+            mask=mask,
             small_sink=args.small_sink,
         )
 
     with ThreadPoolExecutor(8) as pool:
-        rows = list(pool.map(run, product(banks, cases)))
+        rows = list(pool.map(run, product(banks, cases, masks)))
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]))
     writer.writeheader()
     writer.writerows(rows)
