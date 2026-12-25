@@ -161,7 +161,7 @@ def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
 
 
 def ladder(
-    route: Route, *, ohm_per_mm: float = 0, fine: bool = False
+    route: Route, *, ohm_per_mm: float = 0, fine: bool = False, extra_via_nh: float = 0
 ) -> tuple[list[str], dict[str, str]]:
     """Build an LC pi ladder on the measured tree including dangling stubs."""
     if route.tree is None:
@@ -187,10 +187,13 @@ def ladder(
                 lines.append(
                     f"Rline{index} {terminal} {end} {length * ohm_per_mm / count}"
                 )
+            inductance_ph = delay_ps * _Z_OHM
+            if via:
+                inductance_ph += extra_via_nh * 1000 / count
             lines.extend(
                 [
                     f"Ca{index} {start} 0 {half_pf}p",
-                    f"L{index} {start} {terminal} {delay_ps * _Z_OHM}p",
+                    f"L{index} {start} {terminal} {inductance_ph}p",
                     f"Cb{index} {end} 0 {half_pf}p",
                 ]
             )

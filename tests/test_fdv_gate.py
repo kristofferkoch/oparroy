@@ -90,3 +90,24 @@ def test_shared_ground() -> None:
     assert float(first["initial_max_V"]) > 3  # noqa: PLR2004
     assert all_high["quiet_peak_V"] == ""
     assert float(all_high["last_above_0.7_ns"]) > 0
+
+
+def test_return_inductance() -> None:
+    """Apply the hypothetical penalty once per barrel and never to a trace."""
+    a = (0, 0, pcbnew.F_Cu)
+    b = (1_000_000, 0, pcbnew.F_Cu)
+    c = (1_000_000, 0, pcbnew.B_Cu)
+    route = gate.paths.Route(
+        "U1.1", {}, [], gate.paths.Tree({"U1.1": a}, [(a, b), (b, c)])
+    )
+
+    def values(nh: float) -> list[float]:
+        lines, _ = sink_gate.si.ladder(route, extra_via_nh=nh)
+        return [
+            float(line.split()[-1].removesuffix("p"))
+            for line in lines
+            if line.startswith("L")
+        ]
+
+    trace, via = values(0)
+    assert values(2) == pytest.approx([trace, via + 2000])
