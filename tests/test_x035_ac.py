@@ -67,11 +67,13 @@ def test_balanced_marker() -> None:
     assert (_frame(0x0F) * 2)[5:15] == marker
 
 
-def _acquires(extra_high: int, listening: int) -> bool:
+def _acquires(extra_high: int, listening: int, *, miss_first_high: bool = False) -> bool:
     """Ideal 8N1. Start on a falling edge and rearm after sampling the stop."""
     training = _frame(0x55) * 8 + "1" * extra_high
     marker = _frame(0xE8)
     wire = training + marker + _frame(0x17)
+    if miss_first_high:
+        wire = "00" + wire[2:]
     # RX rests low after silence. The first transmitted start has no edge.
     ready = listening
     for bit in range(1, len(training) + 1):
@@ -87,3 +89,4 @@ def test_marker_after_break() -> None:
     assert not _acquires(0, 0)
     assert not _acquires(7, 78)
     assert all(_acquires(8, start) for start in range(80))
+    assert all(_acquires(8, start, miss_first_high=True) for start in range(80))
