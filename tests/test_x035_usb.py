@@ -167,7 +167,11 @@ def test_override_steps(tile: int) -> None:
     check_override_step(off, power, power_good=off_tiles)
     check_override_step(power, active, power_good=good)
     check_override_step(active, power, power_good=good)
-    check_override_step(power, off, power_good=good)
+    if tile == 0:
+        with pytest.raises(ValueError, match="isolate"):
+            check_override_step(power, off, power_good=good)
+    else:
+        check_override_step(power, off, power_good=good)
     for stale in (power, active, {override}):
         with pytest.raises(ValueError, match="all-zero"):
             check_override_step(None, stale, power_good=good)

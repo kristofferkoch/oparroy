@@ -25,11 +25,9 @@ the [integrated board](scan-dvi.md#default-off-layout). Use its TX indices
 only with the matching header. A high select joins 4 to 1 on the
 [3157](../datasheets/SN74LVC1G3157/notes/umw.md).
 
-- **T0 watchdog.** TX 53 high with TX 79 low enables WD_DEFEAT while
-  requesting T0 off. Permanent 3V3 reaches U50.22 (PB7) through R110
-  (470 Ω) and U58. With 3.3 V and an ideal switch, grounding this pad
-  would draw 7.0 mA. This is a source-strength estimate. Actual clamp
-  current and residual 3V3N require measurement.
+- **T0 watchdog.** R110 (470 Ω) feeds U58 from T0/3V3N. U58 stays
+  on permanent 3V3. The switched feed removes the steady pull from
+  permanent 3V3 to U50.22 (PB7). Allow [C54 to discharge](#watchdog-discharge).
 - **Pot inputs.** TX 55, 50, 102 and 103 select filtered U39 PWM for
   T1, T3, T5 and T7 respectively. A high output sees 10 kΩ before
   the mux and 1 kΩ after it. The 100 nF filter sits after the 10 kΩ
@@ -56,6 +54,42 @@ Scope the target rail and pad together through RUN and OE changes,
 including a charged PWM filter. Qualify the
 [disconnected pad limits](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
 before exercising live cuts.
+
+## Watchdog discharge
+
+For a planned cut with OE active, keep T0 powered and commit
+`WD_DEFEAT` low (TX 53) and `KA_CUT` high (TX 64). Confirm U58 has
+released and U57 has isolated the keep-alive. Wait at least **3 ms**
+after the later of release and the last pump edge. Then commit
+`POWER_ON` low (TX 79) with `KA_CUT` still high. The command check
+takes elapsed time from its caller. Firmware must implement the delay.
+Overlap this trial with the [pot drain](x035-switch.md#pot-override)
+and keep the [UART input passive](x035-debug.md#uart-monitor-during-cuts).
+
+Run `uv run python -m design.x035_watchdog_cut`. With VIN present,
+the typical 24 Ω [discharge path](../datasheets/TPS22919/notes/facts.md)
+and 10.3 µF give 247 µs. C54 (10 nF) bleeds through R120 (47 kΩ)
+in 470 µs per time constant. Compare peak PB7 minus 3V3N with the
+[0.30 V limit](../datasheets/CH32X035/notes/power-reset.md#supply-envelope).
+
+| Delay | Nominal, 3.3 V | Sensitivity case |
+| --- | ---: | ---: |
+| None | 0.767 V | 1.926 V |
+| 3 ms | <0.001 V | 0.250 V |
+
+Start PB7 at the supply. For sensitivity use 3.4 V, half rail
+capacitance, +20% C54, +5% R120, 330 Ω across the rail and 5 µA
+net into PB7. At 1 ms delay the peak still reaches 0.453 V.
+At 10 µA the 0.494 V leakage floor defeats any delay. Neither
+current is a measured bound. Leaving an ideal U58 closed gives
+0.027 V peak nominally, but OE can release it at any time.
+
+The passive model omits further pump charge, diode conduction and
+pad clamps. It predicts unclamped voltage, without establishing
+injection current. Scope U50.22 and 3V3N together after the last
+keep-alive, through commanded cuts, abrupt OE or RUN changes and
+loss of VIN. Check the leakage floor and peak difference before
+accepting this sequence. An unexpected shutdown can skip the wait.
 
 ## DC estimate
 
@@ -88,7 +122,7 @@ conversion credit. Use these mixed-condition figures to plan tests.
 
 The RP2040 figures average seconds. HC and selector rows use other
 test voltages. The 11 and 5 mA allowances lack upper-bound evidence.
-The guard diode, two connectors and seventeen 470 Ω fault legs
+The guard diode, two connectors and sixteen 470 Ω fault legs
 receive no sustained load in these scenarios. Check guard charge,
 probe loads, selector bias, USB cable drop, powered neighbours and
 flash activity on hardware. A stuck fault leg can add about 7 mA.
