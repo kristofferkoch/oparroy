@@ -73,9 +73,9 @@ in 470 µs per time constant. Compare peak PB7 minus 3V3N with the
 [0.30 V limit](../datasheets/CH32X035/notes/power-reset.md#supply-envelope).
 
 | Delay | Nominal, 3.3 V | Sensitivity case |
-| --- | ---: | ---: |
-| None | 0.767 V | 1.926 V |
-| 3 ms | <0.001 V | 0.250 V |
+| ----- | -------------: | ---------------: |
+| None  |        0.767 V |          1.926 V |
+| 3 ms  |      \<0.001 V |          0.250 V |
 
 Start PB7 at the supply. For sensitivity use 3.4 V, half rail
 capacitance, +20% C54, +5% R120, 330 Ω across the rail and 5 µA

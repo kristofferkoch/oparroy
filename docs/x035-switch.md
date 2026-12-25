@@ -220,13 +220,13 @@ filter with zero switch resistance and 1 kΩ to MCU pin 10. Use
 5 µA net leakage into the filter give a 152.5 mV floor. After 6 ms
 the filter reaches 180 mV even with the ADC disconnected.
 
-| PWM command | Peak open pad above VDD | Peak clamp proxy |
-| --- | ---: | ---: |
-| High | 3.400 V | 788 µA |
-| Float | 3.400 V | 758 µA |
-| Low at cut | 1.889 V | 553 µA |
-| Low 1 ms before | 0.800 V | 178 µA |
-| Low 6 ms before | 0.157 V | 0 µA |
+| PWM command     | Peak open pad above VDD | Peak clamp proxy |
+| --------------- | ----------------------: | ---------------: |
+| High            |                 3.400 V |           788 µA |
+| Float           |                 3.400 V |           758 µA |
+| Low at cut      |                 1.889 V |           553 µA |
+| Low 1 ms before |                 0.800 V |           178 µA |
+| Low 6 ms before |                 0.157 V |             0 µA |
 
 The two columns use separate models. The open input draws no current.
 The second diverts current into VDD at the

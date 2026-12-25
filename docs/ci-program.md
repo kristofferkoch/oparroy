@@ -123,13 +123,13 @@ Check the paired placement map on the [default-off board](scan-dvi.md#default-of
 and T3 BTN_A and BTN_B. With those parts out, the gates can float during
 OE disable.
 
-| Function | Capture path | ac-program | ac-integrated |
-| --- | --- | --- | --- |
-| GPIO11 to TP1, 27 Ω | Xclock | R331 | R315 |
-| GPIO12 to TP2, 27 Ω | Xdata | R332 | R316 |
-| U128.4 to TP3, 1 kΩ | Xenable | R333 | R317 |
-| GPIO10 pull-down, 10 kΩ | Xidle | R334 | R318 |
-| PC19 bleeds, 10 kΩ | Xbleed0–7 | R323–R330 | R307–R314 |
+| Function                | Capture path | ac-program | ac-integrated |
+| ----------------------- | ------------ | ---------- | ------------- |
+| GPIO11 to TP1, 27 Ω     | Xclock       | R331       | R315          |
+| GPIO12 to TP2, 27 Ω     | Xdata        | R332       | R316          |
+| U128.4 to TP3, 1 kΩ     | Xenable      | R333       | R317          |
+| GPIO10 pull-down, 10 kΩ | Xidle        | R334       | R318          |
+| PC19 bleeds, 10 kΩ      | Xbleed0–7    | R323–R330  | R307–R314     |
 
 ## External recovery
 
