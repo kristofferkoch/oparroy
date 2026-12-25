@@ -56,8 +56,12 @@ public:
 
     // The event runner calls these at channel enable for variable-length
     // transfers. The hardware latches the starting count at that point.
-    void observe_rx_arm() { m_rx_count = m_dma->channels[Map::rx].cntr; }
-    void observe_tx_arm() { m_tx_count = m_dma->channels[Map::tx].cntr; }
+    void observe_rx_arm() {
+        m_rx_count = m_dma->channels[Map::rx].cntr;
+    }
+    void observe_tx_arm() {
+        m_tx_count = m_dma->channels[Map::tx].cntr;
+    }
 
     void receive(uint8_t byte) {
         if ((m_port->ctlr1 & 0x2004u) != 0x2004u) {

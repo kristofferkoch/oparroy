@@ -1,8 +1,13 @@
 #pragma once
 
+#include "../lib/range.hpp"
 #include "../lib/span.hpp"
+#include "../protocol/dual_rx.hpp"
 #include "ac_framing.hpp"
 #include "duplex.hpp"
+
+#include <cstddef>
+#include <cstdint>
 
 namespace x035 {
 
@@ -35,18 +40,20 @@ class LinkScheduler {
     enum class TxPhase : uint8_t { Idle, Frame, Training, Mark };
 
     static constexpr uint16_t wire_count(std::size_t payload_bytes) {
-        return static_cast<uint16_t>(1u + (8u * payload_bytes + 5u) / 6u);
+        return static_cast<uint16_t>(1u + ((8u * payload_bytes + 5u) / 6u));
     }
 
 public:
     static constexpr uint16_t buffer_size = wire_count(PayloadCapacity) < ac::training_characters
-        ? static_cast<uint16_t>(ac::training_characters)
-        : wire_count(PayloadCapacity);
+                                                ? static_cast<uint16_t>(ac::training_characters)
+                                                : wire_count(PayloadCapacity);
 
     LinkScheduler(Dma& dma, Usart& usart, Buffers<buffer_size>& buffers)
         : m_dma(dma), m_usart(usart), m_buffers(buffers) {}
     LinkScheduler(const LinkScheduler&) = delete;
     LinkScheduler& operator=(const LinkScheduler&) = delete;
+    LinkScheduler(LinkScheduler&&) = delete;
+    LinkScheduler& operator=(LinkScheduler&&) = delete;
     ~LinkScheduler() {
         if (m_clock_ready) {
             abort_receive();
@@ -55,7 +62,9 @@ public:
         }
     }
 
-    [[nodiscard]] bool set_nominal_clock(uint16_t ticks_per_bit) requires (Side == Port::Right) {
+    [[nodiscard]] bool set_nominal_clock(uint16_t ticks_per_bit)
+        requires(Side == Port::Right)
+    {
         if (!can_configure_clock() || ticks_per_bit < 16) {
             return false;
         }
@@ -66,7 +75,9 @@ public:
     // The caller owns TIM2 capture until this handoff. Disable CC4DE
     // before reusing its shared DMA channel. GPIO and CC4E stay board-owned.
     [[nodiscard]] bool complete_training(volatile uint16_t& timer_dma_enable,
-                                         TrainingCapture capture) requires (Side == Port::Left) {
+                                         TrainingCapture capture)
+        requires(Side == Port::Left)
+    {
         if (!can_configure_clock()) {
             return false;
         }
@@ -133,9 +144,8 @@ public:
             m_receiver.receive({now, m_buffers.incoming[i]});
         }
         m_consumed = available;
-        return remaining == 0 && (flags & (2u * rx_group)) != 0
-            ? RxProgress::Ready
-            : RxProgress::Receiving;
+        return remaining == 0 && (flags & (2u * rx_group)) != 0 ? RxProgress::Ready
+                                                                : RxProgress::Receiving;
     }
 
     // Call at the scheduled quiet boundary, after the last expected
@@ -177,20 +187,23 @@ public:
             append_symbols(encoder.push(byte), count);
         }
         append_symbols(encoder.finish(), count);
-        start_transmit(count, now, TxPhase::Frame);
+        start_transmit(TxPhase::Frame, {.count = count, .tick = now});
         return true;
     }
 
     // Poll through the last stop. The next send is held for at least
     // ac::mark_bits additional bit periods after TC is observed.
-    [[nodiscard]] bool send_training(uint32_t now) requires (Side == Port::Right) {
+    [[nodiscard]] bool send_training(uint32_t now)
+        requires(Side == Port::Right)
+    {
         if (!can_transmit(now)) {
             return false;
         }
         for (auto i : lib::irange(ac::training_characters)) {
             m_buffers.outgoing[i] = ac::filler;
         }
-        start_transmit(static_cast<uint16_t>(ac::training_characters), now, TxPhase::Training);
+        start_transmit(TxPhase::Training,
+                       {.count = static_cast<uint16_t>(ac::training_characters), .tick = now});
         return true;
     }
 
@@ -257,13 +270,18 @@ private:
         }
     }
 
-    void start_transmit(uint16_t count, uint32_t now, TxPhase phase) {
+    struct TxBlock {
+        uint16_t count;
+        uint32_t tick;
+    };
+
+    void start_transmit(TxPhase phase, TxBlock block) {
         Access::template clear_channel<Map::tx>(m_dma);
         auto& tx = m_dma.channels[Map::tx];
-        configure_byte_dma<Side, buffer_size>(tx, m_buffers.outgoing, count);
+        configure_byte_dma<Side, buffer_size>(tx, m_buffers.outgoing, block.count);
         tx.cfgr = 0x91u; // Low priority, MINC, byte M->P, EN.
         Access::clear_tc(m_usart);
-        m_tx_launch = now;
+        m_tx_launch = block.tick;
         m_tx_phase = phase;
         m_usart.ctlr3 = static_cast<uint16_t>(m_usart.ctlr3 | tx_request);
     }
