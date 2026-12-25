@@ -17,6 +17,79 @@ from design import ci_quote  # noqa: E402
 type Parts = dict[str, pcbnew.FOOTPRINT]
 
 
+def _legend(board: pcbnew.BOARD) -> None:
+    silk = [item for item in board.GetDrawings() if item.GetLayer() == pcbnew.F_SilkS]
+    labels = {item.GetText() for item in silk if isinstance(item, pcbnew.PCB_TEXT)}
+    assert {"v1", "S/N", "BOOTSEL", "scratch and sniff"} <= labels
+    assert "oparroy CI board" not in labels
+    (name,) = [
+        item
+        for item in board.GetDrawings()
+        if isinstance(item, pcbnew.PCB_TEXT) and item.GetText() == "oparroy CI board"
+    ]
+    assert name.GetLayer() == pcbnew.F_Cu
+    (opening,) = [
+        item
+        for item in board.GetDrawings()
+        if isinstance(item, pcbnew.PCB_SHAPE)
+        and item.GetLayer() == pcbnew.F_Mask
+        and item.GetShape() == pcbnew.SHAPE_T_RECT
+        and item.IsSolidFill()
+    ]
+    window = opening.GetBoundingBox()
+    assert window.Contains(name.GetBoundingBox())
+    (keep,) = [z for z in board.Zones() if z.GetZoneName() == "Name window"]
+    assert keep.GetIsRuleArea()
+    assert keep.GetDoNotAllowZoneFills()
+    assert keep.IsOnLayer(pcbnew.F_Cu)
+    assert keep.GetBoundingBox().Contains(window)
+    assert not any(
+        t.HitTest(window, False, 0)  # noqa: FBT003
+        for t in board.GetTracks()
+        if t.GetLayer() == pcbnew.F_Cu
+    )
+    assert not any(
+        window.Intersects(item.GetBoundingBox())
+        for item in board.GetDrawings()
+        if item.GetLayer() == pcbnew.F_Paste
+    )
+    patch, panel = sorted(
+        (
+            item.GetBoundingBox()
+            for item in silk
+            if isinstance(item, pcbnew.PCB_SHAPE)
+            and item.GetShape() == pcbnew.SHAPE_T_RECT
+            and item.IsSolidFill()
+        ),
+        key=lambda box: box.GetWidth(),
+    )
+    assert panel.GetWidth() >= pcbnew.FromMM(28)
+    assert panel.GetHeight() >= pcbnew.FromMM(6)
+    assert patch.GetWidth() >= pcbnew.FromMM(22)
+    caption = next(
+        item
+        for item in silk
+        if isinstance(item, pcbnew.PCB_TEXT) and item.GetText() == "scratch and sniff"
+    )
+    assert caption.GetPosition().y > patch.GetBottom()
+    boxes = (patch, panel, window)
+    assert not any(
+        box.Intersects(t.GetBoundingBox())
+        for t in board.GetTracks()
+        if isinstance(t, pcbnew.PCB_VIA)
+        for box in boxes
+    )
+    for fp in board.GetFootprints():
+        bounds = fp.GetBoundingBox(False, False)  # noqa: FBT003
+        assert not any(box.Intersects(bounds) for box in boxes), fp.GetReference()
+        for graphic in fp.GraphicalItems():
+            if (
+                isinstance(graphic, pcbnew.PCB_SHAPE)
+                and graphic.GetLayer() == pcbnew.F_SilkS
+            ):
+                assert graphic.GetWidth() >= pcbnew.FromMM(0.15), fp.GetReference()
+
+
 def _front(board: pcbnew.BOARD, mapping: dict[str, str]) -> Parts:
     parts = {}
     for fp in board.GetFootprints():
@@ -164,6 +237,7 @@ def check_population(path: Path) -> None:
     folder = path.parent
     board = pcbnew.LoadBoard(str(path))
     mapping = json.loads((folder / "placement-map.json").read_text())
+    _legend(board)
     parts = _front(board, mapping)
     _damping(parts)
     refs = {key: ref for ref, key in mapping.items()}
@@ -228,12 +302,16 @@ def _check_quote(out: Path) -> None:
     assert orders["D5"] == "C7420333"
     assert orders["D23"] == "C369929"
     assert orders["R267"] == "C56322953"
+    assert orders["J2"] == "C2894897"
+    assert not any(ref.startswith("RV") for ref in orders)
     assert orders["U135"] == "C2149796"
     with (out / "cpl.csv").open() as stream:
         positions = list(csv.DictReader(stream))
     assert sorted(orders) == sorted(row["Designator"] for row in positions)
     assert all(row["Layer"] == "Top" for row in positions)
     with ZipFile(out / "quote-only.zip") as archive:
+        assert b"G36*\nX165500000Y-87800000D02*" in archive.read("ci-F_Mask.gts")
+        assert b"G36*\nX175500000Y-105500000D02*" in archive.read("ci-F_Silkscreen.gto")
         for name in ("ci-F_Cu.gtl", "ci-F_Mask.gts", "ci-F_Paste.gtp"):
             plot = archive.read(name)
             for x in (80175000, 81825000):

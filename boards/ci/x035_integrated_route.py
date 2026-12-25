@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
+import uuid
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+import pcbnew
 
 from boards.ci import (
     x035_copper,
@@ -63,6 +68,124 @@ def signals() -> str:
     return "".join("@ " + block for block in routes.values())
 
 
+def _graphic(match: re.Match[str]) -> str:
+    """Edit only front graphic primitives in KiCad's local footprint coordinates."""
+    shape = match[0]
+    if '(layer "F.SilkS")' not in shape:
+        return shape
+    shape = shape.replace("(width 0.12)", "(width 0.15)")
+    # Keep the SOT-363 pin-one tip fixed. Pull its base away from the bypass.
+    if "(xy -1.18 -1.09)" in shape:
+        return shape.replace(" -1.28)", " -1.2)")
+    # Widen the square test-point frame without moving its 1.5 mm pad.
+    if re.search(r"\(start -?0\.95 -?0\.95\)", shape):
+        return shape.replace("0.95", "0.99")
+    # Stop the RK09K body outline short of its two mounting slots.
+    return shape.replace("(end 4.817 ", "(end 4.75 ").replace(
+        "(start 9.184 ", "(start 9.25 "
+    )
+
+
+def _identity(board: pcbnew.BOARD) -> None:
+    """Use the clear strip between the stitch rows and the T3 scan trace."""
+    mm = pcbnew.VECTOR2I_MM
+    silk = [item for item in board.GetDrawings() if item.GetLayer() == pcbnew.F_SilkS]
+    labels = {
+        item.GetText(): item for item in silk if isinstance(item, pcbnew.PCB_TEXT)
+    }
+    name = labels["oparroy CI board"]
+    name.SetLayer(pcbnew.F_Cu)
+    name.SetPosition(mm(186.5, 91))
+    name.SetTextSize(mm(3.15, 3.15))
+    name.SetTextThickness(pcbnew.FromMM(0.48))
+    labels["v1"].SetPosition(mm(168.5, 99.5))
+    labels["S/N"].SetPosition(mm(174.4, 99.5))
+    (serial,) = [
+        item
+        for item in silk
+        if isinstance(item, pcbnew.PCB_SHAPE)
+        and item.GetShape() == pcbnew.SHAPE_T_RECT
+        and item.IsSolidFill()
+    ]
+    serial.SetStart(mm(178.5, 96.5))
+    serial.SetEnd(mm(206.5, 102.5))
+
+    def add(item: pcbnew.BOARD_ITEM, key: str) -> None:
+        item.SetUuid(
+            pcbnew.KIID(
+                str(
+                    uuid.uuid5(
+                        uuid.NAMESPACE_URL, f"https://oparroy.koch.no/ci/legend/{key}"
+                    )
+                )
+            )
+        )
+        board.Add(item)
+
+    def rectangle(
+        layer: int, key: str, start: tuple[float, float], end: tuple[float, float]
+    ) -> None:
+        box = pcbnew.PCB_SHAPE(board)
+        box.SetLayer(layer)
+        box.SetShape(pcbnew.SHAPE_T_RECT)
+        box.SetWidth(pcbnew.FromMM(0.15))
+        box.SetFilled(True)  # noqa: FBT003
+        box.SetStart(mm(*start))
+        box.SetEnd(mm(*end))
+        add(box, key)
+
+    # Keep the front ground pour outside the shared mask opening, including
+    # counters and spaces. Leave the solid inner reference intact.
+    keep = pcbnew.ZONE(board)
+    keep.SetLayer(pcbnew.F_Cu)
+    keep.SetZoneName("Name window")
+    keep.SetIsRuleArea(True)  # noqa: FBT003
+    keep.SetDoNotAllowZoneFills(True)  # noqa: FBT003
+    keep.SetDoNotAllowTracks(False)  # noqa: FBT003
+    keep.SetDoNotAllowVias(True)  # noqa: FBT003
+    for x, y in ((165, 87.25), (208, 87.25), (208, 94.75), (165, 94.75)):
+        keep.AppendCorner(mm(x, y), -1)
+    add(keep, "clearance")
+    rectangle(pcbnew.F_Mask, "opening", (165.5, 87.8), (207.5, 94.2))
+    rectangle(pcbnew.F_SilkS, "patch", (175.5, 105.5), (197.5, 110.5))
+    caption = pcbnew.PCB_TEXT(board)
+    caption.SetLayer(pcbnew.F_SilkS)
+    caption.SetText("scratch and sniff")
+    caption.SetTextSize(mm(1.25, 1.25))
+    caption.SetTextThickness(pcbnew.FromMM(0.2))
+    caption.SetPosition(mm(186.5, 113))
+    add(caption, "caption")
+
+
+def identify(path: Path) -> None:
+    """Refill the existing ground around the unmasked copper letters."""
+    board = pcbnew.LoadBoard(str(path))
+    _identity(board)
+    board.BuildConnectivity()
+    if not pcbnew.ZONE_FILLER(board).Fill(board.Zones()):
+        raise ValueError("name window refill failed")
+    if not pcbnew.SaveBoard(str(path), board):
+        raise OSError(path)
+
+
+def legend(path: Path) -> None:
+    """Keep the plotted board and its private library copies in sync."""
+    drawing = re.compile(r"(?ms)^(\t+)\(fp_(?:line|poly)\n.*?^\1\)")
+    for file in (path, *(path.parent / "footprints").glob("*/*.kicad_mod")):
+        text = drawing.sub(_graphic, file.read_text())
+        if file == path:
+            text = text.replace(
+                '(gr_text "BOOTSEL"\n\t\t(at 83 80.3 0)',
+                '(gr_text "BOOTSEL"\n\t\t(at 83 80.15 0)',
+            )
+        file.write_text(text)
+    project = path.with_suffix(".kicad_pro")
+    settings = json.loads(project.read_text())
+    rules = settings["board"]["design_settings"]["rules"]
+    rules["min_silk_clearance"] = max(rules.get("min_silk_clearance", 0), 0.15)
+    project.write_text(json.dumps(settings, indent=2) + "\n")
+
+
 def generate(directory: Path) -> Path:
     """Route the default-off board with the front-side damping network."""
     path = placed(directory)
@@ -74,6 +197,8 @@ def generate(directory: Path) -> Path:
         snapshot = Path(folder) / "signals.txt"
         snapshot.write_text(signals())
         x035_copper.replay(path, snapshot, _FIXED, _SIGNALS, outer_ground=True)
+    identify(path)
+    legend(path)
     return path
 
 

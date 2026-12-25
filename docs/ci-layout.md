@@ -7,14 +7,26 @@ stay in [scan-plane.md](scan-plane.md); assembly pricing stays in
 
 ## Final PCB markings
 
-- [ ] Spell the name **oparroy CI board**. Consider exposed copper lettering
-  with one solder-mask opening covering the letters and the space around
-  and between them. Check the actual surface finish, copper isolation
-  and mask registration on the fabrication plots. Keep paste off the name.
-- [ ] Mark the board version **1** separately from the serial number.
-- [ ] Reserve a solid silkscreen rectangle for a handwritten serial number.
-  Keep it clear of pads, vias and other markings. Check that a pen can
-  reach it and the number stays readable after assembly.
+The [integrated generator](../boards/ci/x035_integrated_route.py) puts
+**oparroy CI board** in 3.15 mm front copper lettering with 0.48 mm
+strokes. One solder mask opening exposes the letters and spaces.
+Keep the front ground fill outside the window. Leave the inner
+reference intact and the lettering free of paste. The selected
+[board finish](https://jlcpcb.com/help/article/jlcpcb-surface-finish)
+also covers exposed lettering.
+
+Print **v1**, **S/N** and the 28 × 6 mm serial box in white below
+the name. The separate 22 × 5 mm solid rectangle has **scratch and
+sniff** underneath. Keep both boxes clear of vias and components.
+Check pen access and ink adhesion after assembly. Tile roles and
+bus labels live on Dwgs.User.
+
+On `382ed5c3b4a1` the [quote](ci-quote.md#integrated-x035-quote) has 948
+visible footprint fields. The front plot uses 0.15, 0.16, 0.20 and
+0.28 mm strokes. The rear has no printed legend.
+Check the [supplier's legend rules](https://jlcpcb.com/capabilities/Capabilities)
+against the final plots. Inspect polarity and pin one in the assembly
+preview, especially U39 at the 1/56 corner.
 
 ## 3D assembly
 
