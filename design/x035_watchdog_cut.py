@@ -109,6 +109,32 @@ Ediff excess 0 sel rail 1
     }
 
 
+def clamp(
+    net: Network, knee_v: float, *, tau_us: float, linear: bool = False
+) -> dict[str, float]:
+    """Prescribe the local rail and assign all modeled injection to PB7."""
+    rail = (
+        f"Vrail rail 0 PWL(0 3.3 {tau_us}u 0)"
+        if linear
+        else f"Brail rail 0 V=3.3*exp(-time/{tau_us}u)"
+    )
+    deck = f"""* PB7 after the last pump edge, defeat open
+{rail}
+Cs sel 0 {net.sel_f} ic=3.3
+Rb sel 0 {net.bleed_ohm}
+Bpad sel sense I=max(0,V(sel,rail)-{knee_v})/20
+Vsense sense rail 0
+Bamps amps 0 V=I(Vsense)
+Bon active 0 V=(V(amps)>1u)
+.tran 50n 2m uic
+.meas tran peak_a max v(amps)
+.meas tran charge_c integ v(amps)
+.meas tran above_1ua_s integ v(active)
+.end
+"""
+    return measure(deck, ("peak_a", "charge_c", "above_1ua_s"))
+
+
 def main() -> None:
     """Compare simultaneous removal, retained defeat and staged cuts."""
     net = network(capture(KiCadLibraries.from_env()))
@@ -128,7 +154,21 @@ def main() -> None:
             load_ohm=330,
         )
     results = {name: simulate(net, case) for name, case in cases.items()}
-    json.dump({"network": asdict(net), "cases": results}, sys.stdout, indent=2)
+    pulses = {
+        name: {str(v): clamp(net, v, tau_us=t, linear=linear) for v in (0.3, 0.5, 0.6)}
+        for name, t, linear in (
+            ("qod", 24 * net.rail_f * 1e6, False),
+            ("fast_qod", 0.5 * net.rail_f * 1e6 / (1 / 24 + 1 / 330), False),
+            ("slow", 500, False),
+            ("linear_100us", 100, True),
+            ("linear_33us", 33, True),
+        )
+    }
+    json.dump(
+        {"network": asdict(net), "cases": results, "clamp": pulses},
+        sys.stdout,
+        indent=2,
+    )
     sys.stdout.write("\n")
 
 

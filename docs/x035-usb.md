@@ -91,6 +91,40 @@ keep-alive, through commanded cuts, abrupt OE or RUN changes and
 loss of VIN. Check the leakage floor and peak difference before
 accepting this sequence. An unexpected shutdown can skip the wait.
 
+### Abrupt power loss
+
+The same command reports a separate `clamp` sweep. Start C54 and
+3V3N at 3.3 V. Open U58 and stop pumping. Prescribe the local rail
+and give PB7 the entire injection path. Use an illustrative knee
+above VDD and 20 Ω dynamic resistance. Integrate current for 2 ms.
+The knee sweep tests sensitivity. The 0.30 V **voltage rating**
+does not specify conduction onset or allowable current.
+
+| Rail shape | Knee | Peak | Time above 1 µA | Charge |
+| --- | ---: | ---: | ---: | ---: |
+| 247 µs exponential | 0.30 V | 43.7 µA | 475 µs | 7.61 nC |
+| 247 µs exponential | 0.50 V | 29.5 µA | 308 µs | 3.84 nC |
+| 247 µs exponential | 0.60 V | 21.5 µA | 227 µs | 2.23 nC |
+| 115 µs exponential | 0.50 V | 159 µA | 310 µs | 15.1 nC |
+| 100 µs linear fall | 0.50 V | 319 µA | 82 µs | 23.5 nC |
+| 33 µs linear fall | 0.50 V | 989 µA | 29 µs | 26.5 nC |
+
+The 115 µs case halves rail capacitance and adds a 330 Ω load.
+At 500 µs exponential decay the rail outlasts C54 and the model
+gives zero injection. A 33 µs linear fall needs about 1 A from
+10.3 µF. It tests the [falling slew limit](../datasheets/CH32X035/notes/power-reset.md#supply-envelope).
+USB removal does not impose that waveform. Falling VIN can weaken
+[QOD](../datasheets/TPS22919/notes/facts.md).
+
+C54 alone holds 33 nC and 54 nJ. Even returning its whole charge to
+10.3 µF would raise that rail by only 3.2 mV. Occasional loss looks
+unlikely to sustain a rail or heat the pad appreciably. Retain the
+planned delay for repetitive cuts. There is no validated PB7 clamp
+curve here. U20.6 and U58.4 share the node. OE release can reconnect
+PB6 through U57 and a further edge through the 22 nF pump changes
+the charge budget. Check the last PB6 edge alongside SEL, local VDD
+and VIN on hardware. A shorted supply requires a separate fault model.
+
 ## DC estimate
 
 The [screen](../design/x035_usb.py) counts fitted 3V3 consumers
