@@ -52,7 +52,7 @@ the capture. Each AC network uses its [own orders](../design/x035_ac_parts.py).
 The 36 AC BAT54S positions use C7420333. Keep the eight watchdog BAT54S
 positions on C369929 even though the package and marking match.
 
-On `4a0c835237b7`, the quote has 836 top placements in 50 BOM lines.
+On `382ed5c3b4a1`, the quote has 836 top placements in 50 BOM lines.
 Eleven order codes need assembly tier confirmation. The 2683 front
 openings pass the [stencil screen](#stencil-and-plated-slot-screen)
 on 100 and 120 µm foil. At 150 µm all 56 U39 perimeter openings miss.
@@ -63,8 +63,14 @@ and 81.825 mm, Y −145.725 and −146.275 mm. The nominal mask web is
 
 The plated drill plot contains eight [potentiometer slots](#x035-potentiometer-slots)
 and four J2 slots. The latter use a 0.60 mm tool with two 0.60 mm
-and two 1.10 mm travels. Keep fab acceptance and the supplier's edited
-stencil open. Repeat the export after rerouting.
+and two 1.10 mm travels. Hand fit RV1–RV4. Their mounting slots
+still need fab acceptance. Keep J2 (C2894897) in the assembly BOM
+and placement file. Include any special handling charge in the quote.
+
+[JLCPCB's SMT engineers](https://jlcpcb.com/help/article/pcb-assembly-price)
+prepare the production stencil. The foil trials screen the paste
+geometry. No separate takeaway stencil order is needed for PCBA.
+Repeat the export after rerouting.
 
 ## R234 assembly
 

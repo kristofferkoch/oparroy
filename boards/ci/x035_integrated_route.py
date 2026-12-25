@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import uuid
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+import pcbnew
 
 from boards.ci import (
     x035_copper,
@@ -83,6 +86,88 @@ def _graphic(match: re.Match[str]) -> str:
     )
 
 
+def _identity(board: pcbnew.BOARD) -> None:
+    """Use the clear strip between the stitch rows and the T3 scan trace."""
+    mm = pcbnew.VECTOR2I_MM
+    silk = [item for item in board.GetDrawings() if item.GetLayer() == pcbnew.F_SilkS]
+    labels = {
+        item.GetText(): item for item in silk if isinstance(item, pcbnew.PCB_TEXT)
+    }
+    name = labels["oparroy CI board"]
+    name.SetLayer(pcbnew.F_Cu)
+    name.SetPosition(mm(186.5, 91))
+    name.SetTextSize(mm(3.15, 3.15))
+    name.SetTextThickness(pcbnew.FromMM(0.48))
+    labels["v1"].SetPosition(mm(168.5, 99.5))
+    labels["S/N"].SetPosition(mm(174.4, 99.5))
+    (serial,) = [
+        item
+        for item in silk
+        if isinstance(item, pcbnew.PCB_SHAPE)
+        and item.GetShape() == pcbnew.SHAPE_T_RECT
+        and item.IsSolidFill()
+    ]
+    serial.SetStart(mm(178.5, 96.5))
+    serial.SetEnd(mm(206.5, 102.5))
+
+    def add(item: pcbnew.BOARD_ITEM, key: str) -> None:
+        item.SetUuid(
+            pcbnew.KIID(
+                str(
+                    uuid.uuid5(
+                        uuid.NAMESPACE_URL, f"https://oparroy.koch.no/ci/legend/{key}"
+                    )
+                )
+            )
+        )
+        board.Add(item)
+
+    def rectangle(
+        layer: int, key: str, start: tuple[float, float], end: tuple[float, float]
+    ) -> None:
+        box = pcbnew.PCB_SHAPE(board)
+        box.SetLayer(layer)
+        box.SetShape(pcbnew.SHAPE_T_RECT)
+        box.SetWidth(pcbnew.FromMM(0.15))
+        box.SetFilled(True)  # noqa: FBT003
+        box.SetStart(mm(*start))
+        box.SetEnd(mm(*end))
+        add(box, key)
+
+    # Keep the front ground pour outside the shared mask opening, including
+    # counters and spaces. Leave the solid inner reference intact.
+    keep = pcbnew.ZONE(board)
+    keep.SetLayer(pcbnew.F_Cu)
+    keep.SetZoneName("Name window")
+    keep.SetIsRuleArea(True)  # noqa: FBT003
+    keep.SetDoNotAllowZoneFills(True)  # noqa: FBT003
+    keep.SetDoNotAllowTracks(False)  # noqa: FBT003
+    keep.SetDoNotAllowVias(True)  # noqa: FBT003
+    for x, y in ((165, 87.25), (208, 87.25), (208, 94.75), (165, 94.75)):
+        keep.AppendCorner(mm(x, y), -1)
+    add(keep, "clearance")
+    rectangle(pcbnew.F_Mask, "opening", (165.5, 87.8), (207.5, 94.2))
+    rectangle(pcbnew.F_SilkS, "patch", (175.5, 105.5), (197.5, 110.5))
+    caption = pcbnew.PCB_TEXT(board)
+    caption.SetLayer(pcbnew.F_SilkS)
+    caption.SetText("scratch and sniff")
+    caption.SetTextSize(mm(1.25, 1.25))
+    caption.SetTextThickness(pcbnew.FromMM(0.2))
+    caption.SetPosition(mm(186.5, 113))
+    add(caption, "caption")
+
+
+def identify(path: Path) -> None:
+    """Refill the existing ground around the unmasked copper letters."""
+    board = pcbnew.LoadBoard(str(path))
+    _identity(board)
+    board.BuildConnectivity()
+    if not pcbnew.ZONE_FILLER(board).Fill(board.Zones()):
+        raise ValueError("name window refill failed")
+    if not pcbnew.SaveBoard(str(path), board):
+        raise OSError(path)
+
+
 def legend(path: Path) -> None:
     """Keep the plotted board and its private library copies in sync."""
     drawing = re.compile(r"(?ms)^(\t+)\(fp_(?:line|poly)\n.*?^\1\)")
@@ -112,6 +197,7 @@ def generate(directory: Path) -> Path:
         snapshot = Path(folder) / "signals.txt"
         snapshot.write_text(signals())
         x035_copper.replay(path, snapshot, _FIXED, _SIGNALS, outer_ground=True)
+    identify(path)
     legend(path)
     return path
 

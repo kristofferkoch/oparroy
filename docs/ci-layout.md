@@ -7,16 +7,24 @@ stay in [scan-plane.md](scan-plane.md); assembly pricing stays in
 
 ## Final PCB markings
 
-The [integrated generator](../boards/ci/x035_integrated_route.py) uses
-front silkscreen for **oparroy CI board**, **v1** and **S/N**. The
-2.4, 2 and 1.5 mm letters use 0.28 mm strokes. Keep the solid
-28 × 6 mm serial box clear of vias and components. Check pen access
-and ink adhesion after assembly. Keep the copper, mask and paste
-independent of the name. Tile roles and bus labels live on Dwgs.User.
+The [integrated generator](../boards/ci/x035_integrated_route.py) puts
+**oparroy CI board** in 3.15 mm front copper lettering with 0.48 mm
+strokes. One solder mask opening exposes the letters and spaces.
+Keep the front ground fill outside the window. Leave the inner
+reference intact and the lettering free of paste. The selected
+[board finish](https://jlcpcb.com/help/article/jlcpcb-surface-finish)
+also covers exposed lettering.
 
-On `9b18cde52bad` the [quote](ci-quote.md) has 948 visible footprint
-fields. The front plot uses 0.15, 0.16 and 0.28 mm strokes. The rear
-has no printed legend. Check the [supplier's legend rules](https://jlcpcb.com/capabilities/Capabilities)
+Print **v1**, **S/N** and the 28 × 6 mm serial box in white below
+the name. The separate 22 × 5 mm solid rectangle has **scratch and
+sniff** underneath. Keep both boxes clear of vias and components.
+Check pen access and ink adhesion after assembly. Tile roles and
+bus labels live on Dwgs.User.
+
+On `382ed5c3b4a1` the [quote](ci-quote.md#integrated-x035-quote) has 948
+visible footprint fields. The front plot uses 0.15, 0.16, 0.20 and
+0.28 mm strokes. The rear has no printed legend.
+Check the [supplier's legend rules](https://jlcpcb.com/capabilities/Capabilities)
 against the final plots. Inspect polarity and pin one in the assembly
 preview, especially U39 at the 1/56 corner.
 
