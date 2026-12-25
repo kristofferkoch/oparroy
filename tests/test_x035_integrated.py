@@ -1,0 +1,162 @@
+"""Read the power frame and damping network back from the routed fixture."""
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+pcbnew = pytest.importorskip("pcbnew")
+from boards.ci import x035_integrated_route  # noqa: E402
+
+type Parts = dict[str, pcbnew.FOOTPRINT]
+
+
+def _front(board: pcbnew.BOARD, mapping: dict[str, str]) -> Parts:
+    parts = {}
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        assert fp.GetLayer() == pcbnew.F_Cu, ref
+        parts[mapping[ref]] = fp
+    assert len(parts) == len(mapping)
+    return parts
+
+
+def _pins(part: pcbnew.FOOTPRINT, value: str) -> dict[int, str]:
+    assert not part.IsDNP(), part.GetReference()
+    assert part.GetValue() == value, part.GetReference()
+    return {
+        int(p.GetNumber()): p.GetNetname()
+        for p in part.Pads()
+        if p.GetNumber().isdigit()
+    }
+
+
+def _damping(parts: Parts) -> None:
+    """Check both series chains through to all 13 receivers."""
+    arms = (
+        ("AUX0", "AUX2", "T0", "T7"),
+        ("T1",),
+        ("AUX1", "OBS0", "T2", "T3"),
+        ("OBS1", "T4", "T5", "T6"),
+    )
+    sup = _pins(parts["SUP/U1"], "RP2040")
+    for net, pin, offset, shift, observe in (
+        ("srclk", 29, 0, 11, 2),
+        ("commit", 32, 5, 12, 1),
+    ):
+        assert sup[pin] == f"{net}_src"
+        assert _pins(parts[f"Y{offset}"], "33") == {1: sup[pin], 2: net}
+        for i, group in enumerate(arms, 1):
+            arm = f"{net}_{i}"
+            assert _pins(parts[f"Y{offset + i}"], "68") == {1: net, 2: arm}
+            for name in group:
+                stage = parts[f"PLANE/{name}/U1"]
+                if name.startswith("OBS"):
+                    assert _pins(stage, "74HC165")[observe] == arm
+                else:
+                    assert _pins(stage, "74HC595")[shift] == arm
+
+
+def _controls(parts: Parts) -> list[str]:
+    """Follow the fitted 595s from the RP2040 serial output to the 165s."""
+    sup = _pins(parts["SUP/U1"], "RP2040")
+    assert sup[34] == "oe_n"
+    assert _pins(parts["PLANE/R_OE"], "1k") == {1: sup[34], 2: "3V3"}
+    wire = sup[30]
+    stages = [
+        _pins(fp, "74HC595") for fp in parts.values() if fp.GetValue() == "74HC595"
+    ]
+    outputs = []
+    while stages:
+        (stage,) = [pins for pins in stages if pins[14] == wire]
+        stages.remove(stage)
+        assert stage[13] == sup[34]
+        assert stage[10] == "3V3"
+        outputs.extend(stage[p] for p in (15, 1, 2, 3, 4, 5, 6, 7))
+        wire = stage[9]
+    assert len(outputs) == len(set(outputs)) == 88  # noqa: PLR2004
+    assert wire == _pins(parts["PLANE/OBS1/U1"], "74HC165")[10]
+    return outputs
+
+
+def _masks(parts: Parts, indices: list[int]) -> None:
+    """Drive power bits only. With OE high, use the physical bias on each ON pin."""
+    outputs = _controls(parts)
+    switches = {}
+    for i in range(8):
+        enable = f"T{i}/POWER_ON"
+        load = f"T{i}/F8_sns" if i == 6 else f"T{i}/3V3N"  # noqa: PLR2004
+        assert _pins(parts[f"Xswitch{i}"], "TPS22919DCKR") == {
+            1: "3V3",
+            2: "GND",
+            3: enable,
+            4: "",
+            5: load,
+            6: load,
+        }
+        assert _pins(parts[f"Xcin{i}"], "1u") == {1: "3V3", 2: "GND"}
+        bias = _pins(parts[f"XidlePower{i}"], "10k")
+        assert bias[1] == enable
+        switches[enable] = {"GND": False, "3V3": True}[bias[2]]
+    assert _pins(parts["T6/FI1/RSH"], "R082") == {1: "T6/F8_sns", 2: "T6/3V3N"}
+    for mask in range(256):
+        frame = [False] * 104
+        for i, bit in enumerate(indices):
+            frame[bit] = bool(mask & (1 << i))
+        latch = dict(zip(outputs, frame[::-1][: len(outputs)], strict=True))
+        for disabled in (False, True):
+            enabled = {
+                net
+                for net, idle in switches.items()
+                if (idle if disabled else latch[net])
+            }
+            expected = {f"T{i}/POWER_ON" for i in range(8) if mask & (1 << i)}
+            assert enabled == (set() if disabled else expected), (mask, disabled)
+
+
+def check_population(path: Path) -> None:
+    """Validate a saved board with its adjacent placement map and header."""
+    folder = path.parent
+    board = pcbnew.LoadBoard(str(path))
+    mapping = json.loads((folder / "placement-map.json").read_text())
+    parts = _front(board, mapping)
+    _damping(parts)
+    header = (folder / "x035_scan.hpp").read_text()
+    assert "unsigned clocks = 104U;" in header
+    tx = header.split("namespace tx {")[1].split("}")[0]
+    assert not re.search(r"\bt\d_pwr\b", tx)
+    indices = [
+        int(re.findall(rf"unsigned t{i}_power_on = (\d+)U;", tx)[0]) for i in range(8)
+    ]
+    _masks(parts, indices)
+    with pytest.raises(AssertionError):
+        _masks(parts, indices[::-1])
+    bias = parts["XidlePower0"]
+    bias.FindPadByNumber("2").SetNet(board.FindNet("3V3"))
+    with pytest.raises(AssertionError):
+        _masks(parts, indices)
+    parts["Y9"].SetDNP(True)  # noqa: FBT003
+    with pytest.raises(AssertionError):
+        _damping(parts)
+    parts["Y9"].SetDNP(False)  # noqa: FBT003
+    parts["Y9"].SetLayer(pcbnew.B_Cu)
+    with pytest.raises(AssertionError):
+        _front(board, mapping)
+
+
+def test_integrated(tmp_path: Path) -> None:
+    path = x035_integrated_route.generate(tmp_path)
+    check_population(path)
+    cli = shutil.which("kicad-cli")
+    assert cli
+    report = tmp_path / "drc.json"
+    subprocess.run(  # noqa: S603
+        [cli, "pcb", "drc", "--format", "json", "-o", str(report), str(path)],
+        check=True,
+    )
+    result = json.loads(report.read_text())
+    assert not result["violations"]
+    assert not result["unconnected_items"]
