@@ -224,10 +224,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   Verify the [TPS22919 capture](design/x035_tps.py), regenerate the active-high
   map and repeat reset-state and isolation proofs before routing.
   Check QOD ground currents and keep TPS22917 as the slower fallback.
-  Resolve all-on startup before USB enumeration and during RUN reset.
-  Check simultaneous restart on OE release during a cut. Decide
-  hardware default-off, pull polarity, zero word and controlled discharge
-  together. Define a supervisor-only assembly option.
+  Verify [default-off startup](DESIGN.md#6-test-board) during plug-in,
+  RUN reset and USB recovery. Check zero COMMIT, OE release and stale
+  controls. Define a supervisor-only assembly option.
   Check discharge and backfeed before relying on a power cut.
   Extend the [plug and restart screen](docs/ci-supply.md#x035-plug-and-cut-cycle).
   Sweep cable and source impedance, existing rail load, effective
@@ -239,8 +238,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
-  Validate [supervisor-only USB recovery](docs/x035-usb.md) and compare
-  a controlled inlet with direct VBUS before freezing the power entry.
+  Validate [supervisor-only USB recovery](docs/x035-usb.md) on direct
+  VBUS. Check hot insertion, shared hub droop and cold startup.
   Supply the [discrete DC screen](docs/ci-supply.md#x035-dc-budget) with
   evidence-backed current intervals for each 3V3 port and state.
   Include U128, the selected clock bleed and programmer activity.
