@@ -18,12 +18,22 @@ from design import x035_damp, x035_local, x035_program, x035_tps
 from design.x035_tile import Pose
 from oparroy.dsl import Circuit, KiCadLibraries
 
+# Reuse stitching capacitors without changing the load at USB attach.
+# Each entry specifies a front pose and the two plane escapes, in mm.
+_RETURNS: dict[str, tuple[Pose, tuple[int, int], tuple[int, int]]] = {
+    "ViaC29": ((85, 26.6, 0), (0, 1), (1, 0)),
+    "ViaC33": ((138.7, 25.8, 0), (-1, 0), (1, 0)),
+    "ViaC34": ((224.4, 128.2, 0), (0, 1), (0, 1)),
+    "ViaC37": ((98.2, 153.3, 0), (0, 1), (0, 1)),
+}
+
 
 def placement(libs: KiCadLibraries) -> tuple[Circuit, dict[str, Pose]]:
     """Retain the approved damping sites and the physical scan order."""
     base = x035_damp.capture(libs)
     sites = x035_damp.placement(base, x035_damp_route.SITES)
     board = x035_tps.switched(libs, base, "ac-integrated", sites=sites)
+    sites.update({ref: pose for ref, (pose, _, _) in _RETURNS.items()})
     return board, sites
 
 
@@ -35,8 +45,8 @@ def placed(directory: Path) -> Path:
 
 
 CHANGES = Path(__file__).with_name("candidates") / "x035-integrated.txt"
-_FIXED = "2c90b4ddb3a19ff885352b8d2f37dbddb61ddf0349e5b16d8cc8a74babc253bf"
-_SIGNALS = "32c177ac768f8d3f34553459ee9badfb8ad4579cfde748aed1d2fe442bfd390a"
+_FIXED = "ef126d3cd9c8dc703f6083fee217567b972ce78796dedf8ea0f433797f903258"
+_SIGNALS = "99ed8c2c9e99c0bc53661b4d4dc8d6758e7f431d626ae264a50102a66e65705d"
 
 
 def signals() -> str:
@@ -56,7 +66,10 @@ def signals() -> str:
 def generate(directory: Path) -> Path:
     """Route the default-off board with the front-side damping network."""
     path = placed(directory)
-    x035_route.route(path)
+    x035_route.route(
+        path,
+        extra_returns={ref: (power, gnd) for ref, (_, power, gnd) in _RETURNS.items()},
+    )
     with TemporaryDirectory() as folder:
         snapshot = Path(folder) / "signals.txt"
         snapshot.write_text(signals())
