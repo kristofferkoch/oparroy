@@ -17,6 +17,35 @@ from design import ci_quote  # noqa: E402
 type Parts = dict[str, pcbnew.FOOTPRINT]
 
 
+def _legend(board: pcbnew.BOARD) -> None:
+    silk = [item for item in board.GetDrawings() if item.GetLayer() == pcbnew.F_SilkS]
+    labels = {item.GetText() for item in silk if isinstance(item, pcbnew.PCB_TEXT)}
+    assert {"oparroy CI board", "v1", "S/N", "BOOTSEL"} <= labels
+    (panel,) = [
+        item
+        for item in silk
+        if isinstance(item, pcbnew.PCB_SHAPE)
+        and item.GetShape() == pcbnew.SHAPE_T_RECT
+        and item.IsSolidFill()
+    ]
+    box = panel.GetBoundingBox()
+    assert box.GetWidth() >= pcbnew.FromMM(28)
+    assert box.GetHeight() >= pcbnew.FromMM(6)
+    assert not any(
+        box.Intersects(t.GetBoundingBox())
+        for t in board.GetTracks()
+        if isinstance(t, pcbnew.PCB_VIA)
+    )
+    for fp in board.GetFootprints():
+        assert not box.Intersects(fp.GetBoundingBox(False, False)), fp.GetReference()  # noqa: FBT003
+        for graphic in fp.GraphicalItems():
+            if (
+                isinstance(graphic, pcbnew.PCB_SHAPE)
+                and graphic.GetLayer() == pcbnew.F_SilkS
+            ):
+                assert graphic.GetWidth() >= pcbnew.FromMM(0.15), fp.GetReference()
+
+
 def _front(board: pcbnew.BOARD, mapping: dict[str, str]) -> Parts:
     parts = {}
     for fp in board.GetFootprints():
@@ -164,6 +193,7 @@ def check_population(path: Path) -> None:
     folder = path.parent
     board = pcbnew.LoadBoard(str(path))
     mapping = json.loads((folder / "placement-map.json").read_text())
+    _legend(board)
     parts = _front(board, mapping)
     _damping(parts)
     refs = {key: ref for ref, key in mapping.items()}
