@@ -601,6 +601,17 @@ the parent link. The V003 multiplexer can miss a returning reply while
 listening upstream. See the [routing experiment](docs/two-ports.md#one-forwarding-rule)
 and [pin and DMA assignments](datasheets/CH32X035/notes/ports.md).
 
+Keep QSOP28 for the node and eight-tile fixture. Of the
+[seven X035 packages](datasheets/CH32X035/notes/ports.md#package-comparison),
+it has the smallest body that preserves both default UARTs, external
+reset, BOOT, two-wire debug and the full demonstrator payload. Eleven
+unused leads reflect which functions WCH bonds out. The smaller TSSOP20
+saves $0.0178 per node at the [listed LCSC tiers](docs/mcu-research.md#low-cost-candidates-for-simultaneous-reception)
+but loses the USART3 pair, buzzer and diagnostic TX pins. QFN28
+loses [independent hardware reset](docs/ci-program.md#individual-reset-options). Revisit C8T6 if
+the payload needs more pins. Recheck the [assembly quote](docs/ci-quote.md)
+before ordering.
+
 Use the [CI supervisor](docs/ci-program.md) to program all eight G8R6s
 over USB, one tile at a time. Keep direct recovery contacts on each
 tile. Provide a momentary BOOTSEL button and parallel fixture contacts
