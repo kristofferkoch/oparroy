@@ -102,11 +102,10 @@ V003 board.
   TVS capacitance and residual voltage. Extract vendor limits and model
   uncertainty. Compare the two package reductions separately.
   **Blocked by:** — · **Unblocks:** T69, T39, T77
-- **T85 — Implement balanced UART framing and reacquisition.** Freeze
-  the [6b/8b mapping](docs/x035-ac.md#acquire-from-silence), padding,
-  filler and marker with host vectors. Test all starting phases, break
-  recovery, stale DMA bytes and corrupted symbols. Reproduce missed
-  sync without the mark. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
+- **T85 — Integrate balanced UART framing and reacquisition.** Bind
+  the [6b/8b framer](firmware/x035/ac_framing.hpp) to the training and
+  DMA scheduler. Flush stale DMA on break and qualify the mark before
+  arming. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
   Bound the 64-bit capture error, mark droop, UART rearming and drift.
   Recompute both branch deadlines with streamed CRC and slot updates.
   **Blocked by:** — · **Unblocks:** T72

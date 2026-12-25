@@ -1,6 +1,11 @@
 static_library('x035-duplex', 'duplex.cpp')
+x035_ac_framing = static_library('x035-ac-framing', 'ac_framing.cpp')
 
 if not meson.is_cross_build()
+  test('x035-ac-framing', executable('x035-ac-framing-test',
+    ['test_ac_framing.cpp', '../lib/test_main.cpp'],
+    link_with: x035_ac_framing,
+  ), suite: 'firmware')
   test('x035-loopback', executable('x035-loopback-test',
     ['test_loopback.cpp', '../lib/test_main.cpp'],
   ), suite: 'firmware')
