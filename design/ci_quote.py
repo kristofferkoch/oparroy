@@ -16,9 +16,11 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import pcbnew
 
+from boards.ci import x035_ac_search, x035_integrated_route
+from design import x035_ac, x035_ac_parts
 from design.ci_dfm import fabrication_review
 from design.parts_db import PARTS
-from oparroy.dsl import PartRecord, Tier, ValueSource
+from oparroy.dsl import KiCadLibraries, PartRecord, Tier, ValueSource, annotate
 from oparroy.dsl.ir import natural_key
 from oparroy.dsl.parts_db import STOCK_MAX_AGE_DAYS
 
@@ -67,13 +69,13 @@ def _inventory(fitted: dict[str, str], review: list[str]) -> None:
     for code, count in sorted(Counter(fitted.values()).items()):
         source = next(
             item
-            for part in PARTS.records
+            for part in (*PARTS.records, *x035_ac_parts.PARTS.records)
             for item in (part, *part.value_sources)
             if item.lcsc == code
         )
         stock = source.stock
         required = _ASSEMBLIES * count
-        line = f"{code} {source.tier} need {required}"
+        line = f"{code} {source.tier or 'CHECK tier'} need {required}"
         if stock is None:
             line += " CHECK unknown stock"
         else:
@@ -114,7 +116,34 @@ def check_paste(footprint: pcbnew.FOOTPRINT) -> None:
             )
 
 
-def _stage(source: Path, target: Path, review: list[str]) -> dict[str, str]:
+def integrated_parts(
+    board: pcbnew.BOARD,
+) -> tuple[dict[str, str], dict[str, PartRecord]]:
+    """Bind order-specific AC parts to their own capture paths only."""
+    libs = KiCadLibraries.from_env()
+    capture, _ = x035_integrated_route.placement(libs)
+    mapping = {ref: key for key, ref in annotate(capture).refs.items()}
+    ac = x035_ac_parts.fitted(x035_ac.capture(libs))
+    orders = {}
+    x035_ac_search.verify_pads(board, mapping, capture)
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        key = mapping[ref]
+        part = capture.parts[key]
+        if (fp.GetValue(), fp.GetFPIDAsString(), fp.IsDNP()) != (
+            part.value,
+            part.footprint,
+            part.dnp,
+        ):
+            raise ValueError(f"{ref} differs from {key}")
+        if "/AC/" in key:
+            orders[ref] = ac[key.split("/")[-1]]
+    return mapping, orders
+
+
+def _stage(
+    source: Path, target: Path, review: list[str], *, integrated: bool = False
+) -> dict[str, str]:
     shutil.copyfile(source.with_suffix(".kicad_pro"), target.with_suffix(".kicad_pro"))
     shutil.copyfile(source, target)
     review.append(
@@ -125,7 +154,17 @@ def _stage(source: Path, target: Path, review: list[str]) -> dict[str, str]:
     layers.addLayer(pcbnew.F_Paste)
     layers.addLayer(pcbnew.B_Paste)
     board.SetEnabledLayers(layers)
-    expected = json.loads(BOARD.with_name("placement-map.json").read_text())
+    if integrated:
+        expected, orders = integrated_parts(board)
+    else:
+        expected = json.loads(BOARD.with_name("placement-map.json").read_text())
+        orders = {}
+    refs_by_key = {key: ref for ref, key in expected.items()}
+    shunt = refs_by_key["T6/FI1/RSH"]
+    review.append(
+        f"Confirm {shunt} split lands with the assembler. Check both joints on "
+        "each 0603 termination, mask web, paste and one placement."
+    )
     footprints = sorted(
         board.GetFootprints(), key=lambda fp: natural_key(fp.GetReference())
     )
@@ -139,7 +178,7 @@ def _stage(source: Path, target: Path, review: list[str]) -> dict[str, str]:
         if fp.IsDNP() or fp.IsExcludedFromBOM() or name.startswith("TestPoint:"):
             review.append(f"Excluded {ref} {fp.GetValue()} {name}")
         else:
-            source_part = source_for(fp.GetValue(), name)
+            source_part = orders.get(ref) or source_for(fp.GetValue(), name)
             if source_part.tier != Tier.NONE and source_part.lcsc:
                 check_paste(fp)
                 fitted[ref] = source_part.lcsc
@@ -223,17 +262,13 @@ def _plots(board: Path, out: Path) -> None:
             archive.write(path, path.name)
 
 
-def quote(source: Path, output: Path) -> None:
+def quote(source: Path, output: Path, *, integrated: bool = False) -> None:
     """Publish a complete package to a new directory, leaving the input untouched."""
     if output.exists():
         raise FileExistsError(output)
     review = [
         "QUOTE ONLY. Do not fabricate. Routing and release checks outstanding.",
         "Confirm J2 orientation, mating clearance and plated shell-slot soldering.",
-        (
-            "Confirm R234 split lands with the assembler. Check both joints on each "
-            "0603 termination, mask web, paste and one placement."
-        ),
         "Verify placement rotations, live stock, minimum quantities and substitutions.",
     ]
     with TemporaryDirectory(dir=output.parent) as staging:
@@ -241,7 +276,7 @@ def quote(source: Path, output: Path) -> None:
         board = root / "ci.kicad_pcb"
         out = root / "package"
         out.mkdir()
-        fitted = _stage(source, board, review)
+        fitted = _stage(source, board, review, integrated=integrated)
         _inventory(fitted, review)
         pos = root / "positions.csv"
         _export(board, "pos", pos, "--units", "mm", "--format", "csv", "--exclude-dnp")
@@ -257,8 +292,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--board", type=Path, default=BOARD)
+    parser.add_argument(
+        "--integrated",
+        action="store_true",
+        help="use the integrated X035 capture and AC order records",
+    )
     args = parser.parse_args()
-    quote(args.board, args.output)
+    quote(args.board, args.output, integrated=args.integrated)
 
 
 if __name__ == "__main__":
