@@ -30,7 +30,7 @@ SITES: dict[str, Pose] = {
     "Y9": (111.25, 101.675, 270),
 }
 _FIXED = "b0e32a96b7ce813535fe8c4df47c12859de9393924645d0446c8b6ea764a793a"
-_SIGNALS = "fa332e9fdca018a79623f467e44ce86f921d9ec2cd8e5ffedf6c99caef8d85e5"
+_SIGNALS = "a234205035224a029d832bb3932bd82e18c3642de7c1c5e10707053fbc0b4174"
 
 
 def generate(directory: Path) -> Path:
