@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "register_model.hpp"
+#include "usart_dma_model.hpp"
 namespace {
 using x035::Port;
 using x035::RegisterModel;
@@ -190,5 +191,97 @@ TEST_CASE(abort_on_scope_exit) {
     }
     EXPECT(dma.channels[1].cfgr == 0 && dma.channels[2].cfgr == 0);
     EXPECT(uart.ctlr1 == 0 && uart.ctlr3 == 0);
+}
+
+enum class Arrival : uint8_t { Normal, LeftOverrun };
+
+struct SimulatedBoard {
+    x035::Dma dma{};
+    x035::Usart left{};
+    x035::Usart right{};
+    x035::Buffers<2> left_data{};
+    x035::Buffers<2> right_data{};
+    x035::UsartDmaModel<Port::Left, 2> left_model{dma, left, left_data};
+    x035::UsartDmaModel<Port::Right, 2> right_model{dma, right, right_data};
+
+    struct Traffic {
+        lib::Array<uint8_t, 2> left_rx;
+        lib::Array<uint8_t, 2> right_rx;
+        lib::Array<uint8_t, 2> left_tx;
+        lib::Array<uint8_t, 2> right_tx;
+    };
+
+    void exchange(const Traffic& traffic, Arrival arrival) {
+        for (auto i : lib::irange(traffic.left_tx.size())) {
+            left_data.outgoing[i] = traffic.left_tx[i];
+            right_data.outgoing[i] = traffic.right_tx[i];
+        }
+        x035::Trial<Port::Left, 2, x035::ModelRegisterAccess> west{dma, left, left_data};
+        x035::Trial<Port::Right, 2, x035::ModelRegisterAccess> east{dma, right, right_data};
+
+        const uint32_t old_right_flags = dma.intfr & 0x330u;
+        EXPECT(west.arm(48));
+        EXPECT((dma.intfr & 0x330u) == old_right_flags);
+        EXPECT(east.arm(36));
+        EXPECT(dma.intfr == 0);
+        EXPECT(!right_model.service_tx());
+        EXPECT(west.launch());
+        EXPECT(east.launch());
+        EXPECT((right.statr.read() & 0xc0u) == 0x80u);
+
+        left_model.receive(traffic.left_rx[0]);
+        if (arrival == Arrival::LeftOverrun) {
+            // The second character arrives while RX DMA is still pending.
+            left_model.receive(0xffu);
+            EXPECT((left.statr.read() & 0x28u) == 0x28u);
+        }
+        EXPECT(left_model.service_rx());
+        left_model.receive(traffic.left_rx[1]);
+        EXPECT(left_model.service_rx());
+        right_model.receive(traffic.right_rx[0]);
+        EXPECT(right_model.service_rx());
+
+        EXPECT(left_model.service_tx());
+        EXPECT(right_model.service_tx());
+        EXPECT(left_model.start_character());
+        EXPECT(right_model.start_character());
+        // DMA can load the second byte while the first is still shifting.
+        EXPECT(left_model.service_tx());
+        EXPECT(right_model.service_tx());
+        EXPECT(dma.channels[1].cntr == 0 && (dma.intfr & 0x20u) != 0);
+        EXPECT(!east.transfer_complete());
+
+        uint8_t sent = 0;
+        EXPECT(left_model.finish_stop_bit(sent) && sent == traffic.left_tx[0]);
+        EXPECT(right_model.finish_stop_bit(sent) && sent == traffic.right_tx[0]);
+        EXPECT(left_model.start_character());
+        EXPECT(right_model.start_character());
+        EXPECT(left_model.finish_stop_bit(sent) && sent == traffic.left_tx[1]);
+        EXPECT(west.transfer_complete());
+        EXPECT(left_data.incoming[0] == traffic.left_rx[0]);
+        EXPECT(left_data.incoming[1] == traffic.left_rx[1]);
+        EXPECT(west.finish(traffic.left_rx) == (arrival == Arrival::Normal));
+
+        // RX continues after the left closes. Both right DMA channels
+        // then finish, while the last right stop bit is still pending.
+        right_model.receive(traffic.right_rx[1]);
+        EXPECT(right_model.service_rx());
+        EXPECT(dma.channels[1].cntr == 0 && dma.channels[2].cntr == 0);
+        EXPECT((dma.intfr & 0x220u) == 0x220u);
+        EXPECT(!east.transfer_complete());
+        EXPECT(right_model.finish_stop_bit(sent) && sent == traffic.right_tx[1]);
+        EXPECT(east.transfer_complete());
+        EXPECT(east.finish(traffic.right_rx));
+    }
+};
+
+TEST_CASE(back_to_back_duplex_with_left_overrun) {
+    SimulatedBoard board{};
+    board.exchange({.left_rx = {{0x1a, 0x29}}, .right_rx = {{0x38, 0x47}},
+                    .left_tx = {{0x56, 0x65}}, .right_tx = {{0x74, 0x83}}},
+                   Arrival::Normal);
+    board.exchange({.left_rx = {{0x9b, 0xac}}, .right_rx = {{0xbd, 0xce}},
+                    .left_tx = {{0xdf, 0xe1}}, .right_tx = {{0xf2, 0x03}}},
+                   Arrival::LeftOverrun);
 }
 } // namespace

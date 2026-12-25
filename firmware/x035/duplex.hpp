@@ -1,6 +1,6 @@
 #pragma once
 
-// One quiet-window trial per reset. See datasheets/CH32X035/notes/usart.md
+// One transfer per Trial. See datasheets/CH32X035/notes/usart.md
 // and datasheets/CH32X035/notes/dma.md. The board owns pin mux, clocks,
 // peripheral resets, exclusive channel allocation and the stop deadline.
 #include "../lib/array.hpp"
@@ -99,6 +99,15 @@ template <Port Side> struct Link {
     }
 };
 
+struct RegisterAccess {
+    template <Port Side> static void clear_dma(Dma& dma) {
+        dma.intfcr.pair<Side>();
+    }
+    static void clear_tc(Usart& usart) {
+        usart.statr.clear_tc();
+    }
+};
+
 // Separate storage per port. Keep it in SRAM and leave it untouched
 // between arm and finish. Volatile bytes also serve a host DMA model.
 template <uint16_t Count> struct Buffers {
@@ -106,7 +115,7 @@ template <uint16_t Count> struct Buffers {
     lib::Array<volatile uint8_t, Count> outgoing{};
 };
 
-template <Port Side, uint16_t Count> class Trial {
+template <Port Side, uint16_t Count, typename Access = RegisterAccess> class Trial {
     using Map = Link<Side>;
     enum class Phase : uint8_t { Fresh, Armed, Sending, Closed };
 
@@ -132,7 +141,7 @@ public:
             (m_usart.statr.read() & 0x2fu) != 0) {
             return false;
         }
-        m_dma.intfcr.pair<Side>();
+        Access::template clear_dma<Side>(m_dma);
         m_usart.brr = ticks_per_bit;
         m_usart.ctlr2 = 0;
         configure(m_rx, m_data.incoming);
@@ -151,14 +160,21 @@ public:
         if (m_phase != Phase::Armed) {
             return false;
         }
-        m_usart.statr.clear_tc();
+        Access::clear_tc(m_usart);
         m_usart.ctlr3 = 0xc0u; // DMAR and DMAT.
         m_phase = Phase::Sending;
         return true;
     }
 
-    // Call once after the quiet boundary. Early termination rejects a
-    // partial transfer. Reset the port before starting a new trial.
+    // Poll without shutting down either direction. DMA can finish while
+    // the last TX character is still on the wire.
+    [[nodiscard]] bool transfer_complete() const {
+        return m_phase == Phase::Sending && m_rx.cntr == 0 && m_tx.cntr == 0 &&
+               (m_usart.statr.read() & 0x40u) != 0;
+    }
+
+    // Call at the quiet boundary or to abort at the deadline. A clean
+    // port can start another Trial. The board must recover a faulted port.
     [[nodiscard]] bool finish(const lib::Array<uint8_t, Count>& expected) {
         if (m_phase != Phase::Sending) {
             return false;
