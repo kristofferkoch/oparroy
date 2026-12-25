@@ -225,19 +225,19 @@ sides of the T6 reset switch. Keep C160 at the flash. Reroute the
 T1/T2/T6/T7 drains and T2/T6 gates. The placement map, fitted input
 capacitance and serial order stay fixed.
 
-| Routed measurement | Original integrated | Revised |
-| --- | ---: | ---: |
-| Gate changes beyond 5 mm | 20 / 46 | 16 / 44 |
-| PC3 changes beyond 5 mm | 19 / 24 | 11 / 24 |
-| Longest transfer distance | 20.22 mm | 19.80 mm |
-| Total gate copper | 737.37 mm | 732.38 mm |
-| Total PC3 copper | 182.69 mm | 184.54 mm |
+| Routed measurement        | Original integrated |   Revised |
+| ------------------------- | ------------------: | --------: |
+| Gate changes beyond 5 mm  |             20 / 46 |   16 / 44 |
+| PC3 changes beyond 5 mm   |             19 / 24 |   11 / 24 |
+| Longest transfer distance |            20.22 mm |  19.80 mm |
+| Total gate copper         |           737.37 mm | 732.38 mm |
+| Total PC3 copper          |           182.69 mm | 184.54 mm |
 
 Reject the alternate C161 position near T0. It leaves 26 misses but
 puts the T1 gate change 41.42 mm from the nearest eligible bypass.
 The selected board has no plane gaps. All 27 remaining misses serve
 reset. Even including fitted 1 µF parts across the same planes leaves
-27. The return screen still exits nonzero.
+27\. The return screen still exits nonzero.
 
 Use the [vendor models](fdv-gates.md#models-and-replay) with the fitted
 gate loads. Sweep extra loop inductance at **every** signal via to test
