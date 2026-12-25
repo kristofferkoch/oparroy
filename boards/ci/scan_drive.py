@@ -104,9 +104,11 @@ def receiver(text: str, pin: str, tag: str, terminal: str) -> list[str]:
     ]
 
 
-def network(text: str, route: Route, pf: float) -> tuple[list[str], list[str], str]:
+def network(
+    text: str, route: Route, pf: float, *, fine: bool = False
+) -> tuple[list[str], list[str], str]:
     """Resolve the X035 receiver types by their physical scan pins."""
-    copper, pins = si.ladder(route)
+    copper, pins = si.ladder(route, fine=fine)
     lines = ["CI scan sensitivity", "Vdd vdd 0 3.3", *copper]
     outputs = []
     for i, pin in enumerate(route.paths):
@@ -134,16 +136,17 @@ class Source:
     pad_pf: float = 0
 
 
-def pulse(
+def pulse(  # noqa: PLR0913 — excitation and resolution vary independently
     text: str,
     route: Route,
     pf: int,
     src: Source,
     *,
     idle_high: bool = False,
+    fine: bool = False,
 ) -> dict[str, si.Pulse]:
     """Drive one full cycle and bound all receiver crossings."""
-    deck, outputs, pad = network(text, route, pf)
+    deck, outputs, pad = network(text, route, pf, fine=fine)
     ramp = src.ramp_ns
     initial, active = (3.3, 0) if idle_high else (0, 3.3)
     deck.append(
@@ -164,7 +167,7 @@ def pulse(
         deck.append(f"Rpad {pad} cmd {src.ohm}")
     with TemporaryDirectory() as tmp:
         times, *waves = si.transient(
-            deck, outputs, Path(tmp), _START + 2 * _DWELL, _STEP
+            deck, outputs, Path(tmp), _START + 2 * _DWELL, _STEP / 2 if fine else _STEP
         )
     ns = [s * 1e9 - _START for s in times]
     cut = next(i for i, t in enumerate(ns) if t >= _DWELL)
