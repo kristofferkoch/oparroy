@@ -200,6 +200,43 @@ jig loss, ground faults, arbitrary shorts, negative excursions,
 contact bounce and stuck outputs remain unqualified. Do not assume
 a valid power or connection indication during those faults.
 
+## UART monitor during cuts
+
+The [integrated board](scan-dvi.md#default-off-layout) shares the three
+address bits with a third tree. U128 cannot disconnect this one. Each
+address connects U39.16 (GPIO13) to one PB10 transmitter and its local
+TP7. Disabling scan selects T0. The
+[readback](x035-usb.md#sources-during-a-cut) checks that default path.
+
+Keep the root passive. Before assigning the monitor or enabling the scan
+outputs, call [configure_debug_rx](../firmware/supervisor/scan_pads.hpp)
+and stop on failed readback. One pad write disables output even if
+a peripheral requests drive, enables input and keeps the reset pull-down.
+Never enable a pull-up. Reserve GPIO13 exclusively for receive. Check
+[pin mux writes](../datasheets/RP2040/notes/pinout.md#uart-monitor-pad)
+for changes to OD. The [host test](../firmware/supervisor/test_scan_pads.cpp)
+covers all 256 prior pad bytes. The helper has no startup caller yet.
+
+The [address sweep](../tests/test_x035_usb.py) follows the actual
+[3157 throws](../datasheets/SN74LVC1G3157/notes/umw.md) for all 56 ordered
+changes. With only the endpoints powered, 96 of 120 bit orders visit an
+unpowered leaf if each changing bit settles once. These are possible
+connections, not measured pulses or probabilities. Prefer one-bit steps
+through qualified powered addresses. A T0 to T3 change can pass through
+T1 or T2. If neither has power, defer the change or qualify one first.
+
+Stopping bytes leaves an idle UART high. Release the transmitter or
+hold it low while still powered. Observe the selected PB10 at TP7 before
+cutting or switching onto a dead leaf. A charged common line can transfer
+charge even with the supervisor output disabled. At zero VDD the
+[0.3 V ceiling](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
+and an [80 kΩ pull-down](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current)
+give a 3.75 µA total DC source budget in an ideal closed path. This
+excludes transients and gives no bound on a disconnected leaf. Check
+the PB10 to VDD difference on every affected tile through RUN, OE,
+address skew and abrupt loss of power. Keep live cuts on hold pending
+those measurements.
+
 ## Hardware evidence still needed
 
 Use the [fitted UMW limits](../datasheets/SN74LVC1G3157/notes/umw.md)
