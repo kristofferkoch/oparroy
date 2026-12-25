@@ -218,8 +218,9 @@ and pad offsets linked above agree.
 
 GPIO13 (pad 16) has PADS_BANK0 offset `0x38`. OD (bit 7, reset 0)
 disables output even when a peripheral requests it. IE (bit 6, reset
-1) enables the input. PUE (bit 3, reset 0) and PDE (bit 2, reset 1)
-control the pulls independently (DS §2.19.6.3, Table 341).
+
+1. enables the input. PUE (bit 3, reset 0) and PDE (bit 2, reset 1)
+   control the pulls independently (DS §2.19.6.3, Table 341).
 
 The Pico SDK 2.2.0 [GPIO13 definitions](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h)
 agree on these offsets, masks and resets. Its

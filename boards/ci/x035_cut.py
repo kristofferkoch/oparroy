@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from itertools import product
 from pathlib import Path
 
@@ -199,4 +200,4 @@ if __name__ == "__main__":
     mapping = json.loads(path.with_name("placement-map.json").read_text())
     result = audit(pcbnew.LoadBoard(str(path)), mapping)
     result["board_sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
-    print(json.dumps(result, indent=2, sort_keys=True))  # noqa: T201
+    sys.stdout.write(json.dumps(result, indent=2, sort_keys=True) + "\n")
