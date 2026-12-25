@@ -40,6 +40,10 @@ public:
     template <Port Side> void pair() {
         m_bits = Link<Side>::groups;
     }
+    template <unsigned Index> void channel() {
+        static_assert(Index < 8);
+        m_bits = 1u << (4u * Index);
+    }
     Clear() = default;
     Clear(const Clear&) = delete;
     Clear(Clear&&) = delete;
@@ -106,7 +110,25 @@ struct RegisterAccess {
     static void clear_tc(Usart& usart) {
         usart.statr.clear_tc();
     }
+    template <unsigned Index> static void clear_channel(Dma& dma) {
+        dma.intfcr.channel<Index>();
+    }
+    // Quiesce RX DMA before this status-then-data sequence.
+    static void discard_rx(Usart& usart) {
+        if ((usart.statr.read() & 0x3fu) != 0) {
+            [[maybe_unused]] const uint16_t discarded = usart.datar;
+        }
+    }
 };
+
+template <Port Side, uint16_t Capacity>
+void configure_byte_dma(Channel& channel, lib::Array<volatile uint8_t, Capacity>& bytes,
+                        uint16_t count) {
+    channel.cntr = count;
+    channel.paddr = Link<Side>::base + 4u;
+    // The target has 32-bit pointers. The host compares tokens only.
+    channel.maddr = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(bytes.data()));
+}
 
 // Separate storage per port. Keep it in SRAM and leave it untouched
 // between arm and finish. Volatile bytes also serve a host DMA model.
@@ -144,8 +166,8 @@ public:
         Access::template clear_dma<Side>(m_dma);
         m_usart.brr = ticks_per_bit;
         m_usart.ctlr2 = 0;
-        configure(m_rx, m_data.incoming);
-        configure(m_tx, m_data.outgoing);
+        configure_byte_dma<Side, Count>(m_rx, m_data.incoming, Count);
+        configure_byte_dma<Side, Count>(m_tx, m_data.outgoing, Count);
         m_rx.cfgr = 0x2080u;
         m_tx.cfgr = 0x0090u;
         m_rx.cfgr = 0x2081u;     // High priority, MINC, byte P->M, EN.
@@ -196,14 +218,6 @@ public:
     }
 
 private:
-    static void configure(Channel& channel, lib::Array<volatile uint8_t, Count>& bytes) {
-        channel.cntr = Count;
-        channel.paddr = Map::base + 4u;
-        // The target has 32-bit pointers. Host registers hold tokens
-        // only and the model never converts them back to pointers.
-        channel.maddr = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(bytes.data()));
-    }
-
     void stop_dma() {
         m_usart.ctlr3 = 0;
         m_rx.cfgr = 0;

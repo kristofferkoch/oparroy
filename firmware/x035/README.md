@@ -93,6 +93,32 @@ under clean completion flags. Verify pin waveforms, the negative
 control with one jumper absent and the probe result on hardware.
 This shared clock cannot qualify a cable or independent peers.
 
+## Scheduled AC link blocks
+
+The [link scheduler](link_scheduler.hpp) uses normal-mode byte DMA and
+keeps independent RX and TX state per port. The board supplies clocks,
+pin mux, the captured 64-bit interval, and the qualified mark and quiet
+boundaries. On the left, the scheduler disables the TIM2 CH4 DMA request
+and clears its shared channel before applying the measured USART
+divisor. On the right, it sends eight training characters and holds
+sync until eight additional bit periods after observing the final stop.
+
+Arm RX before the scheduled sync. After break or a failed receive,
+arm only at a fresh mark. The scheduler discards pending UART data and
+reprograms RX DMA so old buffer prefixes cannot enter the new frame.
+An aligned block starts at sync. Account for inter-block filler before
+arming it. Poll RX and TX independently, and finish RX at the quiet
+boundary to deliver the decoded payload to its validator. A ready RX
+block has completed DMA. The validator still checks integrity, identity
+and freshness.
+
+Run `meson test -C build/host x035-link-scheduler` for duplex frames,
+left-side overrun and recovery, a late capture at the DMA handoff,
+wire completion, mark timing and RX deadlines. Validate capture and
+mark event generation, RX error retention through DMA reads, and the
+quiet-boundary service budget on the kits before using this driver for
+continuous forwarding.
+
 ## Stock-board reset test
 
 For the stock-board test, first verify the [reset and debug wiring](../../datasheets/CH32X035/notes/startup.md#reset-and-debug-access).
