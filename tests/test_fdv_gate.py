@@ -75,3 +75,18 @@ def test_shared_ground() -> None:
     )
     assert float(enabled["final_min_V"]) == pytest.approx(3.3, abs=0.01)
     assert float(one["final_max_V"]) == pytest.approx(0, abs=0.01)
+
+    # Keep the unselected driver and its gate on the shared package.
+    light = gate.Case("test", 3.3, 25, 6, 39, 0)
+    rows = [
+        sink_gate.simulate([x, z], light, lib, pins, mask=mask, small_sink=True)
+        for mask in range(4)
+    ]
+    idle, first, second, all_high = rows
+    assert idle["last_above_0.7_ns"] == ""
+    assert first["quiet_net"] == z.net
+    assert second["quiet_net"] == x.net
+    assert 0 <= float(first["quiet_peak_V"]) < 0.7  # noqa: PLR2004
+    assert float(first["initial_max_V"]) > 3  # noqa: PLR2004
+    assert all_high["quiet_peak_V"] == ""
+    assert float(all_high["last_above_0.7_ns"]) > 0
