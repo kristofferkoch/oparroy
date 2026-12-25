@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -63,6 +65,42 @@ def signals() -> str:
     return "".join("@ " + block for block in routes.values())
 
 
+def _graphic(match: re.Match[str]) -> str:
+    """Edit only front graphic primitives in KiCad's local footprint coordinates."""
+    shape = match[0]
+    if '(layer "F.SilkS")' not in shape:
+        return shape
+    shape = shape.replace("(width 0.12)", "(width 0.15)")
+    # Keep the SOT-363 pin-one tip fixed. Pull its base away from the bypass.
+    if "(xy -1.18 -1.09)" in shape:
+        return shape.replace(" -1.28)", " -1.2)")
+    # Widen the square test-point frame without moving its 1.5 mm pad.
+    if re.search(r"\(start -?0\.95 -?0\.95\)", shape):
+        return shape.replace("0.95", "0.99")
+    # Stop the RK09K body outline short of its two mounting slots.
+    return shape.replace("(end 4.817 ", "(end 4.75 ").replace(
+        "(start 9.184 ", "(start 9.25 "
+    )
+
+
+def legend(path: Path) -> None:
+    """Keep the plotted board and its private library copies in sync."""
+    drawing = re.compile(r"(?ms)^(\t+)\(fp_(?:line|poly)\n.*?^\1\)")
+    for file in (path, *(path.parent / "footprints").glob("*/*.kicad_mod")):
+        text = drawing.sub(_graphic, file.read_text())
+        if file == path:
+            text = text.replace(
+                '(gr_text "BOOTSEL"\n\t\t(at 83 80.3 0)',
+                '(gr_text "BOOTSEL"\n\t\t(at 83 80.15 0)',
+            )
+        file.write_text(text)
+    project = path.with_suffix(".kicad_pro")
+    settings = json.loads(project.read_text())
+    rules = settings["board"]["design_settings"]["rules"]
+    rules["min_silk_clearance"] = max(rules.get("min_silk_clearance", 0), 0.15)
+    project.write_text(json.dumps(settings, indent=2) + "\n")
+
+
 def generate(directory: Path) -> Path:
     """Route the default-off board with the front-side damping network."""
     path = placed(directory)
@@ -74,6 +112,7 @@ def generate(directory: Path) -> Path:
         snapshot = Path(folder) / "signals.txt"
         snapshot.write_text(signals())
         x035_copper.replay(path, snapshot, _FIXED, _SIGNALS, outer_ground=True)
+    legend(path)
     return path
 
 
