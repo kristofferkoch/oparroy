@@ -160,7 +160,9 @@ def _network(route: Route, case: Scenario) -> tuple[list[str], list[str]]:
     return lines, outputs
 
 
-def ladder(route: Route, *, ohm_per_mm: float = 0) -> tuple[list[str], dict[str, str]]:
+def ladder(
+    route: Route, *, ohm_per_mm: float = 0, fine: bool = False
+) -> tuple[list[str], dict[str, str]]:
     """Build an LC pi ladder on the measured tree including dangling stubs."""
     if route.tree is None:
         raise ValueError("route has no measured tree")
@@ -173,7 +175,7 @@ def ladder(route: Route, *, ohm_per_mm: float = 0) -> tuple[list[str], dict[str,
     for a, b in route.tree.edges:
         via = a[2] != b[2]
         length = _VIA_MM if via else Distance().along(a, b).length_mm
-        count = math.ceil(length / _MAX_SECTION_MM)
+        count = math.ceil(length / (_MAX_SECTION_MM / 2 if fine else _MAX_SECTION_MM))
         delay_ps = _PS_PER_MM * length / count
         half_pf = (delay_ps / _Z_OHM + (_VIA_PF if via else 0)) / 2
         start = f"p{nodes[a]}"
@@ -194,7 +196,10 @@ def ladder(route: Route, *, ohm_per_mm: float = 0) -> tuple[list[str], dict[str,
             )
             start = end
             index += 1
-    return lines, {pin: f"p{nodes[node]}" for pin, node in anchors.items()}
+    pins = {pin: f"p{nodes[node]}" for pin, node in anchors.items()}
+    for i, (ref, ohm) in enumerate(route.tree.series):
+        lines.append(f"Rlink{i} {pins[ref + '.1']} {pins[ref + '.2']} {ohm}")
+    return lines, pins
 
 
 def _waves(route: Route, case: Scenario, directory: Path) -> list[list[float]]:

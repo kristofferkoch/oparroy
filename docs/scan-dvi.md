@@ -218,8 +218,42 @@ reach 8.8 and 5.9 mV respectively. Control delay minus hold must
 reach 11.55 ns. The replay assumes ideal resistors and omits pad
 parasitics at the resistors. Actual slew, device hold limits and
 coupling still need verification. This trial retains the PMOS
-power control. Repeat placement, routing and timing on the
-default-off capture before release.
+power control.
+
+## Default-off layout
+
+The [integrated candidate](../boards/ci/x035_integrated_route.py) keeps
+the two damped trees and the scan order. It uses eight
+[TPS22919 branches](x035-switch.md#hardware-and-default-state) and the
+[smaller reset and button sinks](../design/x035_tps.py). All footprints
+sit on the front. Each ON pin faces its pull-down. Join QOD to OUT
+at the package and keep the T6 current shunt downstream. Take the
+T5 SWIO branch from the probe trace to clear the via antipad.
+
+Use the paired `x035_scan.hpp`. The
+[readback test](../tests/test_x035_integrated.py) shifts each of the
+256 power masks through the generated map. With OE disabled all
+eight ON pins resolve low through the pull-downs. With OE active
+the selected tiles turn on. This ideal logic check leaves
+[ramp, stale latch and isolation checks](x035-usb.md) open.
+
+```sh
+python -m boards.ci.x035_integrated_route build/integrated
+board=build/integrated/ac-integrated.kicad_pcb
+kicad-cli pcb drc "$board"
+python -m boards.ci.scan_damp "$board" hc165.ibs >build/integrated/replay.json
+python -m boards.ci.scan_damp "$board" hc165.ibs --fine >build/integrated/fine.json
+python -m boards.ci.emc --x035 "$board" >build/integrated/returns.json
+python -m boards.ci.bypass "$board" >build/integrated/bypass.json
+```
+
+Both grids reproduce the PMOS trial's 20 matched cases without a
+threshold return. Retain the 11.55 ns control-delay-minus-hold
+requirement. KiCad reports no violations or opens on the 954-footprint
+board. The return screen finds no plane gaps. All 39 transfers beyond
+5 mm serve reset nets. The [oscillator review](ci-layout.md#x035-oscillator-and-front-references)
+flags the broad area. The smaller pad and trace regions remain clear.
+Keep both review items open.
 
 ## Reproduction
 
