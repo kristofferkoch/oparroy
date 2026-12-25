@@ -18,6 +18,7 @@ class _Cell:
 
     def __init__(self, board: pcbnew.BOARD, refs: dict[str, str], tile: int) -> None:
         self.board = board
+        self.tile = tile
         self.parts = {
             path.removeprefix(f"T{tile}/"): board.FindFootprintByReference(ref)
             for path, ref in refs.items()
@@ -25,6 +26,9 @@ class _Cell:
         }
         if f"Xbleed{tile}" in refs:
             self.parts["bleed"] = board.FindFootprintByReference(refs[f"Xbleed{tile}"])
+        if f"Xswitch{tile}" in refs:
+            for key in ("Xswitch", "Xcin", "XidlePower"):
+                self.parts[key] = board.FindFootprintByReference(refs[f"{key}{tile}"])
         core = self.parts["CORE/U1"]
         self.centre = core.GetPosition()
         self.direction = 1 if core.GetOrientationDegrees() == 0 else -1
@@ -78,11 +82,17 @@ class _Cell:
         *corners: _XY,
         width: float = 0.2,
         back: bool = False,
+        exit_path: tuple[_XY, ...] = (),
     ) -> None:
         a, b = self.pad(source), self.pad(target)
         if not a.GetNetname() or a.GetNetname() != b.GetNetname():
             raise ValueError(f"Tile route endpoints disagree: {source} and {target}")
-        points = [a.GetPosition(), *map(self.point, corners), b.GetPosition()]
+        points = [
+            a.GetPosition(),
+            *map(self.point, corners),
+            *map(self.point, exit_path),
+            b.GetPosition(),
+        ]
         if back:
             self.via(a, corners[0])
             self.via(a, corners[-1])
@@ -105,6 +115,22 @@ class _Cell:
         self.join("C1.2", "C2.2", (21.7, 27.64), width=0.5)
         self.via(self.pad("C1.2"), (21.7, 27.64))
 
+        switched = "Xswitch" in self.parts
+        if switched:
+            self.join("Xswitch.1", "Xcin.1", (32.8125, 22.1125), width=0.28)
+            self.join(
+                "Xswitch.2",
+                "Xcin.2",
+                (33.65, 23.97),
+                (33.65, 22.6),
+                (34.2, 22.05),
+                width=0.18,
+            )
+            self.feed("Xcin.1", (32.05, {0: 22.28, 5: 23.0}.get(self.tile, 22.65)))
+            self.feed("Xcin.2", (35.35, 21.65))
+            self.join("Xswitch.5", "Xswitch.6", width=0.3)
+            self.join("Xswitch.3", "XidlePower.1", (32.8125, 26.6375))
+
         if "FI1/RSH" in self.parts:
             self.join(
                 "C1.1",
@@ -114,6 +140,17 @@ class _Cell:
                 (39.825, 25.225),
                 width=0.5,
                 back=True,
+            )
+        elif switched:
+            self.join(
+                "C1.1",
+                "Xswitch.5",
+                (22.7, 25.09),
+                (34.7075, 25.09),
+                (34.9375, 25.32),
+                width=0.32,
+                back=True,
+                exit_path=((35.45, 24.8075), (35.45, 23.97)),
             )
         else:
             self.join(
@@ -127,9 +164,18 @@ class _Cell:
 
     def measurement(self) -> None:
         # Split the load and the two front-only Kelvin pickups at the shunt.
-        self.join(
-            "FI1/QPW.3", "FI1/RSH.1/force", (36.8, 24), (37.075, 24.275), width=0.4
-        )
+        if "Xswitch" in self.parts:
+            self.join(
+                "Xswitch.5",
+                "FI1/RSH.1/force",
+                (36.77, 23.97),
+                (37.075, 24.275),
+                width=0.3,
+            )
+        else:
+            self.join(
+                "FI1/QPW.3", "FI1/RSH.1/force", (36.8, 24), (37.075, 24.275), width=0.4
+            )
         self.join(
             "FI1/RSH.1/sense",
             "FI1/UIM.8",
@@ -188,9 +234,11 @@ class _Cell:
             "CORE/U1.25",
             "TP7.1",
             (31.35, 25.2775),
-            (31.75, 24.8775),
-            (31.75, 22.35),
-            (32.8, 21.3),
+            *(
+                ((31.4, 25.2275), (31.4, 22.05), (32.15, 21.3))
+                if "Xswitch" in self.parts
+                else ((31.75, 24.8775), (31.75, 22.35), (32.8, 21.3))
+            ),
             (34.2, 21.3),
         )
         self.join(

@@ -9,6 +9,7 @@ from design.ci_tiles import MEASUREMENT_TILE
 from design.parts_db import C0603, PARTS, R0603
 from design.x035_core import X035Symbols
 from design.x035_restart import branch
+from design.x035_tile import Pose
 from oparroy.dsl import Circuit, KiCadLibraries, Net, TypedPart
 
 
@@ -34,8 +35,18 @@ SmallSink = PARTS.bind("2sk3018", N2n7002, class_name="SmallSink")
 
 def capture(libs: KiCadLibraries) -> Circuit:
     """Rename the power bits so old active-low consumers cannot silently reuse them."""
-    source = x035_local.capture(libs)
-    board = Circuit("ac-tps", X035Symbols(libs))
+    return switched(libs, x035_local.capture(libs), "ac-tps")
+
+
+def switched(
+    libs: KiCadLibraries,
+    source: Circuit,
+    name: str,
+    *,
+    sites: dict[str, Pose] | None = None,
+) -> Circuit:
+    """Move any supplied placement with the replacement switches and sinks."""
+    board = Circuit(name, X035Symbols(libs))
     controls = {}
     skip = set()
     for i in range(TILE_COUNT):
@@ -45,7 +56,7 @@ def capture(libs: KiCadLibraries) -> Circuit:
     sinks = {f"T{i}/RESET_ASSERT" for i in range(TILE_COUNT)}
     sinks.update(f"T{i}/BTN_{k}" for i in (1, 3, 5, 7) for k in "AB")
     drains = {}
-    for gate in sorted(sinks):
+    for idx, gate in enumerate(sorted(sinks)):
         pins = source.nets[gate].pins
         (old,) = (p.part for p in pins if p.part.value == "2N7002" and p.number == "1")
         (bias,) = (p.part for p in pins if p.part.value == "47k")
@@ -60,6 +71,9 @@ def capture(libs: KiCadLibraries) -> Circuit:
             raise ValueError(f"unexpected sink wiring at {old.ref}")
         drains[gate] = drain.name
         skip.update((old.ref, bias.ref))
+        if sites is not None:
+            sites[f"Xsink{idx}"] = sites.pop(old.ref)
+            sites[f"XidleSink{idx}"] = sites.pop(bias.ref)
     for ref, part in source.parts.items():
         if ref not in skip:
             board.layout_part(
@@ -72,6 +86,12 @@ def capture(libs: KiCadLibraries) -> Circuit:
             )
     n = board.nets
     for i, enable in enumerate(controls.values()):
+        if sites is not None:
+            x, y, rot = sites.pop(f"T{i}/FI1/QPW")
+            sign = -1 if rot else 1
+            sites[f"Xswitch{i}"] = (x - 0.35 * sign, y - 0.03 * sign, rot)
+            sites[f"Xcin{i}"] = (x - 0.35 * sign, y - 1.95 * sign, rot)
+            sites[f"XidlePower{i}"] = sites.pop(f"T{i}/FI1/RPW")
         out = f"T{i}/F8_sns" if i == MEASUREMENT_TILE else f"T{i}/3V3N"
         board.part(
             f"Xswitch{i}",

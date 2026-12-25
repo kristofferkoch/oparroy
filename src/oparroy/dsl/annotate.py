@@ -56,6 +56,7 @@ DEFAULT_PREFIX_RULES: tuple[tuple[str, str], ...] = (
     ("Amplifier_Current:*", "U"),
     ("Analog_ADC:*", "U"),
     ("Analog_Switch:*", "U"),
+    ("Power_Management:TPS22919DCK", "U"),
     ("Regulator*:*", "U"),
 )
 
