@@ -407,6 +407,7 @@ def test_outlier_resistor_bindings_match_their_records() -> None:
     for key, bound in (
         ("r-0603-0r", parts_db.R0R),
         ("r-0603-27", parts_db.R27),
+        ("r-0603-68", parts_db.R68),
         ("r-0603-r082", parts_db.R082),
     ):
         record = parts_db.PARTS.find(key)
