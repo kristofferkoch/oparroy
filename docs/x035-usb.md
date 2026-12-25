@@ -79,10 +79,13 @@ hypothetical 0.1 Ω inlet switch with 1 µF ahead of it, the existing
 Every case reaches 3.293 V by 14 ms. A 10 ms inlet has little
 headroom. Repeat `plug` with 12 µF, 47.16 µF, 76.677 mA, a 100 µs
 source ramp and 500 mA ceiling. Inlet ramps of 10, 12 and 15 ms
-peak at 103.0, 98.6 and 94.2 mA. Test a single controlled inlet
-before layout freeze. Check full-load dropout, discharge, partial
-power and RP2040 reset behaviour on a slow rise. No inlet switch
-is fitted in the candidate.
+peak at 103.0, 98.6 and 94.2 mA. Keep this as a comparison for
+[direct VBUS](../DESIGN.md#6-test-board). The tile switches cannot limit
+the initial charge demand. Test hot insertion on the intended CI hub
+and cable with other ports active. Watch for adjacent port disconnects,
+current limiting, partial power and supervisor resets. Repeat with a
+cold hub start. Check full-load dropout after
+[staged startup](x035-switch.md#limits-and-first-power).
 
 These charge intervals are diagnostic. The model excludes controller
 start-up, host negotiation and regulator loop response. Capture VBUS,
