@@ -1,17 +1,16 @@
 # Supervisor-only USB recovery
 
-Use the [active-high candidate](../design/x035_tps.py) for the next
-electrical review. The [local routed board](ci-reset-bank.md#local-nfet-comparison)
+Use the [integrated layout](scan-dvi.md#default-off-layout) for the
+[active-high candidate](../design/x035_tps.py). The [local routed board](ci-reset-bank.md#local-nfet-comparison)
 remains a PMOS control. Do not order either from this screen.
 
 Replace all eight high-side branches with the
 [TPS22919 connection](x035-switch.md#hardware-and-default-state).
-The same 595 pads now drive `POWER_ON` bits. Zero or disabled outputs
+The same 595 pads drive `POWER_ON` bits. Zero or disabled outputs
 request all tiles off. Keep the T6 shunt downstream of QOD.
-Rebuild the scan header and reset-state and isolation proofs before
-using firmware. A flat layout copy cannot inherit those proofs.
+Use the paired scan header. Repeat the reset-state and isolation proofs
+before using firmware. A flat layout copy cannot inherit those proofs.
 Verify ON, OE, stale COMMIT and PC3 through power ramps and RUN.
-The candidate has no routed layout yet.
 
 ```sh
 uv run python -m design.x035_usb --netlist >build/ac-tps.net

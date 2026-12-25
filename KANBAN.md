@@ -222,8 +222,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** — · **Unblocks:** T10c
 - **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
   Start with the [eight-tile comparison](docs/x035-switch.md#eight-tile-power-comparison).
-  Verify the [TPS22919 capture](design/x035_tps.py), regenerate the active-high
-  map and repeat reset-state and isolation proofs before routing.
+  Use the [routed TPS22919 board and active-high map](docs/scan-dvi.md#default-off-layout).
+  Repeat reset-state and isolation proofs before release.
   Check QOD ground currents and keep TPS22917 as the slower fallback.
   Resolve all-on startup before USB enumeration and during RUN reset.
   Check simultaneous restart on OE release during a cut. Decide
