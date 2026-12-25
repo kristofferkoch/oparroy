@@ -10,8 +10,9 @@ from oparroy.dsl import (
     solve,
 )
 
-pytest.importorskip("pcbnew")
-from design import x035_damp
+pcbnew = pytest.importorskip("pcbnew")
+from boards.ci import emc  # noqa: E402
+from design import x035_damp  # noqa: E402
 
 
 def test_scan_forks(kicad_libs: KiCadLibraries) -> None:
@@ -40,3 +41,13 @@ def test_scan_forks(kicad_libs: KiCadLibraries) -> None:
             assert resistor.value == ("68" if i else "33")
             assert resistor.footprint == "Resistor_SMD:R_0603_1608Metric"
             assert not resistor.dnp
+
+
+def test_damping_return_scope() -> None:
+    """One surviving split branch must trigger checks on both complete trees."""
+    board = pcbnew.BOARD()
+    board.Add(pcbnew.NETINFO_ITEM(board, "commit_2"))
+    missing = emc.screen_x035(board)["incomplete"]
+    assert {
+        f"{net}_{end}" for net in ("srclk", "commit") for end in ("src", 1, 2, 3, 4)
+    } <= set(missing)
