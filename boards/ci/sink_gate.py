@@ -34,10 +34,17 @@ def groups(gates: list[fd.Gate]) -> list[list[fd.Gate]]:
     return result
 
 
-def simulate(
-    bank: list[fd.Gate], case: fd.Case, lib: str, pins: fd.Pins, *, enable: bool = False
+def simulate(  # noqa: PLR0913 — independent model and fixture controls
+    bank: list[fd.Gate],
+    case: fd.Case,
+    lib: str,
+    pins: fd.Pins,
+    *,
+    enable: bool = False,
+    small_sink: bool = False,
 ) -> dict[str, str | float]:
     """Share power pins across independent NINV3 output cores."""
+    pull = "10k" if small_sink else "47k"
     command, static = ("en", "data") if enable else ("data", "en")
     deck = [
         "gate screen",
@@ -62,7 +69,7 @@ def simulate(
                 *package[:3],
                 f"Vwire launch {nodes[g.route.driver]} 0",
                 *lines,
-                f"Rpd {nodes[g.pull]} 0 47k",
+                f"Rpd {nodes[g.pull]} 0 {pull}",
                 f"Rg {target} gg {case.ohm or '1m'}",
                 f"Cgate gg 0 {case.pf}p",
                 f"Etest terminal 0 {target} 0 1",
@@ -102,6 +109,7 @@ def simulate(
         "V": case.supply,
         "C": case.temp,
         "pF": case.pf,
+        "pull": pull,
         "step_ns": step,
         "min_V": min(map(min, volts)),
         "max_V": max(map(max, volts)),
@@ -123,6 +131,11 @@ def main() -> None:
     for arg in ("board", "archive", "ibis"):
         parser.add_argument(arg, type=Path)
     parser.add_argument("--enable", action="store_true")
+    parser.add_argument(
+        "--small-sink",
+        action="store_true",
+        help="Trial 10k pulls with the two 2SK3018 loads on the original local routes",
+    )
     args = parser.parse_args()
     libs, pins = fd.models(args.archive, args.ibis)
     banks = groups(fd.extract(pcbnew.LoadBoard(str(args.board))))
@@ -130,13 +143,22 @@ def main() -> None:
         fd.Case(*corner, 6, pf, rg)
         for corner, (pf, rg) in product(
             [("nomi", 3.3, 25), ("fast", 3.3, 25), ("fast", 3.6, -40), ("slow", 3, 85)],
-            [(13, 0), (39, 0), (630, 3), (1556, 3)],
+            [(13, 0), (39, 0)]
+            if args.small_sink
+            else [(13, 0), (39, 0), (630, 3), (1556, 3)],
         )
     ]
 
     def run(pair: tuple[list[fd.Gate], fd.Case]) -> dict[str, str | float]:
         bank, case = pair
-        return simulate(bank, case, libs[case.process], pins, enable=args.enable)
+        return simulate(
+            bank,
+            case,
+            libs[case.process],
+            pins,
+            enable=args.enable,
+            small_sink=args.small_sink,
+        )
 
     with ThreadPoolExecutor(8) as pool:
         rows = list(pool.map(run, product(banks, cases)))

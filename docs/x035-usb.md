@@ -1,0 +1,126 @@
+# Supervisor-only USB recovery
+
+Use the [active-high candidate](../design/x035_tps.py) for the next
+electrical review. The [local routed board](ci-reset-bank.md#local-nfet-comparison)
+remains a PMOS control. Do not order either from this screen.
+
+Replace all eight high-side branches with the
+[TPS22919 connection](x035-switch.md#hardware-and-default-state).
+The same 595 pads now drive `POWER_ON` bits. Zero or disabled outputs
+request all tiles off. Keep the T6 shunt downstream of QOD.
+Rebuild the scan header and reset-state and isolation proofs before
+using firmware. A flat layout copy cannot inherit those proofs.
+Verify ON, OE, stale COMMIT and PC3 through power ramps and RUN.
+The candidate has no routed layout yet.
+
+```sh
+uv run python -m design.x035_usb --netlist >build/ac-tps.net
+uv run python -m design.x035_usb >build/usb.json
+```
+
+## DC estimate
+
+The [screen](../design/x035_usb.py) counts fitted 3V3 consumers
+once per package. Keep scan disabled, external contacts unloaded,
+fault shunts open and all tiles off. Assume valid logic inputs.
+Budget current through both linear regulators without a voltage
+conversion credit. Use these mixed-condition figures to plan tests.
+
+| Load                                                                                                                                  | Basis                                                                |             mA |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------: |
+| [RP2040 BOOTSEL](../datasheets/RP2040/notes/power-design.md#bootsel-consumption)                                                      | Idle / active maximum averages                                       |    19.2 / 21.0 |
+| [W25Q16JV](../datasheets/W25Q16JV/notes/facts.md#usb-programming-load)                                                                | Standby / read / erase or program                                    | 0.05 / 20 / 25 |
+| [UMW selectors](../datasheets/SN74LVC1G3157/notes/umw.md)                                                                             | 84 × 10 µA                                                           |           0.84 |
+| [595](../datasheets/74HC595/notes/facts.md#static-supply-screen) and [165](../datasheets/74HC165/notes/facts.md#static-supply-screen) | 11 + 2 at 80 µA                                                      |           1.04 |
+| [Supervisor buffers](../datasheets/74LVC2G17/notes/facts.md#static-supply-screen)                                                     | Two at 4 µA                                                          |          0.008 |
+| [Switch shutdown](../datasheets/TPS22919/notes/facts.md)                                                                              | Eight at 0.8 µA                                                      |         0.0064 |
+| [INA241](../datasheets/INA241/notes/facts.md) and [ADC](../datasheets/ADCS7476/notes/facts.md)                                        | Zero sense and full-rate conversion allowances                       |            4.8 |
+| Pull-ups                                                                                                                              | All five low at 3.4 V with −5% resistance, including OE as a reserve |          5.414 |
+| Cut-rail injection                                                                                                                    | Charge 321 µA per tile to this supply                                |          2.568 |
+| [TLV1117LV](ci-supply.md#x035-dc-budget) ground current                                                                               | Comparison allowance                                                 |             11 |
+| Unallocated                                                                                                                           | Trial reserve for internal regulator, analogue, I/O and leakage      |              5 |
+
+| State                           | Estimated VBUS mA | Margin to a 100 mA test source |
+| ------------------------------- | ----------------: | -----------------------------: |
+| Idle recovery                   |             49.93 |                          50.07 |
+| Active USB, flash standby       |             51.73 |                          48.27 |
+| Active USB, flash read          |             71.68 |                          28.32 |
+| Active USB, flash erase/program |             76.68 |                          23.32 |
+
+The RP2040 figures average seconds. HC and selector rows use other
+test voltages. The 11 and 5 mA allowances lack upper-bound evidence.
+The guard diode, two connectors and seventeen 470 Ω fault legs
+receive no sustained load in these scenarios. Check guard charge,
+probe loads, selector bias, USB cable drop, powered neighbours and
+flash activity on hardware. A stuck fault leg can add about 7 mA.
+Do not reuse the recovery totals for running firmware or suspend.
+
+## Plug-in current
+
+The eight new input capacitors bring the always-on 3V3 bank to
+39.3 µF. The direct 10 µF VBUS bank and that output bank require
+roughly 175 µC at 4.5 and 3.3 V before counting operating load.
+The tile switches cannot slew-limit these capacitors.
+
+Use the [instantaneous regulator approximation](ci-supply.md#x035-plug-and-cut-cycle)
+with resistive write-case load, 4.5 V and 0.4 Ω loop. Compare a
+hypothetical 0.1 Ω inlet switch with 1 µF ahead of it, the existing
+10 µF downstream and a linear ceiling starting after the source ramp.
+
+| Source ramp | Source cap | Inlet ramp |       Peak mA | Charge in first ms, µC |
+| ----------- | ---------: | ---------: | ------------: | ---------------------: |
+| 100 µs      |     500 mA |     Direct | 500 (limited) |                    237 |
+| 1 ms        |     500 mA |     Direct |           296 |                    212 |
+| 10 ms       |     500 mA |     Direct |          98.5 |                   5.70 |
+| 1 ms        |     100 mA |     Direct | 100 (limited) |                   91.1 |
+| 100 µs      |     500 mA |      10 ms |          98.6 |                   9.54 |
+| 1 ms        |     500 mA |      10 ms |          98.6 |                   4.50 |
+
+Every case reaches 3.293 V by 14 ms. A 10 ms inlet has little
+headroom. Repeat `plug` with 12 µF, 47.16 µF, 76.677 mA, a 100 µs
+source ramp and 500 mA ceiling. Inlet ramps of 10, 12 and 15 ms
+peak at 103.0, 98.6 and 94.2 mA. Test a single controlled inlet
+before layout freeze. Check full-load dropout, discharge, partial
+power and RP2040 reset behaviour on a slow rise. No inlet switch
+is fitted in the candidate.
+
+These charge intervals are diagnostic. The model excludes controller
+start-up, host negotiation and regulator loop response. Capture VBUS,
+3V3 and RUN together during insertion, BOOTSEL and erase. Check
+actual source permission and perform the [USB-IF inrush assessment](https://www.usb.org/document-library/usbet20).
+
+## Reset and button sinks
+
+Trial [2SK3018 C8562](../datasheets/2SK3018/notes/facts.md) at all
+16 sites with 10 kΩ pull-downs. Keep the same G1/S2/D3 footprint
+and no external termination. The TPS replaces the P-channel AO3401A.
+The [AO3400A](fdv-gates.md#unterminated-alternatives) remains an
+independent Basic option. The lighter sink saves about USD 0.88
+per board before Extended setup at the linked prices. Confirm the
+supplier revision and compare assembly quotes.
+
+Replay the [original board and model inputs](fdv-gates.md#models-and-replay)
+with the new load and pull. Use the existing routes as estimates.
+
+```sh
+uv run python -m boards.ci.sink_gate build/local/ac-local.kicad_pcb hc.zip hc595.ibs --small-sink
+uv run python -m boards.ci.sink_gate build/local/ac-local.kicad_pcb hc.zip hc595.ibs --small-sink --enable
+```
+
+Across 336 simulations with 13 and 39 pF, VGS spans −0.968 to
+3.591 V. The lowest enabled high at 100 ns is 2.907 V. The highest
+pin peak reaches 49.5 mA and simulated shared ground movement reaches
+0.652 V. Keep the U28 simultaneous release check. The manufacturer's
+capacitance figures are unverified. Total gate charge at the actual
+bias remains unknown.
+
+For the [passive release calculation](fdv-gates.md#unterminated-alternatives),
+use 25 pF wiring, +5% resistance and 12 µA hypothetical net leakage.
+With 10 kΩ, the 13/39 pF gates reach the 0.7 V marker in 0.72/1.21 µs
+versus 12.38 µs for 630 pF under the same assumptions. The leakage
+floor falls from 592 mV at 47 kΩ to 126 mV at 10 kΩ. The pull costs
+330 µA per asserted sink at 3.3 V, up to 5.28 mA for all sixteen.
+Check quiet gate pickup during drain ramps and actual off leakage.
+Confirm PC3 current and drain voltage, especially before adding
+reset capacitance. A 13 Ω maximum at 1 mA and 25 °C does not
+establish transient discharge capability.

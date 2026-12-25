@@ -76,3 +76,14 @@ CI board. Portable points:
   contrast: the CI board's linear AMS1117 has no such mode — an LDO
   rail carries no switching ripple of its own, which is one more mark
   for the LDO choice on a board full of scan-plane observers.
+
+## BOOTSEL consumption
+
+DS §5.7.2 Table 637 lists maximum **averages over seconds** for
+DVDD, IOVDD and USB_VDD. With USB active these are 14.7, 4.3 and
+2.0 mA. Idle gives 14.3, 4.3 and 0.6 mA. Treat DVDD current as
+a load on the internal linear regulator. Add regulator overhead,
+ADC_AVDD and external loads separately. These averages cannot bound
+startup peaks or a different firmware workload. Pico SDK 1d68df9
+`src/rp2_common/pico_bootrom/include/pico/bootrom.h` calls ROM
+through `reset_usb_boot`. It supplies no current guarantee.
