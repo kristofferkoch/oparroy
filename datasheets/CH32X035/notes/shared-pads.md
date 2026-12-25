@@ -39,3 +39,22 @@ uses PA2, writes 0x80 via IDATAR1 and 8 via RDATAR, then waits for
 EOC and reads RDATAR. Bound the wait. PA2 already drives USART2 TX
 on this node. Check the [rank encoding](quirks.md#shared-peripherals)
 before borrowing an ADC channel.
+
+### G8R6 touch candidates
+
+TKEY multiplexes the external ADC inputs ([DS0](facts.md) §1.4.12,
+selection table and RM §11.1). The G8R6 exposes 11. Cross-check the
+[ADC channels](adc.md#sources-and-limits) against the
+[package leads](ports.md#g8r6-package-and-payload) and
+[node allocation](../../../design/x035_pins.py). PA1–7 serve the pot,
+link, LEDs and buttons. Keep PC3 for reset. This leaves three candidates
+(DS0 Tables 2-1 and 2-3).
+
+- Try PA0 (pin 9, channel 0) and PB0 (pin 14, channel 8) first.
+- PB1 (pin 20, channel 9) shares its lead with PB5. Keep PB5 floating
+  with pulls off and measure the baseline and touch response separately.
+
+Scan one electrode at a time. Disable TKEY and restore the PA1 ADC
+configuration for pot reads. Check settling after each mode change.
+The SDK example above exercises a different pad and does not verify
+sensitivity on these three leads.
