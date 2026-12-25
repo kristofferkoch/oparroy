@@ -933,6 +933,23 @@ Also check `nearby_pads` for foreign lands inside the local margin.
 This includes disconnected GPIO pads. The screen omits mechanical
 holes and the same power and oscillator nets as the route check.
 
+For each track or via in the broad window, `projected_clearance_mm`
+measures the shortest planar gap from its copper edge to the nearest
+unexpanded pad group box or oscillator trace. `nearest_group_or_trace`
+names that target. Keep the separate local test because the expanded
+boxes include square corners. Projected overlap gives zero even when
+a ground plane separates the layers.
+
+On [integrated board](scan-dvi.md#default-off-layout) `5d0b4e42716d`,
+23 broad hits remain for review. None enters the local margin and
+`nearby_pads` is empty. The closest front trace among 17 is T3/POT_PWM
+at 0.625 mm from XIN and the U39 oscillator pin group. Of three vias
+and three rear segments under review, dbg_rx comes closest at 0.718
+and 0.844 mm respectively. Six additional rear segments have full
+In1 ground coverage. Three of those enter the projected local margin,
+two on sup_swdio and one on PLANE/chain_aux0. Prioritize T3 PWM and
+debug traffic in the startup comparison below.
+
 On board `ce30d0f5190b`, Y1 faces the RP2040 with its input pad.
 The load capacitors sit on opposite sides of Y1. XIN runs 5.63 mm,
 XOUT 1.87 mm and the feedback trace 6.62 mm. Compare 8.77, 2.01

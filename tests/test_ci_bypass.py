@@ -108,6 +108,12 @@ def test_oscillator_crossing_and_via_rim() -> None:
         ("probe", "B.Cu"),
         ("probe", "via"),
     ]
+    probe = {r["layer"]: r for r in hits if r["net"] == "probe"}
+    assert probe["B.Cu"]["projected_clearance_mm"] == 0
+    # The probe centre lies just outside the expanded crystal box.
+    # Its rim is 48.05 - 47.546 - 0.3 mm from the unexpanded group.
+    assert probe["via"]["nearest_group_or_trace"] == "SUP/X1"
+    assert probe["via"]["projected_clearance_mm"] == pytest.approx(0.204)
 
 
 def test_oscillator_requires_load_network() -> None:
