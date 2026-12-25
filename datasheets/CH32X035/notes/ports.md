@@ -70,15 +70,15 @@ bonded pins, Table 2-3 note 2 for RST and chapter 4 for nominal body
 dimensions and pitch in mm. Body dimensions exclude lead and routing
 clearance.
 
-| Part suffix | Package | Body      | Pitch |  I/O | Fit with the present node                                               |
-| ----------- | ------- | --------- | ----- | ---: | ----------------------------------------------------------------------- |
-| D8U6        | QFN12   | 2 × 2     | 0.4   |   11 | Fewer than 15 signal leads                                              |
-| F8U6        | QFN20   | 3 × 3     | 0.4   |   19 | Missing PB4, PB9, PB10 and external RST                                 |
-| F7P6        | TSSOP20 | 4.4 × 6.5 | 0.65  |   18 | PC3/RST on pin 4, missing PB3, PB4, PB9 and PB10                        |
-| G8U6        | QFN28   | 4 × 4     | 0.4   |   27 | All 14 non-reset signals fit. PC3 on pin 4 lacks RST and PA21 is absent |
-| G8R6        | QSOP28  | 3.9 × 9.9 | 0.635 |   26 | All 15 signals fit with PC3/RST on pin 8                                |
-| C8T6        | LQFP48  | 7 × 7     | 0.5   |   46 | Keep the 14 non-reset signals and move RST to PA21 on pin 7             |
-| R8T6        | LQFP64M | 10 × 10   | 0.5   |   60 | Same signal choices as C8T6 with RST on PA21 pin 7                      |
+| Part suffix | Package | Body      | Pitch | I/O | Fit with the present node                                               |
+| ----------- | ------- | --------- | ----- | --: | ----------------------------------------------------------------------- |
+| D8U6        | QFN12   | 2 × 2     | 0.4   |  11 | Fewer than 15 signal leads                                              |
+| F8U6        | QFN20   | 3 × 3     | 0.4   |  19 | Missing PB4, PB9, PB10 and external RST                                 |
+| F7P6        | TSSOP20 | 4.4 × 6.5 | 0.65  |  18 | PC3/RST on pin 4, missing PB3, PB4, PB9 and PB10                        |
+| G8U6        | QFN28   | 4 × 4     | 0.4   |  27 | All 14 non-reset signals fit. PC3 on pin 4 lacks RST and PA21 is absent |
+| G8R6        | QSOP28  | 3.9 × 9.9 | 0.635 |  26 | All 15 signals fit with PC3/RST on pin 8                                |
+| C8T6        | LQFP48  | 7 × 7     | 0.5   |  46 | Keep the 14 non-reset signals and move RST to PA21 on pin 7             |
+| R8T6        | LQFP64M | 10 × 10   | 0.5   |  60 | Same signal choices as C8T6 with RST on PA21 pin 7                      |
 
 The 14 non-reset signals use PA1–7, PB3/4, PB9/10 and PC17–19.
 Count each joined lead once. Check the [SDK link routes](#two-independent-ports),
