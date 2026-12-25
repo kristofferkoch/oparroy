@@ -100,14 +100,14 @@ above VDD and 20 Ω dynamic resistance. Integrate current for 2 ms.
 The knee sweep tests sensitivity. The 0.30 V **voltage rating**
 does not specify conduction onset or allowable current.
 
-| Rail shape | Knee | Peak | Time above 1 µA | Charge |
-| --- | ---: | ---: | ---: | ---: |
-| 247 µs exponential | 0.30 V | 43.7 µA | 475 µs | 7.61 nC |
-| 247 µs exponential | 0.50 V | 29.5 µA | 308 µs | 3.84 nC |
-| 247 µs exponential | 0.60 V | 21.5 µA | 227 µs | 2.23 nC |
-| 115 µs exponential | 0.50 V | 159 µA | 310 µs | 15.1 nC |
-| 100 µs linear fall | 0.50 V | 319 µA | 82 µs | 23.5 nC |
-| 33 µs linear fall | 0.50 V | 989 µA | 29 µs | 26.5 nC |
+| Rail shape         |   Knee |    Peak | Time above 1 µA |  Charge |
+| ------------------ | -----: | ------: | --------------: | ------: |
+| 247 µs exponential | 0.30 V | 43.7 µA |          475 µs | 7.61 nC |
+| 247 µs exponential | 0.50 V | 29.5 µA |          308 µs | 3.84 nC |
+| 247 µs exponential | 0.60 V | 21.5 µA |          227 µs | 2.23 nC |
+| 115 µs exponential | 0.50 V |  159 µA |          310 µs | 15.1 nC |
+| 100 µs linear fall | 0.50 V |  319 µA |           82 µs | 23.5 nC |
+| 33 µs linear fall  | 0.50 V |  989 µA |           29 µs | 26.5 nC |
 
 The 115 µs case halves rail capacitance and adds a 330 Ω load.
 At 500 µs exponential decay the rail outlasts C54 and the model
