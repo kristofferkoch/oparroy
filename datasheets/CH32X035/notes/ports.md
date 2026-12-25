@@ -62,14 +62,41 @@ inputs pulled up). The [sleep example](https://github.com/openwch/ch32x035/blob/
 sets input pull-ups. Measure active TX, payload and indicators separately.
 These typical numbers cannot bound rail droop.
 
+## Package comparison
+
+Screen all CH32X035 variants against the [node allocation](../../../design/x035_pins.py).
+Use [DS0](facts.md) selection table for I/O counts, §§2.1–2.2 for
+bonded pins, Table 2-3 note 2 for RST and chapter 4 for nominal body
+dimensions and pitch in mm. Body dimensions exclude lead and routing
+clearance.
+
+| Part suffix | Package | Body      | Pitch |  I/O | Fit with the present node                                               |
+| ----------- | ------- | --------- | ----- | ---: | ----------------------------------------------------------------------- |
+| D8U6        | QFN12   | 2 × 2     | 0.4   |   11 | Fewer than 15 signal leads                                              |
+| F8U6        | QFN20   | 3 × 3     | 0.4   |   19 | Missing PB4, PB9, PB10 and external RST                                 |
+| F7P6        | TSSOP20 | 4.4 × 6.5 | 0.65  |   18 | PC3/RST on pin 4, missing PB3, PB4, PB9 and PB10                        |
+| G8U6        | QFN28   | 4 × 4     | 0.4   |   27 | All 14 non-reset signals fit. PC3 on pin 4 lacks RST and PA21 is absent |
+| G8R6        | QSOP28  | 3.9 × 9.9 | 0.635 |   26 | All 15 signals fit with PC3/RST on pin 8                                |
+| C8T6        | LQFP48  | 7 × 7     | 0.5   |   46 | Keep the 14 non-reset signals and move RST to PA21 on pin 7             |
+| R8T6        | LQFP64M | 10 × 10   | 0.5   |   60 | Same signal choices as C8T6 with RST on PA21 pin 7                      |
+
+The 14 non-reset signals use PA1–7, PB3/4, PB9/10 and PC17–19.
+Count each joined lead once. Check the [SDK link routes](#two-independent-ports),
+[payload examples](#g8r6-package-and-payload) and
+[reset option readback](startup.md#reset-and-debug-access) separately.
+The SDK reset option controls an existing RST input. It cannot establish
+whether the package exposes one. In particular, QFN28 keeps USART3
+on pins 14/15 but cannot support the fixture's external reset sink.
+
 ## Smaller package
 
 The F7P6 offers 18 GPIO and three serial ports. It exposes USART2 on
 PA2/3 (8/9), lacks PB3/4 and spends PC18/19 (19/20) on debug. A
 possible second port uses USART4 on PC16/17 (17/18), internally paired
-with PC11/10. Check the [remap and boot caveats](quirks.md) and DMA
-requests before relying on that combination (DS0 selection table,
-§2.1–2.3). The SDK dual DMA example needs the G8R6 pin set.
+with PC11/10. [DMA1 channels 1 and 8](dma.md) avoid the USART2
+requests, but this route consumes the [BOOT strap](quirks.md) and
+still needs alternatives for buzzer PWM and diagnostic TX (DS0
+selection table, §§2.1–2.3). The SDK dual DMA example needs the G8R6 pin set.
 
 ## Training one end per cable
 
