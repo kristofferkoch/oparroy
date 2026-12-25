@@ -17,6 +17,46 @@ uv run python -m design.x035_usb --netlist >build/ac-tps.net
 uv run python -m design.x035_usb >build/usb.json
 ```
 
+## Sources during a cut
+
+An off switch does not isolate the pads. The
+[board readback](../tests/test_x035_integrated.py) finds these paths on
+the [integrated board](scan-dvi.md#default-off-layout). Use its TX indices
+only with the matching header. A high select joins 4 to 1 on the
+[3157](../datasheets/SN74LVC1G3157/notes/umw.md).
+
+- **T0 watchdog.** TX 53 high with TX 79 low enables WD_DEFEAT while
+  requesting T0 off. Permanent 3V3 reaches U50.22 (PB7) through R110
+  (470 Ω) and U58. With 3.3 V and an ideal switch, grounding this pad
+  would draw 7.0 mA. This is a source-strength estimate. Actual clamp
+  current and residual 3V3N require measurement.
+- **Pot inputs.** TX 55, 50, 102 and 103 select filtered U39 PWM for
+  T1, T3, T5 and T7 respectively. A high output sees 10 kΩ before
+  the mux and 1 kΩ after it. The 100 nF filter sits after the 10 kΩ
+  and can still drive MCU pin 10 through the mux and 1 kΩ after PWM
+  stops. Return to the local wiper while the target is powered.
+- **UART monitor.** With OE high, R13–R15 pull the address to zero.
+  U10, U11 and U13 then connect U39.16 directly to U50.25. U128 only
+  inhibits the programmer. Keep U39.16 an input with no pull-up,
+  including during recovery, and verify its reset bias on hardware.
+
+OE high disables the outputs without erasing the latch. Keep OE high
+through a fresh all-zero COMMIT and verify the serial echo before
+enabling. An echo alone cannot prove that COMMIT reached each latch.
+The [command check](../design/x035_tps.py) treats each re-enable as a
+fresh start. Require a powered, independently qualified tile before
+asserting either override. Clear it in a separate commit, verify the
+mux has released and then cut. A shared edge cannot enforce that order.
+Run `uv run pytest -q tests/test_x035_usb.py` for these transitions.
+
+This command check provides no hardware interlock on asynchronous
+power loss. Follow [programmer disarm](ci-program.md#attach-sequence),
+clear segment fault drives and check both [live neighbours](ci-bringup.md#decisions-before-ordering).
+Scope the target rail and pad together through RUN and OE changes,
+including a charged PWM filter. Qualify the
+[disconnected pad limits](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
+before exercising live cuts.
+
 ## DC estimate
 
 The [screen](../design/x035_usb.py) counts fitted 3V3 consumers

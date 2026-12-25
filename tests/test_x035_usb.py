@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("pcbnew")
 from design.ci_restart import capacitance
 from design.ci_tiles import MEASUREMENT_TILE
-from design.x035_tps import capture
+from design.x035_tps import capture, check_override_step
 from design.x035_usb import budget, inventory, plug
 from oparroy.dsl import KiCadLibraries, raise_on_errors, solve
 
@@ -151,3 +151,30 @@ def test_power_masks(tps: Circuit, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tps.parts["XidlePower0"], "dnp", True)
     with pytest.raises(AssertionError):
         _power_masks(tps, indices)
+
+
+@pytest.mark.parametrize("tile", [0, 1, 3, 5, 7])
+def test_override_steps(tile: int) -> None:
+    override = "T0/WD_DEFEAT" if tile == 0 else f"T{tile}/POT_SEL"
+    power = {f"T{tile}/POWER_ON"}
+    active = power | {override}
+    off: set[str] = set()
+    good = {tile}
+    off_tiles: set[int] = set()
+    check_override_step(None, off, power_good=off_tiles)
+    check_override_step(off, power, power_good=off_tiles)
+    check_override_step(power, active, power_good=good)
+    check_override_step(active, power, power_good=good)
+    check_override_step(power, off, power_good=good)
+    for stale in (power, active, {override}):
+        with pytest.raises(ValueError, match="all-zero"):
+            check_override_step(None, stale, power_good=good)
+    with pytest.raises(ValueError, match="disconnect"):
+        check_override_step(active, off, power_good=good)
+    for before, after, rails in (
+        (off, active, good),
+        (power, {override}, good),
+        (power, active, set(range(8)) - good),
+    ):
+        with pytest.raises(ValueError, match="qualified"):
+            check_override_step(before, after, power_good=rails)
