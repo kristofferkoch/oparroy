@@ -143,6 +143,13 @@ Differential reception still needs bounded common-mode voltage.
   or hangs off a node's local bus; noise/grounding interaction with
   the ring wiring.
 
+- **Capacitive keys on the X035 node.** Prototype two insulated copper
+  electrodes on the [free TKEY inputs](datasheets/CH32X035/notes/shared-pads.md#g8r6-touch-candidates).
+  Keep traces short and away from switched lines. Compare touched and
+  idle readings through the intended cover with both links busy, LEDs
+  switching and buzzer active. Check drift, false triggers and pot error
+  before considering a third key.
+
 ## Firmware library
 
 - **Static-extent `Span<T, N>`** (std::span's fixed-extent form) for
