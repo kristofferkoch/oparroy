@@ -4,6 +4,7 @@ import pytest
 
 from oparroy.dsl import (
     KiCadLibraries,
+    Tier,
     annotate,
     apply_annotation,
     raise_on_errors,
@@ -13,6 +14,7 @@ from oparroy.dsl import (
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import emc  # noqa: E402
 from design import x035_damp  # noqa: E402
+from design.ci_quote import source_for  # noqa: E402
 
 
 def test_scan_forks(kicad_libs: KiCadLibraries) -> None:
@@ -41,6 +43,9 @@ def test_scan_forks(kicad_libs: KiCadLibraries) -> None:
             assert resistor.value == ("68" if i else "33")
             assert resistor.footprint == "Resistor_SMD:R_0603_1608Metric"
             assert not resistor.dnp
+            order = source_for(str(resistor.value), resistor.footprint)
+            assert order.lcsc == ("C27592" if i else "C23140")
+            assert order.tier == (Tier.EXTENDED if i else Tier.BASIC)
 
 
 def test_damping_return_scope() -> None:

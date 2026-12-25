@@ -4,6 +4,7 @@ from pathlib import Path
 
 from design import x035_local, x035_program
 from design.bins import R0603
+from design.parts_db import R68
 from design.x035_core import X035Symbols
 from design.x035_tile import Pose
 from oparroy.dsl import Circuit, KiCadLibraries
@@ -39,7 +40,7 @@ def capture(libs: KiCadLibraries) -> Circuit:
         board.part(f"Y{offset}", R0603("33", a=board.nets[f"{net}_src"], b=trunk))
         for i in range(1, 1 + len(_ARMS)):
             arm = board.nets[f"{net}_{i}"]
-            board.part(f"Y{offset + i}", R0603("68", a=trunk, b=arm))
+            board.part(f"Y{offset + i}", R68("68", a=trunk, b=arm))
     return board
 
 

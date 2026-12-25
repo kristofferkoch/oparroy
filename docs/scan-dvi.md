@@ -174,8 +174,11 @@ R349–R352 put 68 Ω on the respective arms in the
 [fork table](#branch-damping-on-the-local-reset-board). Preserve
 the scan order and every serial and parallel assignment. Move OE
 and SDO at the source escape and jog SWIO/low2 to clear the COMMIT
-via near R352. The new parts use generic resistor bins. Bind both
-orders before quoting.
+via near R352. Fit two [C23140](https://jlcpcb.com/partdetail/C23140)
+(Basic) and eight [C27592](https://jlcpcb.com/partdetail/C27592)
+(Extended) per board. Both use UNI-ROYAL 0603 parts at ±1%, 100 mW.
+The [parts DB](../design/parts_db.py) counts Preferred as Extended.
+Check live stock and setup fees before ordering.
 
 ```sh
 python -m boards.ci.x035_damp_route build/damp
