@@ -109,6 +109,62 @@ input band. Evaluate branch damping if bench traces confirm these
 returns. Check device hold and setup separately before selecting parts.
 This replay only tests waveform integrity.
 
+## Branch damping on the local reset board
+
+Use the [local reset layout](ci-reset-bank.md#local-nfet-comparison)
+as a geometry trial. The sampled board SHA-256 is
+`adcbcfbf558197d5e47b653812ccbf390e93ac410c1a17d6d653d64d29c45b16`.
+Measure SRCLK from U39.29 and COMMIT from U39.32 with
+[scan_paths.measure](../boards/ci/scan_paths.py). Each net has three
+forks within 61 mm of planar travel from U39. Keep the connections
+between these forks direct. Insert an ideal resistor where each of
+the four outgoing arms leaves the cluster. The eight resistors share
+one value. Each sits before the first half-capacitance of its outgoing
+[ladder](../boards/ci/scan_si.py) section. Coordinates give fork
+centres in mm. These are electrical split points, not land positions.
+
+| Downstream receivers | SRCLK           | COMMIT           |
+| -------------------- | --------------- | ---------------- |
+| U17, U19, U22, U29   | F 98.80, 93.85  | B 108.35, 103.50 |
+| U23                  | B 107.30, 92.00 | B 110.30, 96.80  |
+| U18, U20, U24, U25   | B 113.40, 92.00 | B 110.30, 96.80  |
+| U21, U26, U27, U28   | B 113.40, 92.00 | B 111.45, 100.40 |
+
+Replay the [same 20 cases](#routed-replay) per row with
+[scan_drive.pulse and pair_metrics](../boards/ci/scan_drive.py) at
+250 ns period. Keep COMMIT idle high. Count a pair once if either net
+returns through any sampled threshold. Report maximum excursion beyond
+either rail and maximum required control delay minus parallel hold
+across all 20 cases. Treat timing on flagged waveforms as diagnostic.
+Lower required delay eases the hold constraint.
+
+| Drive (mA) | Source Ω (SRCLK / COMMIT) | Each arm Ω | Flags / 20 | Excursion mV (SRCLK / COMMIT) | Control requirement ns |
+| ---------- | ------------------------- | ---------- | ---------- | ----------------------------- | ---------------------- |
+| 2          | 82 / 91                   | 0          | 17         | 21.4 / 40.2                   | 22.25                  |
+| 12         | 82 / 91                   | 0          | 20         | 42.5 / 69.3                   | 16.05                  |
+| 12         | 0 / 0                     | 33         | 9          | 68.0 / 100.5                  | 8.00                   |
+| 12         | 0 / 0                     | 68         | 10         | 10.8 / 8.8                    | 8.75                   |
+| 12         | 33 / 33                   | 33         | 3          | 7.8 / 3.2                     | 9.28                   |
+| 12         | 33 / 33                   | 68         | 1          | 5.4 / 2.9                     | 11.45                  |
+| 2          | 0 / 0                     | 33         | 11         | 6.9 / 2.9                     | 14.25                  |
+| 2          | 0 / 0                     | 68         | 2          | 3.9 / 2.9                     | 15.60                  |
+
+Take 33 Ω at both sources and 68 Ω per arm into placement review.
+The single flagged case at 12 mA uses 8 pF loads, zero GPIO capacitance,
+the flat tail and a 1.875 ns command. U21.1 returns once on each COMMIT
+edge. Halving maximum section length and step from 10 mm and 25 ps
+to 5 mm and 12.5 ps removes both flags on this COMMIT replay. Treat
+that case as unresolved. The finer run covers only this one waveform.
+Compare 33 Ω arms if control hold dominates.
+
+Compare branch lands against the two source lands before the next
+route. The arm trial adds eight sites, seven at back-side forks.
+Check front-side escapes, vias, return paths and assembly tier before
+adopting it. Recheck both shift and control hold on the new copper.
+The trial leaves serial timing, pad slew, coupling, package effects
+and silicon minimum delays open. Slowing the scan rate alone leaves
+the [same-edge hold requirement](scan-pairs.md#method) unchanged.
+
 ## Reproduction
 
 Use the [centre-fed board and HC165 model](scan-pairs.md#replay).
