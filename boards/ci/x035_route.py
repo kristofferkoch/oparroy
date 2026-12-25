@@ -140,8 +140,11 @@ def route(
     if ac:
         _buffers(board, refs)
     for key, (_, _, angle) in x035_full.RETURN_SITES.items():
-        if ac and key in {"ViaC23", "ViaC34", "ViaC35", "ViaC38"}:
-            # Use the general plane escape search at the displaced sites.
+        if key in (extra_returns or {}) or (
+            ac and key in {"ViaC23", "ViaC34", "ViaC35", "ViaC38"}
+        ):
+            # Custom drops below replace the standard offsets. Other displaced
+            # AC sites use the general plane escape search.
             continue
         offset = {0.0: (0, 1), 90.0: (1, 0), 180.0: (0, -1), 270.0: (-1, 0)}[angle]
         a, b = {
