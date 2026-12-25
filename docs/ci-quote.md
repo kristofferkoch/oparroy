@@ -38,6 +38,34 @@ Confirm the stackup with the fab.
   quote time. The SMD headers follow the parts DB's hand-fit policy even
   though the CI board places them on top.
 
+## Integrated X035 quote
+
+Use the [default-off layout](scan-dvi.md#default-off-layout) with its
+paired KiCad project. Select the integrated population explicitly.
+
+```sh
+uv run python -m design.ci_quote --integrated --board build/integrated/ac-integrated.kicad_pcb build/quote
+```
+
+The exporter checks the pads, values, footprints and DNP flags against
+the capture. Each AC network uses its [own orders](../design/x035_ac_parts.py).
+The 36 AC BAT54S positions use C7420333. Keep the eight watchdog BAT54S
+positions on C369929 even though the package and marking match.
+
+On `5d0b4e42716d`, the quote has 836 top placements in 50 BOM lines.
+Eleven order codes need assembly tier confirmation. The 2683 front
+openings pass the [stencil screen](#stencil-and-plated-slot-screen)
+on 100 and 120 µm foil. At 150 µm all 56 U39 perimeter openings miss.
+R267 has one BOM and one CPL entry at (81, −146) mm, 180°. Its four
+0.80 × 0.35 mm flashes register on copper, mask and paste at X 80.175
+and 81.825 mm, Y −145.725 and −146.275 mm. The nominal mask web is
+0.20 mm. The [split termination checks](#r234-assembly) still apply.
+
+The plated drill plot contains eight [potentiometer slots](#x035-potentiometer-slots)
+and four J2 slots. The latter use a 0.60 mm tool with two 0.60 mm
+and two 1.10 mm travels. Keep fab acceptance and the supplier's edited
+stencil open. Repeat the export after rerouting.
+
 ## R234 assembly
 
 R234 uses one [Hottech RI0603LR082FT](https://www.lcsc.com/product-detail/C56322953.html)
