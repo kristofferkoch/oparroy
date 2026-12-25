@@ -1,6 +1,10 @@
 #pragma once
 
+#include "../lib/array.hpp"
+#include "duplex.hpp"
 #include "register_model.hpp"
+
+#include <cstdint>
 
 namespace x035 {
 
@@ -33,51 +37,51 @@ template <Port Side, uint16_t Count> class UsartDmaModel {
 
 public:
     UsartDmaModel(Dma& dma, Usart& port, Buffers<Count>& buffers)
-        : m_dma(dma), m_port(port), m_buffers(buffers) {
-        RegisterModel::inject(m_port, tx_empty | tx_complete);
+        : m_dma(&dma), m_port(&port), m_buffers(&buffers) {
+        RegisterModel::inject(*m_port, tx_empty | tx_complete);
     }
 
     void receive(uint8_t byte) {
-        if ((m_port.ctlr1 & 0x2004u) != 0x2004u) {
+        if ((m_port->ctlr1 & 0x2004u) != 0x2004u) {
             return;
         }
-        if ((m_port.statr.read() & rx_not_empty) != 0) {
+        if ((m_port->statr.read() & rx_not_empty) != 0) {
             status(overrun, 0);
             return;
         }
-        m_port.datar = byte;
+        m_port->datar = byte;
         status(rx_not_empty, 0);
     }
 
     [[nodiscard]] bool service_rx() {
-        auto& channel = m_dma.channels[Map::rx];
-        if ((m_port.ctlr1 & 0x2004u) != 0x2004u || (m_port.ctlr3 & 0x40u) == 0 ||
-            (m_port.statr.read() & rx_not_empty) == 0 ||
-            !configured(channel, m_buffers.incoming, 0x81u)) {
+        auto& channel = m_dma->channels[Map::rx];
+        if ((m_port->ctlr1 & 0x2004u) != 0x2004u || (m_port->ctlr3 & 0x40u) == 0 ||
+            (m_port->statr.read() & rx_not_empty) == 0 ||
+            !configured(channel, m_buffers->incoming, 0x81u)) {
             return false;
         }
-        m_buffers.incoming[Count - channel.cntr] = static_cast<uint8_t>(m_port.datar);
+        m_buffers->incoming[Count - channel.cntr] = static_cast<uint8_t>(m_port->datar);
         status(0, rx_not_empty);
         advance(channel, Map::rx);
         return true;
     }
 
     [[nodiscard]] bool service_tx() {
-        auto& channel = m_dma.channels[Map::tx];
-        if ((m_port.ctlr1 & 0x2008u) != 0x2008u || (m_port.ctlr3 & 0x80u) == 0 ||
-            (m_port.statr.read() & tx_empty) == 0 ||
-            !configured(channel, m_buffers.outgoing, 0x91u)) {
+        auto& channel = m_dma->channels[Map::tx];
+        if ((m_port->ctlr1 & 0x2008u) != 0x2008u || (m_port->ctlr3 & 0x80u) == 0 ||
+            (m_port->statr.read() & tx_empty) == 0 ||
+            !configured(channel, m_buffers->outgoing, 0x91u)) {
             return false;
         }
-        m_tx_data = m_buffers.outgoing[Count - channel.cntr];
+        m_tx_data = m_buffers->outgoing[Count - channel.cntr];
         status(0, tx_empty | tx_complete);
         advance(channel, Map::tx);
         return true;
     }
 
     [[nodiscard]] bool start_character() {
-        if (m_shifting || (m_port.ctlr1 & 0x2008u) != 0x2008u ||
-            (m_port.statr.read() & tx_empty) != 0) {
+        if (m_shifting || (m_port->ctlr1 & 0x2008u) != 0x2008u ||
+            (m_port->statr.read() & tx_empty) != 0) {
             return false;
         }
         m_tx_shift = m_tx_data;
@@ -87,12 +91,12 @@ public:
     }
 
     [[nodiscard]] bool finish_stop_bit(uint8_t& byte) {
-        if (!m_shifting || (m_port.ctlr1 & 0x2008u) != 0x2008u) {
+        if (!m_shifting || (m_port->ctlr1 & 0x2008u) != 0x2008u) {
             return false;
         }
         byte = m_tx_shift;
         m_shifting = false;
-        if ((m_port.statr.read() & tx_empty) != 0) {
+        if ((m_port->statr.read() & tx_empty) != 0) {
             status(tx_complete, 0);
         }
         return true;
@@ -110,17 +114,18 @@ private:
         const uint32_t remaining = channel.cntr - 1u;
         channel.cntr = remaining;
         if (remaining == 0) {
-            m_dma.intfr = m_dma.intfr | (3u << (4u * index));
+            m_dma->intfr = m_dma->intfr | (3u << (4u * index));
         }
     }
 
     void status(uint16_t set, uint16_t clear) {
-        RegisterModel::inject(m_port, static_cast<uint16_t>((m_port.statr.read() & ~clear) | set));
+        RegisterModel::inject(*m_port,
+                              static_cast<uint16_t>((m_port->statr.read() & ~clear) | set));
     }
 
-    Dma& m_dma;
-    Usart& m_port;
-    Buffers<Count>& m_buffers;
+    Dma* m_dma;
+    Usart* m_port;
+    Buffers<Count>* m_buffers;
     uint8_t m_tx_data = 0;
     uint8_t m_tx_shift = 0;
     bool m_shifting = false;
