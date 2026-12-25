@@ -51,13 +51,20 @@ with `on_chip<Port::Left>` or `on_chip<Port::Right>`, then arm both
 with their respective ticks per bit before launching either. Each
 side uses the same fixed byte count in both directions.
 
-Keep the expected peer bytes separate from DMA storage. Call
-`finish(expected)` once per side at an externally scheduled quiet
-boundary. It stops requests, checks residual counts, flags and the
-final stop bit, then compares received bytes. Scope exit also aborts
-an unfinished transfer. Reset before another trial. The host models
-register values only. Hardware must establish timing, error retention
-through DMA reads, shutdown latency, electrical margins and throughput.
+Keep the expected peer bytes separate from DMA storage. Poll
+`transfer_complete()` for both DMA counts and wire completion.
+Call `finish(expected)` once per side at an externally scheduled quiet
+boundary or to abort at the deadline. It stops requests, checks
+residual counts, flags and the final stop bit, then compares received
+bytes. Scope exit also aborts an unfinished transfer. Use a fresh
+`Trial` for each block and recover a faulted port before rearming it.
+
+The duplex host suite steps byte arrivals, DMA grants and stop bits
+independently. It runs two blocks on the same pair of USARTs, delays
+left RX DMA to cause an overrun and checks that the right port still
+receives both bytes. It holds the final right stop bit past DMA
+completion. Hardware must establish timing, error retention through
+DMA reads, shutdown latency, electrical margins and throughput.
 
 ## Crossed loopback on an isolated G8R6
 
