@@ -85,7 +85,9 @@ def flashes(artwork: str) -> Iterator[tuple[str, Aperture]]:
             raise ValueError(f"Unsupported paste operation {line}")
 
 
-def stencil_review(artwork: str, expected: Counter[str]) -> list[str]:
+def stencil_review(
+    artwork: str, expected: Counter[str], *, detail: tuple[str, ...] = ()
+) -> list[str]:
     """Check staged counts and report release risks on three trial foils."""
     counts = Counter(flashes(artwork))
     observed: Counter[str] = Counter()
@@ -110,7 +112,7 @@ def stencil_review(artwork: str, expected: Counter[str]) -> list[str]:
             issue = area < _MIN_AREA or aspect <= _MIN_ASPECT
             if issue:
                 flagged += count
-            if issue or ref in {"U28", "R234"}:
+            if issue or ref in detail:
                 details.append(
                     f"  {'CHECK ' if issue else ''}{ref} {count} x "
                     f"{shape.width:.3f} by {shape.length:.3f} mm R{shape.radius:g} "
@@ -176,6 +178,11 @@ def legend_review(board: pcbnew.BOARD) -> list[str]:
 def fabrication_review(board: Path, plots: Path) -> list[str]:
     """Compare both paste layers with the board after assembly exclusions."""
     staged = pcbnew.LoadBoard(str(board))
+    detail = tuple(
+        fp.GetReference()
+        for fp in staged.GetFootprints()
+        if fp.GetValue() in {"RP2040", "R082"}
+    )
     report = slot_review(staged) + legend_review(staged)
     for layer, name in (
         (pcbnew.F_Paste, "ci-F_Paste.gtp"),
@@ -187,7 +194,7 @@ def fabrication_review(board: Path, plots: Path) -> list[str]:
             for pad in fp.Pads()
             if pad.IsOnLayer(layer)
         )
-        lines = stencil_review((plots / name).read_text(), expected)
+        lines = stencil_review((plots / name).read_text(), expected, detail=detail)
         if expected:
             report.extend([name, *lines])
     return report

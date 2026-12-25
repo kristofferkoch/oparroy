@@ -1,15 +1,18 @@
 """Read the power frame and damping network back from the routed fixture."""
 
+import csv
 import json
 import re
 import shutil
 import subprocess
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import measurement, x035_integrated_route  # noqa: E402
+from design import ci_quote  # noqa: E402
 
 type Parts = dict[str, pcbnew.FOOTPRINT]
 
@@ -209,6 +212,33 @@ def check_population(path: Path) -> None:
         _front(board, mapping)
 
 
+def _check_quote(out: Path) -> None:
+    with (out / "bom.csv").open() as stream:
+        orders = {
+            ref: row["LCSC Part #"]
+            for row in csv.DictReader(stream)
+            for ref in row["Designator"].split(",")
+        }
+    # Equal markings and packages, distinct order records.
+    assert orders["D5"] == "C7420333"
+    assert orders["D23"] == "C369929"
+    assert orders["R267"] == "C56322953"
+    assert orders["U135"] == "C2149796"
+    with (out / "cpl.csv").open() as stream:
+        positions = list(csv.DictReader(stream))
+    assert sorted(orders) == sorted(row["Designator"] for row in positions)
+    assert all(row["Layer"] == "Top" for row in positions)
+    with ZipFile(out / "quote-only.zip") as archive:
+        for name in ("ci-F_Cu.gtl", "ci-F_Mask.gts", "ci-F_Paste.gtp"):
+            plot = archive.read(name)
+            for x in (80175000, 81825000):
+                for y in (145725000, 146275000):
+                    assert f"X{x}Y-{y}D03*".encode() in plot
+    review = (out / "review.txt").read_text()
+    assert "R267 4 x 0.350 by 0.800 mm" in review
+    assert "U39 56 x 0.200 by 0.875 mm" in review
+
+
 def test_integrated(tmp_path: Path) -> None:
     path = x035_integrated_route.generate(tmp_path)
     check_population(path)
@@ -222,3 +252,11 @@ def test_integrated(tmp_path: Path) -> None:
     result = json.loads(report.read_text())
     assert not result["violations"]
     assert not result["unconnected_items"]
+    out = tmp_path / "quote"
+    ci_quote.quote(path, out, integrated=True)
+    _check_quote(out)
+    # Reject a package with a substituted TVS value before export.
+    board = pcbnew.LoadBoard(str(path))
+    board.FindFootprintByReference("D1").SetValue("BAT54S")
+    with pytest.raises(ValueError, match="D1 differs from SUP/AC/D1"):
+        ci_quote.integrated_parts(board)
