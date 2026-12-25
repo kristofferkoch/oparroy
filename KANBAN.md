@@ -220,6 +220,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   perimeter and foil thickness) for SUP/U1 and T6/FI1/RSH against the chosen assembly process.
   **Blocked by:** — · **Unblocks:** T10c
 - **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
+  Start with the [eight-tile comparison](docs/x035-switch.md#eight-tile-power-comparison).
+  Trial TPS22919 with 10 kΩ ON pulls and local 1 µF input bypasses.
+  Check QOD ground currents and keep TPS22917 as the slower fallback.
   Resolve all-on startup before USB enumeration and during RUN reset.
   Check simultaneous restart on OE release during a cut. Decide
   hardware default-off, pull polarity, zero word and controlled discharge

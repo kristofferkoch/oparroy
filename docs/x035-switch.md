@@ -78,3 +78,124 @@ VIN removal and a slowly collapsing source while the tile remains
 charged. Include each powered cable neighbour and probe. Do not
 credit the internal QOD when VIN is gone or use the reverse leakage
 limit to justify leaving a signal driven through power-off.
+
+## Eight-tile power comparison
+
+Prototype **TPS22919DCKR with a 10 kΩ ON pull-down and local 1 µF
+input bypass per tile**. This costs eight more placements in total.
+Keep the adjustable switch as a fallback for excessive inrush.
+The [comparison](../design/x035_power_trial.py) leaves copper and
+the production DSL unchanged. Reproduce all 39 ngspice cases with
+`uv run python -m design.x035_power_trial >build/power.json`.
+
+### Hardware and default state
+
+Replace each QPW and RPW one for one. Wire the
+[fixed-slew DCK](../datasheets/TPS22919/notes/facts.md) pin 1 to 3V3,
+2 to ground, 3 to its existing 595 PWR output with 10 kΩ to ground.
+Leave 4 open and short 5 to 6. Feed the existing switched bank from
+6, upstream of the T6 shunt. Place the new 1 µF from 1 to 2.
+Check the SC-70-6 land pattern. The nearest ViaC return capacitors
+are 7.2–18.7 mm from the pass FET centres in the local placement
+and serve other loops. Budget dedicated parts. Removing the extra
+bulk in the lumped model cannot establish local bypass quality.
+
+Use active-high enables. A zero latch and floating outputs both
+request off. At a hypothetical 10 µA sourced leakage, 47 kΩ
+would give 470 mV versus a 350 mV low limit. With 10 kΩ at +5%
+the estimate is 105 mV. Ignore any helpful smart pull. Check
+[actual 595 leakage](../datasheets/74HC595/notes/facts.md#parallel-drive)
+and ON voltage throughout ramp and RUN. The 6 V leakage row does
+not guarantee start-up behaviour at partial supply. Verify loaded
+high, edge excursions and OE sequencing before changing the map.
+Disable scan, clear all enables and verify echo before driving OE.
+Inhibit programmer and external drives before intentional cuts.
+A supervisor reset cuts all tiles once OE releases. A stale latch
+must never restart them. A hung supervisor still driving OE can
+leave power on.
+
+The zero-placement AO3401A alternative moves RPW to 3V3. This
+requests off only with floating or high outputs. It requires all
+eight power bits **high** before enabling the 595s. Test partial
+supply and gate tracking separately. A passive 220 Ω bleed adds
+15 mA per powered tile and contaminates current measurements.
+
+At JLCPCB on 2026-12-24 the 1–49 unit prices give USD 0.63 for
+eight [AO3401A](https://jlcpcb.com/partdetail/AO3401A/C15127),
+1.01 for eight [TPS22919](https://jlcpcb.com/partdetail/TexasInstruments-TPS22919DCKR/C2149796)
+or 2.92 for eight [TPS22917](https://jlcpcb.com/partdetail/TexasInstruments-TPS22917DBVR/C2681320).
+The two TI parts are Extended. Add passives, setup and placement fees.
+
+### Measured simulations
+
+Extract the [local capture](../design/x035_local.py) with 10 µF inlet,
+31.3 µF always-on, 10.3 µF per tile and 82 mΩ on T6. This supersedes
+the smaller standalone bank for this comparison. Add 20% on each
+tile for 12.36 µF. Keep the [inlet and LDO proxy](ci-supply.md#x035-plug-and-cut-cycle)
+at 4.5 V, 0.4 Ω, 500 mA and 1 ms plug ramp. Use 100 mA existing
+and 10 mA per active tile as resistances, plus each driven 10 kΩ
+pull. Model 321 µA independent injection per off tile, tapered
+near the main rail. No useful MCU load during cut.
+
+Start disabled. Begin eight ramps 5 ms apart at 15 ms. Cut at
+55 ms and sample the worst residual 1 µs before the first restart
+after 16 ms. Restart 5 ms apart unless specified. The windows
+start at effective switch edges, excluding command latency.
+Measure all tile voltages 4.99 ms after the last ramp begins.
+Compare against 3.2 V main and final tile floors and 100 mV off.
+
+| Candidate                                  | Extra placements | Residual mV | Minimum main V on restart | Lowest final tile V |
+| ------------------------------------------ | ---------------: | ----------: | ------------------------: | ------------------: |
+| PMOS pull-up, T6 cut alone, zero injection |                0 |        3280 |                     3.282 |               3.280 |
+| PMOS pull-up + 220 Ω permanent bleed       |                8 |        79.6 |                     2.450 |               3.266 |
+| Same + 68 Ω supply series resistor         |               16 |        76.5 |                     3.274 |               2.161 |
+| TPS22919, 24 Ω internal discharge          |                8 |         7.7 |                     3.279 |               3.280 |
+| TPS22919 + 100 Ω in series with QOD        |               16 |        39.9 |                     3.279 |               3.280 |
+| TPS22917, 1 nF, 150 Ω internal discharge   |               16 |        48.8 |                     3.279 |               3.279 |
+
+The first row fails to power-cycle. Even its first staggered startup
+pulls the main rail to 2.438 V. PMOS cases use a 100 ns conductance
+ramp and 85 mΩ. Large hard-switch peaks depend on omitted inductance
+and transistor saturation. Use the results to identify charge sharing.
+
+Ramp a voltage ceiling at 2.7 mV/µs through 90 mΩ for TPS22919
+and 2300/900 mV/µs through 160 mΩ for TPS22917. Limit the ceiling
+to available rail voltage and debit all forward current from that
+rail. Neither proxy captures reverse conduction, switch UVLO,
+actual discharge delay, overload or regulator loop dynamics.
+Changing the transient step from 10 to 2 µs moves the restart
+minimum by under 3 mV for fixed, timed, pull_bleed, fixed_heavy_all
+and fixed_double_all.
+
+### Limits and first power
+
+- **Start one at a time.** TPS22919 staged peaks are 43.3 mA per
+  switch and 226 mA at the source. Starting together reaches 457 mA.
+  At 250 mA existing, 1 Ω loop, half bulk and 100 mΩ ESR the main
+  minimum is 3.264 V staged and 2.459 V together. TPS22917 gives
+  3.264 and 2.579 V. Require measured recovery before advancing.
+  Keep 5 ms as a trial interval only. Especially with larger CT,
+  account for delay before the ramp and check the actual tile rail.
+- **Test fast parts.** TPS22919 at 3.2 mV/µs reaches 49.4 mA on
+  one branch. Twice nominal slew reaches 76.6 mA. A 20 mA tile at
+  typical slew reaches 53.1 mA. Both exceed the provisional 50 mA
+  goal. TPS22917 at 2.2 nF gives 24.3 mA in the slew calculation
+  model. No trial establishes a guaranteed start current.
+- **Check shutdown loops.** A 3 ms active cut leaves 7.9 mV fixed
+  versus 690 mV timed. At 300 Ω the timed part misses even 16 ms
+  (139 mV). For the fixed part at 48 Ω and 2 mA feed the 16 ms
+  result is 96 mV. Measure injection and off time on every tile.
+  At 24 Ω, eight local QOD paths initially sum to 1.09 A during
+  forced shutdown. This is local capacitor discharge, separate from
+  USB current. Probe ground bounce and reverse shunt voltage. Adding
+  100 Ω per QOD drops the sum to 212 mA but leaves 124 mV at
+  1 mA feed. Keep the direct connection for the first trial.
+- **Qualify the source separately.** Cold peak is 328 mA at 1 ms,
+  133 mA at 10 ms and source-limited at 100 µs. With a hypothetical
+  100 mA ceiling up to 14 ms, 100 mA of existing loads leaves only
+  2.936 V before enabling tiles. At 75 mA it reaches 3.293 V.
+  Raising the ceiling to 500 mA then permits staged startup in the
+  model. This timing tests headroom only. Require actual source
+  permission and rail stability. Check inlet charge, measured idle
+  draw, thermal headroom, partial supplies, live neighbours and
+  supervisor-only recovery before ordering.
