@@ -213,3 +213,22 @@ selection while the peripheral outputs are disabled, clear bits 5:4
 and 0 via CLR, then write the selected bits via SET. The two writes
 are individually atomic (DS §2.1.2 and §2.19.6.3). The SDK address map
 and pad offsets linked above agree.
+
+## UART monitor pad
+
+GPIO13 (pad 16) has PADS_BANK0 offset `0x38`. OD (bit 7, reset 0)
+disables output even when a peripheral requests it. IE (bit 6, reset
+1) enables the input. PUE (bit 3, reset 0) and PDE (bit 2, reset 1)
+control the pulls independently (DS §2.19.6.3, Table 341).
+
+The Pico SDK 2.2.0 [GPIO13 definitions](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2040/hardware_regs/include/hardware/regs/pads_bank0.h)
+agree on these offsets, masks and resets. Its
+[gpio_set_function](https://github.com/raspberrypi/pico-sdk/blob/2.2.0/src/rp2_common/hardware_gpio/gpio.c)
+sets IE and **clears OD** before selecting the function. A pin mux
+helper that does this would undo a receive-only pad configuration.
+`gpio_set_pulls` touches only PUE and PDE.
+
+The full reset byte is `0x56`, including DRIVE = 1, SCHMITT = 1 and
+SLEWFAST = 0 (DS §2.19.6.3, Table 341 and the SDK's
+`PADS_BANK0_GPIO13_RESET`). Writing `0xd6` in one normal register
+access keeps those defaults and sets OD.
