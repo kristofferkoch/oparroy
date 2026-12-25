@@ -117,6 +117,45 @@ def _masks(parts: Parts, indices: list[int]) -> None:
             assert enabled == (set() if disabled else expected), (mask, disabled)
 
 
+def _cut_paths(parts: Parts, tx: str) -> None:
+    """Bind the five override hazards and the always-selected UART to copper."""
+    sup = _pins(parts["SUP/U1"], "RP2040")
+    outputs = _controls(parts)
+    for i, gpio in ((0, None), (1, 17), (3, 18), (5, 27), (7, 28)):
+        tile = f"T{i}"
+        core = _pins(parts[f"{tile}/CORE/U1"], "CH32X035G8R6")
+        assert core[6] == f"{tile}/3V3N"
+        path = f"{tile}/FI1/"
+        if gpio is None:
+            gate, pull = "T0/WD_DEFEAT", "WD_DEFEAT"
+            mux = _pins(parts[path + "SWWD"], "74LVC1G3157")
+            assert mux[4] == core[22] == "T0/sel"
+            assert mux[3] == ""
+            assert _pins(parts[path + "RWD"], "470") == {1: mux[1], 2: "3V3"}
+        else:
+            gate, pull = f"{tile}/POT_SEL", f"POT_SEL{i}"
+            mux = _pins(parts[path + "SWPOT"], "74LVC1G3157")
+            assert _pins(parts[path + "RPF"], "10k") == {1: sup[gpio], 2: mux[1]}
+            assert _pins(parts[path + "CPF"], "100n") == {1: mux[1], 2: "GND"}
+            assert _pins(parts[f"{tile}/RSP"], "1k") == {1: mux[4], 2: core[10]}
+            assert mux[3] == f"{tile}/pot_w#a"
+        assert (mux[2], mux[5], mux[6]) == ("GND", "3V3", gate)
+        assert _pins(parts[f"PLANE/R_{pull}"], "47k") == {1: gate, 2: "GND"}
+        bit = 103 - outputs.index(gate)
+        name = gate.lower().replace("/", "_")
+        assert f"unsigned {name} = {bit}U;" in tx
+
+    wire = sup[16]
+    for index, level in ((1, 2), (2, 1), (4, 0)):
+        mux = _pins(parts[f"DBG/SW{index}"], "74LVC1G3157")
+        address = f"swio_a{level}"
+        assert address in outputs
+        assert (mux[4], mux[5], mux[6]) == (wire, "3V3", address)
+        assert _pins(parts[f"PLANE/R_SWIO_A{level}"], "47k") == {1: address, 2: "GND"}
+        wire = mux[3]
+    assert wire == _pins(parts["T0/CORE/U1"], "CH32X035G8R6")[25]
+
+
 def check_population(path: Path) -> None:
     """Validate a saved board with its adjacent placement map and header."""
     folder = path.parent
@@ -145,6 +184,15 @@ def check_population(path: Path) -> None:
     indices = [
         int(re.findall(rf"unsigned t{i}_power_on = (\d+)U;", tx)[0]) for i in range(8)
     ]
+    _cut_paths(parts, tx)
+    with pytest.raises(AssertionError):
+        _cut_paths(parts, tx.replace("t0_wd_defeat", "other"))
+    uart = parts["DBG/SW1"].FindPadByNumber("3")
+    saved = uart.GetNet()
+    uart.SetNet(board.FindNet("GND"))
+    with pytest.raises(AssertionError):
+        _cut_paths(parts, tx)
+    uart.SetNet(saved)
     _masks(parts, indices)
     with pytest.raises(AssertionError):
         _masks(parts, indices[::-1])

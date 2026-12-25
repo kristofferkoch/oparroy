@@ -103,3 +103,27 @@ def switched(
         board.part(f"Xsink{i}", SmallSink(g=n[gate], s=n["GND"], d=n[drain]))
         board.part(f"XidleSink{i}", R0603("10k", a=n[gate], b=n["GND"]))
     return board
+
+
+def check_override_step(
+    before: set[str] | None, after: set[str], *, power_good: set[int]
+) -> None:
+    """Check one enabled latch transition for watchdog and pot source hazards.
+
+    Use asserted scan net names. Pass None after any OE disable, even if
+    the storage latch retained a known value. Qualify power independently
+    before the edge. This screens commands, not asynchronous brownouts.
+    """
+    if before is None:
+        if after:
+            raise ValueError("enable only after committing an all-zero frame")
+        return
+    for i in (0, 1, 3, 5, 7):
+        override = "T0/WD_DEFEAT" if i == 0 else f"T{i}/POT_SEL"
+        enable = f"T{i}/POWER_ON"
+        if override in before and enable not in after:
+            raise ValueError(f"disconnect {override} before cutting power")
+        if override in after and (
+            enable not in before or enable not in after or i not in power_good
+        ):
+            raise ValueError(f"{override} requires stable, qualified power")
