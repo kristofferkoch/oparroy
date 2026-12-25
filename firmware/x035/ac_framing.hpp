@@ -33,12 +33,12 @@ private:
 enum class SyncBoundary : uint8_t { AfterMark, Aligned };
 
 namespace detail {
-inline constexpr uint8_t invalid_symbol = 0xffu;
-[[nodiscard]] uint8_t decode_symbol(uint8_t symbol);
+    inline constexpr uint8_t invalid_symbol = 0xffu;
+    [[nodiscard]] uint8_t decode_symbol(uint8_t symbol);
 
-[[nodiscard]] constexpr unsigned low_mask(unsigned bits) {
-    return (1u << bits) - 1u;
-}
+    [[nodiscard]] constexpr unsigned low_mask(unsigned bits) {
+        return (1u << bits) - 1u;
+    }
 } // namespace detail
 
 template <std::size_t Capacity, uint32_t TimeoutTicks> class Receiver {
