@@ -208,3 +208,72 @@ transitions before adding more capacitors. The return check exits 1.
 Use this as a placement comparison only. The trial adds 1.8 µF to the
 always-on rail. Include that charge in the USB startup budget before
 carrying any sites into a new capture. Retain the control as the default.
+
+### Integrated reset routes without extra parts
+
+Keep the [5 mm screen](ci-layout.md#single-ended-return-paths) on the
+[default-off fixture](scan-dvi.md#default-off-layout). The rule estimates
+where return current can change planes. It cannot tell whether a gate
+switches or PC3 sees a valid reset pulse. A slow command rate still
+allows a fast driven edge. Prioritize the long 595 gate traces and
+simultaneous transitions. Check the shorter PC3 lines for pickup when
+released and for discharge current on assertion.
+
+Move four existing front-side 100 nF parts. C161 stays near T1, C165
+serves T2, C166 serves the T3/T4 gate escapes, and C169 serves both
+sides of the T6 reset switch. Keep C160 at the flash. Reroute the
+T1/T2/T6/T7 drains and T2/T6 gates. The placement map, fitted input
+capacitance and serial order stay fixed.
+
+| Routed measurement | Original integrated | Revised |
+| --- | ---: | ---: |
+| Gate changes beyond 5 mm | 20 / 46 | 16 / 44 |
+| PC3 changes beyond 5 mm | 19 / 24 | 11 / 24 |
+| Longest transfer distance | 20.22 mm | 19.80 mm |
+| Total gate copper | 737.37 mm | 732.38 mm |
+| Total PC3 copper | 182.69 mm | 184.54 mm |
+
+Reject the alternate C161 position near T0. It leaves 26 misses but
+puts the T1 gate change 41.42 mm from the nearest eligible bypass.
+The selected board has no plane gaps. All 27 remaining misses serve
+reset. Even including fitted 1 µF parts across the same planes leaves
+27. The return screen still exits nonzero.
+
+Use the [vendor models](fdv-gates.md#models-and-replay) with the fitted
+gate loads. Sweep extra loop inductance at **every** signal via to test
+sensitivity. No conversion from millimetres to inductance is assumed.
+The nominal via model remains in all three runs.
+
+```sh
+board=build/integrated/ac-integrated.kicad_pcb
+for n in 0 2 5; do
+    python -m boards.ci.sink_gate "$board" hc.zip hc595.ibs --integrated --extra-via-nh "$n" >"fall-$n.csv"
+    python -m boards.ci.sink_gate "$board" hc.zip hc595.ibs --integrated --extra-via-nh "$n" --enable >"enable-$n.csv"
+done
+```
+
+Filter the nets column for RESET_ASSERT to retain single and shared
+package cases involving resets. A negative gate swing on release
+does not imply a reset on another tile. Use the
+[quiet output masks](x035-usb.md#u28-quiet-outputs) with the same flags
+to look for positive excursions on other gates.
+
+On board `4040b2e89869`, 88 cases per edge and inductance include a
+reset gate. The lowest enabled high at 100 ns is 2.913 V with nominal
+vias, 2.914 V with 2 nH added per barrel and 2.915 V with 5 nH.
+Driven lows settle below 1 mV by 100 ns. The minimum gate voltage
+falls from −0.968 to −1.206 and then −1.685 V.
+The last case drives T1, T2 and T7 together on U19.
+A separate 5 nH falling-edge stress sweep on the original integrated
+board fails to converge. Do not infer an upper bound.
+
+For U28 mask 7, the quiet T6 reset gate peaks at 0.345 V on driven
+release, 0.325 V with 2 nH added and 0.304 V with 5 nH added.
+Across all masks the largest quiet excursion on any gate is
+0.350 V on T5 button A. The model
+omits drain feedback, adjacent coupling and local source movement.
+It supplies no PC3 pulse or EMI evidence. Keep the no-extra-parts
+layout for qualification. Scope T5/T6 gate to source and PC3 to
+local ground through mask 7, all outputs falling, OE release and
+RUN. Check T2 during simultaneous U19 switching. Look for unwanted
+resets and confirm intentional pulses at the MCU.
