@@ -45,8 +45,8 @@ def placed(directory: Path) -> Path:
 
 
 CHANGES = Path(__file__).with_name("candidates") / "x035-integrated.txt"
-_FIXED = "ef126d3cd9c8dc703f6083fee217567b972ce78796dedf8ea0f433797f903258"
-_SIGNALS = "99ed8c2c9e99c0bc53661b4d4dc8d6758e7f431d626ae264a50102a66e65705d"
+_FIXED = "acec7831cbe1b04cf23c3799d42a1c6800e3b623ff4b50a9abd7d38f13b2461b"
+_SIGNALS = "5947ce311acf28522e9bf41758f4b97d193c8663533ab81f5fb24db0f6a1df5f"
 
 
 def signals() -> str:
