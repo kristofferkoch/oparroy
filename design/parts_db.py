@@ -48,6 +48,17 @@ PARTS = PartsDb(
             bin=ValueBin(kind="resistor", series=24, tolerance=0.01, lo=1.0, hi=1e6),
             value_sources=(
                 ValueSource(
+                    value="33",
+                    lcsc="C23140",
+                    tier=Tier.BASIC,
+                    stock=Stock(
+                        4_087_719,
+                        date(2026, 12, 21),
+                        "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+                    ),
+                    note="UNI-ROYAL 0603WAF330JT5E, 33 Ω ±1% 100 mW",
+                ),
+                ValueSource(
                     value="47",
                     lcsc="C23182",
                     tier=Tier.BASIC,
@@ -139,7 +150,7 @@ PARTS = PartsDb(
             note=(
                 "generic 0603 Basic bin; the solver grid is the E24 1% "
                 "1 Ω..1 MΩ range and the board-used values carry concrete "
-                "LCSC stock in value_sources (0 Ω, 27 Ω and the 82 mΩ "
+                "LCSC stock in value_sources (0 Ω, 27 Ω, 68 Ω and the 82 mΩ "
                 "shunt live in dedicated records)"
             ),
         ),
@@ -292,6 +303,22 @@ PARTS = PartsDb(
                 "in the feed (Extended-class per §6), so it carries a "
                 "dedicated record instead of sitting in the Basic bin"
             ),
+        ),
+        PartRecord(
+            name="r-0603-68",
+            kind="resistor",
+            lcsc="C27592",
+            symbol="Device:R",
+            footprint="Resistor_SMD:R_0603_1608Metric",
+            value="68",
+            tier=Tier.EXTENDED,
+            stock=Stock(
+                1_273_889,
+                date(2026, 12, 21),
+                "kicad-jlcpcb-tools feed snapshot 2026-12-21",
+            ),
+            area_mm2=1.28,
+            note="UNI-ROYAL 0603WAF680JT5E, 68 Ω ±1% 100 mW, Preferred in the feed",
         ),
         PartRecord(
             name="r-0603-r082",
@@ -1080,10 +1107,11 @@ PARTS = PartsDb(
 R0603 = PARTS.bind("r-0603", Resistor, class_name="R0603")
 C0603 = PARTS.bind("c-0603", Capacitor, class_name="C0603")
 #: 0603 resistor values that cannot ride the generic Basic bin: the 0 Ω
-#: jumper (outside the E24 range), the 27 Ω Preferred/Extended line and
+#: jumper (outside the E24 range), the 27 Ω and 68 Ω Preferred lines and
 #: the 82 mΩ Extended current-sense shunt.
 R0R = PARTS.bind("r-0603-0r", Resistor, class_name="R0R")
 R27 = PARTS.bind("r-0603-27", Resistor, class_name="R27")
+R68 = PARTS.bind("r-0603-68", Resistor, class_name="R68")
 R082 = PARTS.bind("r-0603-r082", Resistor, class_name="R082")
 
 

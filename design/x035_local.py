@@ -87,7 +87,11 @@ def placement_board(directory: Path, *, returns: bool = False) -> Path:
     path = x035_program.emit(
         directory, board, placement(board), "boards.ci.x035_local_route"
     )
-    # Clear the serial-number field above the top-right gate pull-down.
+    return clear_label(path)
+
+
+def clear_label(path: Path) -> Path:
+    """Clear the serial-number field above the top-right gate pull-down."""
     pcb = pcbnew.LoadBoard(str(path))
     pcb.FindFootprintByReference("R338").Reference().SetPosition(
         pcbnew.VECTOR2I_MM(191.5, 9.2)
