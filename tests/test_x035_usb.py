@@ -1,10 +1,12 @@
 """Check active-high candidate wiring, current accounting and inrush controls."""
 
+from itertools import permutations
 from typing import TYPE_CHECKING
 
 import pytest
 
 pytest.importorskip("pcbnew")
+from boards.ci.x035_integrated_route import placement
 from design.ci_restart import capacitance
 from design.ci_tiles import MEASUREMENT_TILE
 from design.x035_tps import capture, check_override_step
@@ -178,3 +180,48 @@ def test_override_steps(tile: int) -> None:
     ):
         with pytest.raises(ValueError, match="qualified"):
             check_override_step(before, after, power_good=rails)
+
+
+def _uart_target(board: Circuit, address: int) -> int:
+    """Follow three selected 3157 throws independently of programmer inhibit."""
+    signal = board.parts["SUP/U1"].pin(16).net
+    selects = {board.nets[f"swio_a{i}"]: 1 << i for i in range(3)}
+    for _ in range(3):
+        assert signal is not None
+        assert len(signal.pins) == 2  # noqa: PLR2004 — no other pull or driver
+        (switch,) = (
+            pin.part
+            for pin in signal.pins
+            if pin.number == "4" and pin.part.value == "74LVC1G3157"
+        )
+        assert not switch.dnp
+        assert switch.pin(5).net is board.nets["3V3"]
+        assert switch.pin(2).net is board.nets["GND"]
+        select = switch.pin(6).net
+        assert select is not None
+        signal = switch.pin(1 if address & selects[select] else 3).net
+    assert signal is not None
+    assert len(signal.pins) == 3  # noqa: PLR2004 — selected throw, PB10 and probe
+    (tile,) = (
+        i for i in range(8) if board.parts[f"T{i}/CORE/U1"].pin(25).net is signal
+    )
+    assert board.parts[f"T{tile}/TP7"].pin(1).net is signal
+    return tile
+
+
+def test_uart_handoffs(kicad_libs: KiCadLibraries) -> None:
+    board, _ = placement(kicad_libs)
+    targets = [_uart_target(board, i) for i in range(8)]
+    assert targets == list(range(8))
+    # Power only the two endpoints. Each changing address bit settles once.
+    unsafe = 0
+    for old, new in permutations(range(8), 2):
+        bits = [bit for bit in (1, 2, 4) if bit & (old ^ new)]
+        for order in permutations(bits):
+            address = old
+            touched = set()
+            for bit in order:
+                address ^= bit
+                touched.add(targets[address])
+            unsafe += bool(touched - {old, new})
+    assert unsafe == 96  # noqa: PLR2004 — 24 two-bit x 2 and 8 three-bit x 6
