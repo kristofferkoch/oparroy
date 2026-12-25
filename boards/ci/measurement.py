@@ -11,13 +11,13 @@ import pcbnew
 class _Targets:
     shunt: str
     amplifier: str
-    switch: str
+    switch: tuple[str, str]
     supply: tuple[str, str]
     reservoir: str
     adc: str
 
 
-_LEGACY = _Targets("R234", "U102", "Q13", ("U105", "9"), "C61", "U101")
+_LEGACY = _Targets("R234", "U102", ("Q13", "3"), ("U105", "9"), "C61", "U101")
 
 
 def _pads(items: list[pcbnew.BOARD_ITEM]) -> list[tuple[str, str]]:
@@ -49,7 +49,7 @@ def _pickups(
 ) -> list[str]:
     issues = []
     for number, pin, load in (
-        ("1", "8", (targets.switch, "3")),
+        ("1", "8", targets.switch),
         ("2", "1", targets.supply),
     ):
         lands = sorted(
@@ -114,7 +114,9 @@ def measurement_issues(
         targets = _Targets(
             refs["T6/FI1/RSH"],
             refs["T6/FI1/UIM"],
-            refs["T6/FI1/QPW"],
+            (refs["Xswitch6"], "5")
+            if "Xswitch6" in refs
+            else (refs["T6/FI1/QPW"], "3"),
             (refs["T6/CORE/U1"], "6"),
             refs["T6/FI1/CFC"],
             refs["T6/FI1/UAD"],
