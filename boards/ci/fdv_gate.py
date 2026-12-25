@@ -75,11 +75,12 @@ class Gate:
     route: paths.Route
 
 
-def extract(board: pcbnew.BOARD) -> list[Gate]:
+def extract(board: pcbnew.BOARD, *, integrated: bool = False) -> list[Gate]:
     """Trace all 16 populated gate nets including the resistor stubs."""
     pads = paths._board_pads(board, _NETS)  # noqa: SLF001
     tracks = list(board.GetTracks())
     gates = []
+    sink, pull_value = ("2SK3018", "10k") if integrated else ("2N7002", "47k")
     for net in sorted(_NETS):
         source, fet, pull = (
             [k for k in pads[net] if k.startswith(prefix)] for prefix in "UQR"
@@ -87,7 +88,7 @@ def extract(board: pcbnew.BOARD) -> list[Gate]:
         (driver,) = source
         (gate,) = fet
         (bias,) = pull
-        for pin, value in ((driver, "74HC595"), (gate, "2N7002"), (bias, "47k")):
+        for pin, value in ((driver, "74HC595"), (gate, sink), (bias, pull_value)):
             fp = board.FindFootprintByReference(pin.split(".")[0])
             if fp.IsDNP() or fp.GetValue() != value:
                 raise ValueError(f"unexpected baseline population at {pin}")

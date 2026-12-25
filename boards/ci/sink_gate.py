@@ -43,6 +43,7 @@ def simulate(  # noqa: PLR0913 — independent model and fixture controls
     *,
     enable: bool = False,
     small_sink: bool = False,
+    extra_via_nh: float = 0,
     mask: int | None = None,
 ) -> dict[str, str | float]:
     """Share power pins across independent NINV3 output cores."""
@@ -60,7 +61,7 @@ def simulate(  # noqa: PLR0913 — independent model and fixture controls
     ]
     signals = ["i(Lpin8)", "i(Lpin16)", "v(ref)"]
     for i, g in enumerate(bank):
-        lines, nodes = si.ladder(g.route, ohm_per_mm=0.0033)
+        lines, nodes = si.ladder(g.route, ohm_per_mm=0.0033, extra_via_nh=extra_via_nh)
         target = nodes[g.fet]
         package = fd.package(pins, int(g.route.driver.split(".")[1]))
         if i == 0:
@@ -166,9 +167,22 @@ def main() -> None:
         action="store_true",
         help="Trial 10k pulls with the two 2SK3018 loads on the original local routes",
     )
+    parser.add_argument(
+        "--integrated",
+        action="store_true",
+        help="Require fitted 2SK3018 sinks and 10k pulls",
+    )
+    parser.add_argument(
+        "--extra-via-nh",
+        type=float,
+        default=0,
+        help="Hypothetical added loop inductance at every signal via, in nH",
+    )
     args = parser.parse_args()
+    if args.integrated:
+        args.small_sink = True
     libs, pins = fd.models(args.archive, args.ibis)
-    gates = fd.extract(pcbnew.LoadBoard(str(args.board)))
+    gates = fd.extract(pcbnew.LoadBoard(str(args.board)), integrated=args.integrated)
     masks: list[int | None] = [None]
     if args.bank:
         bank = [g for g in gates if chip(g) == args.bank]
@@ -198,6 +212,7 @@ def main() -> None:
             enable=args.enable,
             mask=mask,
             small_sink=args.small_sink,
+            extra_via_nh=args.extra_via_nh,
         )
 
     with ThreadPoolExecutor(8) as pool:
