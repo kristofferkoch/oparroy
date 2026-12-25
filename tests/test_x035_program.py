@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -147,7 +148,7 @@ def _verify_resets(
     board: pcbnew.BOARD, pads: Pads, targets: list[str], scan: str, population: str
 ) -> None:
     _reset_trial(board, pads, targets, scan)
-    if population == "local":
+    if population in {"local", "returns"}:
         with pytest.raises(AssertionError):
             _reset_trial(
                 board, {**pads, "R335": {1: pads["Q18"][1], 2: "GND"}}, targets, scan
@@ -161,14 +162,19 @@ def _verify_resets(
             )
 
 
-@pytest.mark.parametrize("population", ["program", "reset", "local"])
+@pytest.mark.parametrize("population", ["program", "reset", "local", "returns"])
 def test_programmer(tmp_path: Path, population: str) -> None:
-    route = {
-        "reset": x035_reset_route,
-        "local": x035_local_route,
-        "program": x035_program_route,
+    generate = {
+        "reset": x035_reset_route.generate,
+        "local": x035_local_route.generate,
+        "returns": partial(x035_local_route.generate, returns=True),
+        "program": x035_program_route.generate,
     }[population]
-    path = route.generate(tmp_path)
+    _check_programmer(generate(tmp_path), population)
+
+
+def _check_programmer(path: Path, population: str) -> None:
+    tmp_path = path.parent
     board = pcbnew.LoadBoard(str(path))
     gpio = (tmp_path / "x035_program.hpp").read_text()
     for pin, name in enumerate(("request", "clock", "data"), 10):
@@ -241,6 +247,9 @@ def test_programmer(tmp_path: Path, population: str) -> None:
         _reset_returns(returns)
         if population == "local":
             assert returns["violations"] <= 39  # noqa: PLR2004
+        elif population == "returns":
+            assert returns["violations"] <= 12  # noqa: PLR2004
+            _unfit_returns(pcbnew.LoadBoard(str(path)), refs)
     else:
         assert not returns["violations"]
 
@@ -250,6 +259,17 @@ def test_programmer(tmp_path: Path, population: str) -> None:
     hits = osc["intrusions"]
     assert isinstance(hits, list)
     assert not [hit for hit in hits if hit["near_pad_group_or_trace"]]
+
+
+def _unfit_returns(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
+    """Reproduce all remote transfers with the trial capacitor sites empty."""
+    for i in range(18):
+        cap = board.FindFootprintByReference(refs[f"Zreturn{i:02}"])
+        assert cap.GetLayer() == pcbnew.F_Cu
+        assert cap.GetValue() == "100n"
+        assert not cap.IsDNP()
+        cap.SetDNP(True)  # noqa: FBT003
+    assert emc.screen_x035(board)["violations"] == 39  # noqa: PLR2004
 
 
 def _reset_returns(report: emc.ReturnReport) -> None:
