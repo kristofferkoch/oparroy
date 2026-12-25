@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
-from boards.ci import x035_integrated_route  # noqa: E402
+from boards.ci import measurement, x035_integrated_route  # noqa: E402
 
 type Parts = dict[str, pcbnew.FOOTPRINT]
 
@@ -124,6 +124,20 @@ def check_population(path: Path) -> None:
     mapping = json.loads((folder / "placement-map.json").read_text())
     parts = _front(board, mapping)
     _damping(parts)
+    refs = {key: ref for ref, key in mapping.items()}
+    assert not measurement.measurement_issues(board, refs)
+    # Disconnect the force leg in memory. The pickup can still be intact.
+    out = parts["Xswitch6"].FindPadByNumber("5").GetPosition()
+    (trace,) = (
+        t
+        for t in board.GetTracks()
+        if out in (t.GetStart(), t.GetEnd()) and t.GetStart().y == t.GetEnd().y
+    )
+    board.Remove(trace)
+    assert any(
+        f"force land does not reach {refs['Xswitch6']}.5" in issue
+        for issue in measurement.measurement_issues(board, refs)
+    )
     header = (folder / "x035_scan.hpp").read_text()
     assert "unsigned clocks = 104U;" in header
     tx = header.split("namespace tx {")[1].split("}")[0]
