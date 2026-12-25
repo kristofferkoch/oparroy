@@ -250,8 +250,9 @@ python -m boards.ci.bypass "$board" >build/integrated/bypass.json
 Both grids reproduce the PMOS trial's 20 matched cases without a
 threshold return. Retain the 11.55 ns control-delay-minus-hold
 requirement. KiCad reports no violations or opens on the 954-footprint
-board. The return screen finds no plane gaps. All 39 transfers beyond
-5 mm serve reset nets. The [oscillator review](ci-layout.md#x035-oscillator-and-front-references)
+board. The return screen finds no plane gaps. All 27 transfers beyond
+5 mm serve [reset nets](ci-reset-bank.md#integrated-reset-routes-without-extra-parts).
+The [oscillator review](ci-layout.md#x035-oscillator-and-front-references)
 flags the broad area. The smaller pad and trace regions remain clear.
 Keep both review items open.
 
