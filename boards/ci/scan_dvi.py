@@ -71,15 +71,8 @@ def sample(
     return pad, sink, ps, edge, swing, MIN_NS <= edge <= MAX_NS
 
 
-def project(board: Path, hc165: Path) -> None:
-    """Carry assumed pad C and command together into the routed scan screen."""
-    text = scan.read_model(hc165)
-    raw = board.read_bytes()
-    mapping = json.loads(board.with_name("placement-map.json").read_text())
-    routes = scan.scan_routes(pcbnew.LoadBoard(str(board)), mapping)
-    if raw != board.read_bytes() or "SUP/RP1" not in mapping.values():
-        raise ValueError("expected unchanged discrete AC fixture")
-    digest = hashlib.sha256(raw).hexdigest()
+def fitted_commands() -> list[tuple[int, int, int, bool]]:
+    """Check each command against the PicoDVI fixture before projection."""
     # Preserve the tail model when projecting the fitted command.
     cases = [
         (0, 0, 1875, 1875),
@@ -95,6 +88,19 @@ def project(board: Path, hc165: Path) -> None:
                 raise ValueError(f"outside DVI envelope: {pad}, {sink}, {ps}, {flat}")
             fits.append((pad, sink, ps, flat))
 
+    return fits
+
+
+def project(board: Path, hc165: Path) -> None:
+    """Carry assumed pad C and command together into the routed scan screen."""
+    text = scan.read_model(hc165)
+    raw = board.read_bytes()
+    mapping = json.loads(board.with_name("placement-map.json").read_text())
+    routes = scan.scan_routes(pcbnew.LoadBoard(str(board)), mapping)
+    if raw != board.read_bytes() or "SUP/RP1" not in mapping.values():
+        raise ValueError("expected unchanged discrete AC fixture")
+    digest = hashlib.sha256(raw).hexdigest()
+    fits = fitted_commands()
     type Job = tuple[tuple[int, int, int, bool], int, tuple[int, int], int]
 
     def run(job: Job) -> list[tuple[object, ...]]:
