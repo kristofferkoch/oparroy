@@ -84,13 +84,14 @@ def placement(board: Circuit) -> dict[str, Pose]:
 def placement_board(directory: Path, *, returns: bool = False) -> Path:
     """Emit the local variant with its own scan indices."""
     board = capture(KiCadLibraries.from_env(), returns=returns)
-    return emit(directory, board, placement(board), "boards.ci.x035_local_route")
+    path = x035_program.emit(
+        directory, board, placement(board), "boards.ci.x035_local_route"
+    )
+    return clear_label(path)
 
 
-def emit(directory: Path, board: Circuit, sites: dict[str, Pose], module: str) -> Path:
-    """Keep the local reset pull-down label clear on each scan variant."""
-    path = x035_program.emit(directory, board, sites, module)
-    # Clear the serial-number field above the top-right gate pull-down.
+def clear_label(path: Path) -> Path:
+    """Clear the serial-number field above the top-right gate pull-down."""
     pcb = pcbnew.LoadBoard(str(path))
     pcb.FindFootprintByReference("R338").Reference().SetPosition(
         pcbnew.VECTOR2I_MM(191.5, 9.2)

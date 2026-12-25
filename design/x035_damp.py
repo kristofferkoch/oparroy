@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from design import x035_local
+from design import x035_local, x035_program
 from design.bins import R0603
 from design.x035_core import X035Symbols
 from design.x035_tile import Pose
@@ -51,6 +51,7 @@ def placement(board: Circuit, sites: dict[str, Pose]) -> dict[str, Pose]:
 def placement_board(directory: Path, sites: dict[str, Pose]) -> Path:
     """Emit the placement, netlist and scan map for the damping trial."""
     board = capture(KiCadLibraries.from_env())
-    return x035_local.emit(
+    path = x035_program.emit(
         directory, board, placement(board, sites), "boards.ci.x035_damp_route"
     )
+    return x035_local.clear_label(path)
