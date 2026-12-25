@@ -87,6 +87,37 @@ entry of 0.35 mm or lengths below twice the width. The same table's
 description mentions 0.50 mm, so confirm any narrower slots with the fab.
 Verify the drill plots and mechanical fit separately.
 
+## X035 potentiometer slots
+
+Keep the [ALPS mounting pattern](../datasheets/RK09K/notes/facts.md#mechanical-envelope)
+pending fab review. On the [local reset board](fdv-gates.md#models-and-replay)
+(`adcbcfbf5581`), RV1–RV4 each have two plated MP pads, 4 × 3 mm
+on 8.80 mm centres. KiCad 10.0.9 emits eight G85 slots in the PTH file.
+Each 1.80 mm tool travels 0.30 mm along X, giving 2.10 mm overall
+length. The nominal ring measures 0.95 mm at the ends and 0.60 mm
+on the sides. Recheck the final export with separate plated and
+non-plated drills.
+
+```sh
+kicad-cli pcb export drill --excellon-separate-th -o build/local/ build/local/ac-local.kicad_pcb
+grep -E 'C1[.]800|G85' build/local/ac-local-PTH.drl
+```
+
+Exclude J2's four 0.60 mm tool slots from the count. The MP slots
+reach only 1.17 times their width. JLCPCB explains how a
+[short slot](https://jlcpcb.com/blog/key-notes-on-pcb-via-design)
+can shift or come out short when the two end drills overlap.
+Ask whether JLCPCB can hold the
+[published plated slot tolerance](https://jlcpcb.com/capabilities/Capabilities)
+of +0.13/−0.08 mm on all eight slots without rounding or resizing.
+Check snap retention with the actual tabs at the accepted limits.
+
+If the fab requires twice the width, a 3.60 mm slot leaves only
+0.20 mm nominal end ring on the existing pad, exactly the multilayer
+1 oz recommendation. It also adds 0.75 mm clearance at each end.
+Check tab retention, copper clearance and ring width on a revised
+footprint before accepting that change.
+
 ## Fabrication and assembly review
 
 - Run the [routing score](ci-layout.md#autorouted-baseline-and-score) and open the exported
@@ -105,12 +136,8 @@ Verify the drill plots and mechanical fit separately.
   in the Gerbers separately.
   [JLCPCB fabrication capabilities](https://jlcpcb.com/capabilities/Capabilities).
 - Check plated shell slots and locator holes at J2 in the drill view and
-  confirm the shell soldering process. Inspect the two plated mounting slots
-  on each hand-fit RV1–RV4. Their 1.80 mm × 2.10 mm geometry falls short of
-  JLCPCB's recommendation that plated slots be at least twice as long as
-  they are wide. Confirm the existing slots with the fab or check revised
-  slots against the pot tabs, annular rings and surrounding copper.
-  [JLCPCB fabrication capabilities](https://jlcpcb.com/capabilities/Capabilities).
+  confirm the shell soldering process. Close the
+  [potentiometer slot review](#x035-potentiometer-slots) before ordering.
 - Inspect the stencil for paste volume and spacing on the 0.40 mm-pitch U28
   and for its four exposed-pad apertures. Review the via treatment near
   solderable lands and check the selected assembly tier with the assembler.
