@@ -149,7 +149,7 @@ Run the [pad audit](../boards/ci/x035_cut.py) with the matching placement map.
 python -m boards.ci.x035_cut build/integrated/ac-integrated.kicad_pcb
 ```
 
-On `4040b2e89869`, the ideal switches isolate both programmer roots
+On `4a0c835237b7`, the ideal switches isolate both programmer roots
 whenever OE is high or request is low. Sweep eight addresses, both OE
 levels, both request levels and all 256 power masks. In 1024 of 8192
 combinations the roots reach a tile commanded off. These are every

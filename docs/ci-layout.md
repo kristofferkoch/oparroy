@@ -940,7 +940,7 @@ names that target. Keep the separate local test because the expanded
 boxes include square corners. Projected overlap gives zero even when
 a ground plane separates the layers.
 
-On [integrated board](scan-dvi.md#default-off-layout) `4040b2e89869`,
+On [integrated board](scan-dvi.md#default-off-layout) `4a0c835237b7`,
 23 broad hits remain for review. None enters the local margin and
 `nearby_pads` is empty. The closest front trace among 17 is T3/POT_PWM
 at 0.625 mm from XIN and the U39 oscillator pin group. Of three vias
