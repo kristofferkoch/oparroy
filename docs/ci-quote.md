@@ -52,7 +52,7 @@ the capture. Each AC network uses its [own orders](../design/x035_ac_parts.py).
 The 36 AC BAT54S positions use C7420333. Keep the eight watchdog BAT54S
 positions on C369929 even though the package and marking match.
 
-On `5d0b4e42716d`, the quote has 836 top placements in 50 BOM lines.
+On `4040b2e89869`, the quote has 836 top placements in 50 BOM lines.
 Eleven order codes need assembly tier confirmation. The 2683 front
 openings pass the [stencil screen](#stencil-and-plated-slot-screen)
 on 100 and 120 µm foil. At 150 µm all 56 U39 perimeter openings miss.
