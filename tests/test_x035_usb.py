@@ -91,3 +91,63 @@ def test_attach() -> None:
     assert hard["peak_a"] > 0.25 > soft["peak_a"]  # noqa: PLR2004
     assert hard["steady_a"] == pytest.approx(soft["steady_a"])
     assert soft["rail_14ms_v"] > 3.2  # noqa: PLR2004
+
+
+def _power_masks(board: Circuit, indices: tuple[int, ...]) -> None:
+    """Shift a power-only frame through the captured 595s with ideal logic levels."""
+    oe = board.nets["oe_n"]
+    pull = board.parts["PLANE/R_OE"]
+    assert not pull.dnp
+    assert pull.value == "1k"
+    assert pull.pin(1).net is oe
+    assert pull.pin(2).net is board.nets["3V3"]
+    assert board.parts["SUP/U1"].pin(34).net is oe
+    serial = board.nets["sdo"]
+    outputs = []
+    for _ in range(11):
+        (stage,) = [
+            pin.part
+            for pin in serial.pins
+            if pin.number == "14" and pin.part.value == "74HC595"
+        ]
+        assert not stage.dnp
+        assert stage.pin(13).net is oe
+        assert stage.pin(10).net is board.nets["3V3"]
+        outputs.extend(stage.pin(n).net for n in (15, 1, 2, 3, 4, 5, 6, 7))
+        serial = stage.pin(9).net
+        assert serial is not None
+    assert len(set(outputs)) == len(outputs)
+    switches = []
+    for i in range(8):
+        switch = board.parts[f"Xswitch{i}"]
+        bias = board.parts[f"XidlePower{i}"]
+        assert not switch.dnp
+        assert not bias.dnp
+        assert bias.value == "10k"
+        assert bias.pin(1).net is switch.pin(3).net
+        idle = bias.pin(2).net
+        assert idle in (board.nets["GND"], board.nets["3V3"])
+        switches.append((outputs.index(switch.pin(3).net), idle))
+    for mask in range(256):
+        frame = [False] * 104
+        for i, bit in enumerate(indices):
+            frame[bit] = bool(mask & (1 << i))
+        latched = frame[::-1][: len(outputs)]
+        for disabled in (False, True):
+            enabled = [
+                idle is board.nets["3V3"] if disabled else latched[pos]
+                for pos, idle in switches
+            ]
+            expected = [not disabled and bool(mask & (1 << i)) for i in range(8)]
+            assert enabled == expected, (mask, disabled)
+
+
+def test_power_masks(tps: Circuit, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Zero-based TX clocks in tile order for this capture, before rerouting.
+    indices = (79, 71, 61, 43, 39, 31, 23, 95)
+    _power_masks(tps, indices)
+    with pytest.raises(AssertionError):
+        _power_masks(tps, indices[::-1])
+    monkeypatch.setattr(tps.parts["XidlePower0"], "dnp", True)
+    with pytest.raises(AssertionError):
+        _power_masks(tps, indices)
