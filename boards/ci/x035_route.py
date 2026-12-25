@@ -96,7 +96,11 @@ def _buffers(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
             _escape(board, power, pcbnew.VECTOR2I_MM(*offset))
 
 
-def route(path: Path) -> None:
+def route(
+    path: Path,
+    *,
+    extra_returns: dict[str, tuple[tuple[int, int], tuple[int, int]]] | None = None,
+) -> None:
     """Add fixed copper to a freshly generated placement and fill both planes."""
     board = pcbnew.LoadBoard(str(path))
     path.with_name("placement-map.json").write_bytes(
@@ -150,6 +154,9 @@ def route(path: Path) -> None:
         }.get(key, (offset, offset))
         _escape(board, pin(key, "1", "3V3"), mm(*a))
         _escape(board, pin(key, "2", "GND"), mm(*b))
+    for key, (vcc_offset, gnd_offset) in (extra_returns or {}).items():
+        _escape(board, pin(key, "1", "3V3"), mm(*vcc_offset), 0.25)
+        _escape(board, pin(key, "2", "GND"), mm(*gnd_offset), 0.25)
     x035_local.route(board, refs)
     x035_supervisor.route(board, refs)
     import_module("boards.ci.grid-layout").add_x035_power(board, refs)

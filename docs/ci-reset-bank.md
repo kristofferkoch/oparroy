@@ -182,3 +182,29 @@ uv run python -m boards.ci.x035_local_route build/local
 uv run pytest -q 'tests/test_x035_program.py::test_programmer[local]'
 uv run python -m boards.ci.emc --x035 build/local/ac-local.kicad_pcb > build/local/returns.json
 ```
+
+### Local reset transfer capacitors
+
+Compare the same local reset nets with 18 extra 100 nF 0603 capacitors
+on the front. A ground via alone cannot bridge In1.Cu ground to In2.Cu
+3V3. Each [trial site](../design/x035_local.py) gets a 1 mm escape to
+each plane. Keep the signal routes, scan order, pin map and 5 mm screen
+fixed. The [return check](../boards/ci/return_transfer.py) measures the
+farther pad of the nearest eligible capacitor. It cannot bound impedance.
+
+```sh
+uv run python -m boards.ci.x035_local_route build/returns --returns
+kicad-cli pcb drc build/returns/ac-returns.kicad_pcb
+uv run python -m boards.ci.emc --x035 build/returns/ac-returns.kicad_pcb > build/returns/returns.json
+```
+
+KiCad reports 2551 vias after fill, up 34 from the local control.
+Of 70 reset transfers, 12 remain beyond 5 mm, down from 39.
+Nine serve PC3 and three serve gate drives. The worst is the T5 gate
+at (160.9, 152.45) mm, 19.59 mm from the farther bypass pad. Reserve
+space near the repeated PC3 escapes and move the remaining gate
+transitions before adding more capacitors. The return check exits 1.
+
+Use this as a placement comparison only. The trial adds 1.8 µF to the
+always-on rail. Include that charge in the USB startup budget before
+carrying any sites into a new capture. Retain the control as the default.
