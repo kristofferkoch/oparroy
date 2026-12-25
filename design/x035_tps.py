@@ -74,16 +74,17 @@ def switched(
         if sites is not None:
             sites[f"Xsink{idx}"] = sites.pop(old.ref)
             sites[f"XidleSink{idx}"] = sites.pop(bias.ref)
+    # Keep U58 powered for isolation, but source watchdog defeat from T0.
+    feeds = {"T0/FI1/RWD": {"2": "T0/3V3N"}}
     for ref, part in source.parts.items():
         if ref not in skip:
-            board.layout_part(
-                part,
-                {
-                    p.number: controls.get(p.net.name, p.net.name)
-                    for p in part.pins
-                    if p.net
-                },
-            )
+            wiring = {
+                p.number: controls.get(p.net.name, p.net.name)
+                for p in part.pins
+                if p.net
+            }
+            wiring.update(feeds.get(ref, {}))
+            board.layout_part(part, wiring)
     n = board.nets
     for i, enable in enumerate(controls.values()):
         if sites is not None:
