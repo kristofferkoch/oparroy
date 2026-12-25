@@ -33,6 +33,10 @@ as the tile buttons. Keep the fixture off QSPI_SS itself.
 
 ## Programmer wiring
 
+The table and assembly counts here describe `ac-program` only.
+For `ac-integrated`, use the [integrated link map](#integrated-link-map)
+before touching any resistors.
+
 | U39 GPIO | Pad | Path                                             |
 | -------- | --: | ------------------------------------------------ |
 | 10       |  13 | Request, R334 10 kΩ to ground, U128.3            |
@@ -112,13 +116,62 @@ live cuts while attached from onboard operation. The stronger
 [external jig contract](x035-debug.md#trace-contract) covers a separate
 fault model.
 
+## Integrated link map
+
+Check the paired placement map on the [default-off board](scan-dvi.md#default-off-layout).
+**Do not remove R331–R333 on this assembly.** They pull down T2 RESET_ASSERT
+and T3 BTN_A and BTN_B. With those parts out, the gates can float during
+OE disable.
+
+| Function | Capture path | ac-program | ac-integrated |
+| --- | --- | --- | --- |
+| GPIO11 to TP1, 27 Ω | Xclock | R331 | R315 |
+| GPIO12 to TP2, 27 Ω | Xdata | R332 | R316 |
+| U128.4 to TP3, 1 kΩ | Xenable | R333 | R317 |
+| GPIO10 pull-down, 10 kΩ | Xidle | R334 | R318 |
+| PC19 bleeds, 10 kΩ | Xbleed0–7 | R323–R330 | R307–R314 |
+
 ## External recovery
 
-With board power removed, remove R331, R332 and R333 before driving
-TP1–TP3 from an external jig. Check isolation by continuity. R1 remains
+Remove board power. Identify the assembly and verify both ends of
+[the three links](#integrated-link-map) against its placement map.
+Remove **only** Xclock, Xdata and Xenable before driving TP1–TP3
+from an external jig. Check isolation by continuity. R1 remains
 in circuit. With links fitted use those contacts only for observation.
 For direct [tile recovery](ci-bringup.md#tile-recovery-and-traffic)
 keep both roots open. Keep U39 SWD independent.
+
+## Static cut paths
+
+Run the [pad audit](../boards/ci/x035_cut.py) with the matching placement map.
+
+```sh
+python -m boards.ci.x035_cut build/integrated/ac-integrated.kicad_pcb
+```
+
+On `4040b2e89869`, the ideal switches isolate both programmer roots
+whenever OE is high or request is low. Sweep eight addresses, both OE
+levels, both request levels and all 256 power masks. In 1024 of 8192
+combinations the roots reach a tile commanded off. These are every
+request with OE low and the selected power bit clear. The count is
+a truth table. It gives no failure probability. The data leaf pulls up to its
+own switched supply through 10 kΩ. Driving data high can feed that rail
+even without conduction through the MCU clamps. Disarm before COMMIT
+and require a fresh [attach](#attach-sequence) after OE release.
+
+With J1 and J3 linked pin for pin and breaks passing, each of the 18
+directions has a 150 Ω launch, 470 Ω receive resistor and 2.2 nF
+series capacitor before the receiver gate. This blocks steady drive
+through the ideal capacitor. Pulses and clamp currents still need a
+[hardware check](ci-bringup.md#decisions-before-ordering).
+
+The SHV faults bypass that protection on the transmit side. A high
+shunt can reach a driver through 470 Ω plus 150 Ω. SHV_A reaches
+the local transmitter. SHV_B reaches the next transmitter, including
+T5/SHV_B into T6 and SUP/SHV_B into T0. T6 has no injector.
+Clear shunts on both sides in a separate frame before cutting a tile.
+The audit follows pad nets and selected throws. It does not bound
+transients, leakage or discharge and assumes no external drive.
 
 ## Layout comparison
 

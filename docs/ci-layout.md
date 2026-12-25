@@ -351,7 +351,7 @@ control has only the pads. Follow the
 
 The tile probe uses TP1 for clock, TP2 for data and TP3 for enable.
 Only the discrete control leaves GPIO12 disconnected. On the programmable
-board [remove R331–R333](ci-program.md#external-recovery) before driving
+board [remove the three programmer links for that assembly](ci-program.md#external-recovery) before driving
 the common contacts. Keep the probe
 isolated until the [selector conditions](x035-debug.md#trace-contract)
 hold. The test contacts alone cannot enforce them.
