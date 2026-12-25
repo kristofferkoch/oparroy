@@ -165,6 +165,59 @@ The trial leaves serial timing, pad slew, coupling, package effects
 and silicon minimum delays open. Slowing the scan rate alone leaves
 the [same-edge hold requirement](scan-pairs.md#method) unchanged.
 
+## Front-side damping trial
+
+Keep all ten 0603 placements on F.Cu. On the
+[local reset control](ci-reset-bank.md#local-nfet-comparison), R343
+and R348 put 33 Ω in series with U39.29 and U39.32. R344–R347 and
+R349–R352 put 68 Ω on the respective arms in the
+[fork table](#branch-damping-on-the-local-reset-board). Preserve
+the scan order and every serial and parallel assignment. Move OE
+and SDO at the source escape and jog SWIO/low2 to clear the COMMIT
+via near R352. The new parts use generic resistor bins. Bind both
+orders before quoting.
+
+```sh
+python -m boards.ci.x035_damp_route build/damp
+kicad-cli pcb drc build/damp/ac-damp.kicad_pcb
+python -m boards.ci.emc --x035 build/damp/ac-damp.kicad_pcb
+```
+
+Reviewed PCB SHA-256
+`e29daf21b27c96b993f9845742ce11679420a519154a111a9ed30ece84fa7e0e`.
+KiCad reports zero violations and opens. Jig paths, via lands,
+coupling and oscillator proximity pass their screens. The return
+check **exits 1** on 39 reset transfers. No screened track crosses
+a plane gap. All 50 scan clock and latch transitions meet 5 mm.
+The maxima reach 4.985 mm on SRCLK and 4.975 mm on COMMIT.
+Recheck after any movement of copper or bypasses.
+
+| Tree   | Direct mm | Front trial mm | Direct vias | Front trial vias | U39 to source resistor mm |
+| ------ | --------: | -------------: | ----------: | ---------------: | ------------------------: |
+| SRCLK  |   526.154 |        511.726 |          33 |               31 |                     3.795 |
+| COMMIT |   533.634 |        533.582 |          11 |               19 |                     4.142 |
+
+Sum planar copper across six nets per tree, excluding resistor bodies.
+The unsplit broadcast estimate in the scan JSON omits the arms.
+Use the actual tracks for timing.
+
+For the [routed replay](#routed-replay), measure each of the six nets
+separately with [scan_paths.measure](../boards/ci/scan_paths.py).
+Combine their edges and pad anchors in one
+[ladder](../boards/ci/scan_si.py) per tree. Connect each resistor
+between its two pad nodes. Use only the 13 IC inputs as loads.
+Drive the U39 pad with 12 mA and zero extra source resistance.
+Run the 20 matched cases with the same command fits.
+
+Neither the 10 mm, 25 ps grid nor the 5 mm, 12.5 ps repeat flags
+a threshold return. Across both grids SRCLK and COMMIT excursions
+reach 8.8 and 5.9 mV respectively. Control delay minus hold must
+reach 11.55 ns. The replay assumes ideal resistors and omits pad
+parasitics at the resistors. Actual slew, device hold limits and
+coupling still need verification. This trial retains the PMOS
+power control. Repeat placement, routing and timing on the
+default-off capture before release.
+
 ## Reproduction
 
 Use the [centre-fed board and HC165 model](scan-pairs.md#replay).
