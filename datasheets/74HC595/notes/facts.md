@@ -59,3 +59,10 @@ The [Philips HCMOS family guide](https://assets.nexperia.com/documents/user-manu
 rating as DC and explicitly anticipates higher switching transients.
 Use peak crossings as diagnostics. The guide supplies no specific
 simultaneous pulse envelope for the 595 ground pin.
+
+## Static supply screen
+
+Nexperia §10 Table 6 lists HC ICC at 6 V with rail inputs and no
+output current, 80 µA maximum through 85 °C and 160 µA through
+125 °C. Treat this as a proxy at 3.3 V. Add output, transition and
+clock current separately. No SDK applies.

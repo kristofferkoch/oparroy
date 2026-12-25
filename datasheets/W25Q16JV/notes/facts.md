@@ -55,3 +55,12 @@ only on SOIC-16/TFBGA variants (DS §4.1 note).
   kΩ BOOTSEL strap), DI/DO/IO2/IO3 ← QSPI_SD0/SD1/SD2/SD3 (RP2040 AN
   §2.2; pin numbers in
   [datasheets/RP2040/notes/pinout.md](../../RP2040/notes/pinout.md)).
+
+## USB programming load
+
+Rev H §10.4 gives maxima of 50 µA standby with CS and inputs at
+the stated rails, 15/18/20 mA for 50/80/104 MHz reads with open
+output, and 25 mA for page program or sector/block/chip erase.
+Pico SDK 1d68df9 `src/rp2_common/hardware_flash/flash.c` leaves XIP
+and calls separate ROM erase and program functions. Model these
+flash states separately. The SDK does not bound USB ROM current.

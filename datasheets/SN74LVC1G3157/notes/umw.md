@@ -23,3 +23,5 @@ analog switch has no firmware or SDK.
   50 pF and 600 Ω (UMW §7.2, notes 7–8).
 - B off and A on capacitances are 5 and 15.5 pF typical at 5 V,
   25 °C and 1 MHz, excluding package loading (UMW §7.2, note 10).
+- Quiescent ICC at 5.5 V with rail inputs and zero output current is
+  10 µA maximum (UMW §7.1). Include control and signal paths separately.

@@ -17,3 +17,10 @@ is NXP revision 1.0, 4 April 2014. Keep vendor files and decks local.
 - [74HC_HCT165 Rev. 8 §11 Table 7](../74HC_HCT165-v8.pdf)
   gives CP to Q7 delays at 2, 4.5 and 6 V and a typical 5 V value at
   15 pF. It gives no minimum delay or 3.3 V guarantee.
+
+## Static supply screen
+
+Nexperia §10 Table 6 lists HC ICC at 6 V with rail inputs and no
+output current, 80 µA maximum through 85 °C and 160 µA through
+125 °C. Treat this as a proxy at 3.3 V. Add output, transition and
+clock current separately. No SDK applies.

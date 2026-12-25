@@ -21,3 +21,6 @@ lists Extended, 16,612 stock and USD 0.1262 at 1–49 on 2026-12-24.
   has a guaranteed maximum. Falling VIN can weaken QOD (§8.3.3.1).
 - Budget 1 µF local input capacitance and place both bypasses close
   to the switch. Slow sources may need more bulk (§10, §11.1).
+- SLVSEN5B §6.5 lists shutdown current up to 800 nA with ON low
+  and VOUT grounded and enabled quiescent current up to 20 µA
+  with ON high and output open across −40 to 125 °C.
