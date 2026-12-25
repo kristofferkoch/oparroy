@@ -297,11 +297,21 @@ def oscillator_screen(
     boxes = _oscillator_boxes(board, mapping)
     area = _oscillator_area(board, boxes)
     margin = pcbnew.FromMM(_OSC_MARGIN_MM)
+    # Report edge separation to the unexpanded groups. The existing local
+    # test uses square corners on the expanded boxes and remains independent.
+    targets = [
+        (name, pcbnew.SHAPE_RECT(box))
+        for name, box in zip(_OSC_PADS, boxes, strict=True)
+    ]
     for box in boxes:
         box.Inflate(margin)
-    routes = [
-        t.GetEffectiveShape() for t in board.GetTracks() if t.GetNetname() in _OSC_NETS
+    traces = [
+        (t.GetNetname(), t.GetEffectiveShape())
+        for t in board.GetTracks()
+        if t.GetNetname() in _OSC_NETS
     ]
+    routes = [shape for _, shape in traces]
+    targets.extend(traces)
     hits = []
     shielded = []
     gaps = _shield(board, area)
@@ -310,14 +320,20 @@ def oscillator_screen(
             continue
         if track.HitTest(area, False):  # noqa: FBT003 — include partial overlaps
             via = isinstance(track, pcbnew.PCB_VIA)
+            copper = track.GetEffectiveShape()
+            clearance, nearest = min(
+                (shape.GetClearance(copper), name) for name, shape in targets
+            )
             close = any(track.HitTest(box, False) for box in boxes) or any(  # noqa: FBT003
-                shape.Collide(track.GetEffectiveShape(), margin) for shape in routes
+                shape.Collide(copper, margin) for shape in routes
             )
             bucket = shielded if _covered(track, gaps) else hits
             bucket.append(
                 {
                     "net": track.GetNetname(),
                     "near_pad_group_or_trace": close,
+                    "projected_clearance_mm": pcbnew.ToMM(clearance),
+                    "nearest_group_or_trace": nearest,
                     "layer": "via" if via else board.GetLayerName(track.GetLayer()),
                     "start_mm": _mm(track.GetStart()),
                     "end_mm": _mm(track.GetEnd()),
