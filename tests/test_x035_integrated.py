@@ -134,7 +134,7 @@ def _cut_paths(parts: Parts, tx: str) -> None:
             mux = _pins(parts[path + "SWWD"], "74LVC1G3157")
             assert mux[4] == core[22] == "T0/sel"
             assert mux[3] == ""
-            assert _pins(parts[path + "RWD"], "470") == {1: mux[1], 2: "3V3"}
+            assert _pins(parts[path + "RWD"], "470") == {1: mux[1], 2: core[6]}
         else:
             gate, pull = f"{tile}/POT_SEL", f"POT_SEL{i}"
             mux = _pins(parts[path + "SWPOT"], "74LVC1G3157")
@@ -190,6 +190,11 @@ def check_population(path: Path) -> None:
     _cut_paths(parts, tx)
     with pytest.raises(AssertionError):
         _cut_paths(parts, tx.replace("t0_wd_defeat", "other"))
+    feed = parts["T0/FI1/RWD"].FindPadByNumber("2")
+    feed.SetNet(board.FindNet("3V3"))
+    with pytest.raises(AssertionError):
+        _cut_paths(parts, tx)
+    feed.SetNet(board.FindNet("T0/3V3N"))
     uart = parts["DBG/SW1"].FindPadByNumber("3")
     saved = uart.GetNet()
     uart.SetNet(board.FindNet("GND"))
