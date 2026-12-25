@@ -199,3 +199,41 @@ and fixed_double_all.
   permission and rail stability. Check inlet charge, measured idle
   draw, thermal headroom, partial supplies, live neighbours and
   supervisor-only recovery before ordering.
+
+## Pot override
+
+For planned cuts of T1, T3, T5 and T7, follow the
+[separate COMMIT sequence](x035-usb.md#sources-during-a-cut).
+Select the local wiper while the tile is powered and verify release.
+Actively drive the affected PWM outputs low and hold them low through
+the cut. Trial a 6 ms drain before cutting, concurrent across the
+affected channels, as backup against a stuck selector. Tri-stating
+the source leaves charge on the filter. This trial adds no parts.
+The delay cannot protect against asynchronous loss of power.
+
+Run `uv run python -m design.x035_pot_cut` to reproduce the
+[stuck-selector screen](../design/x035_pot_cut.py). Each tile has
+10.3 µF across its rail. Discharge through the 24 Ω QOD proxy and
+10 kΩ knob, starting at 3.4 V. Keep the powered mux on the charged
+filter with zero switch resistance and 1 kΩ to MCU pin 10. Use
+10.5 kΩ and 120 nF as sensitivity points. A 100 mV driven low and
+5 µA net leakage into the filter give a 152.5 mV floor. After 6 ms
+the filter reaches 180 mV even with the ADC disconnected.
+
+| PWM command | Peak open pad above VDD | Peak clamp proxy |
+| --- | ---: | ---: |
+| High | 3.400 V | 788 µA |
+| Float | 3.400 V | 758 µA |
+| Low at cut | 1.889 V | 553 µA |
+| Low 1 ms before | 0.800 V | 178 µA |
+| Low 6 ms before | 0.157 V | 0 µA |
+
+The two columns use separate models. The open input draws no current.
+The second diverts current into VDD at the
+[pad limit](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)
+of VDD + 0.3 V to illustrate source strength. High drive still supplies
+269 µA at 9.99 ms. No clamp behavior or injection allowance follows
+from that limit. Verify the low voltage, leakage, filter time constant
+and pad tracking on hardware. Measure pin 10 against local VDD and
+ground through the cut and RUN reset. Keep the override disconnected
+until power qualifies again.
