@@ -888,7 +888,7 @@ yankable connector and the cable-reach bench's insertion point
 ([docs/cable-reach.md](docs/cable-reach.md)) — long 3365 reels
 substitute for the short jumper, with far-end overshoot measured on
 the boundary node's PIO taps.
-**Per-node power cut** is a P-FET high-side switch (AO3401A-class)
+**V003 per-node power cut** uses a P-FET high-side switch (AO3401A-class)
 splitting the tile's 3.3 V into an always domain (bypass switch,
 injectors — the §4 no-Ioff constraint) and a node domain (MCU, status
 LEDs, payload); it doubles as the brick-recovery power cycle. The
@@ -918,7 +918,14 @@ in with CC sink pull-downs only (5.1 kΩ Rd ×2), no PD negotiation.
 The [CI supply screen](docs/ci-supply.md#dc-limits) leaves host current
 and regulator headroom open for the eight tiles, RP2040 and scan plane.
 The [X035 supply](docs/ci-supply.md#x035-dc-budget) uses TI TLV1117LV33DCYR
-(LCSC C15578, SOT-223). The V003 control uses AMS1117-3.3 (C6186).
+(LCSC C15578, SOT-223). Connect VBUS directly to its input.
+On the X035 CI board, use [TPS22919 switches](design/x035_tps.py)
+with active-high `POWER_ON` bits and 10 kΩ pull-downs. Disabled scan
+outputs and a committed zero word both request all eight tiles off.
+After USB configuration and source budget checks, start one tile at a
+time and require rail recovery before starting the next. Check
+[plug-in current](docs/x035-usb.md#plug-in-current) separately.
+The V003 control uses AMS1117-3.3 (C6186).
 The **3.3 V regulator** feeds the ring rail and all board logic. The architecture is Raspberry
 Pi's own: the RP2040 board-design app note's minimal reference design
 is the same USB-5 V → 1117-family LDO → 3.3 V rail

@@ -1,6 +1,8 @@
 # CI release review and first power
 
-**Hold fabrication.** Use the [programmable candidate](ci-program.md).
+**Hold fabrication.** Use the [active-high capture](../design/x035_tps.py)
+for power sequencing and the [programmable board](ci-program.md)
+for the debug paths. The routed PMOS boards use opposite power polarity.
 The [discrete control](x035-discrete.md#reproduction) with board hash
 beginning `a21231c5bcb8` lacks SW9 and the onboard programmer.
 Recheck designators, coordinates and programming paths on every spin.
@@ -12,15 +14,11 @@ No bench result is implied. Track work in the [queue](../KANBAN.md).
   Qualify [disarm and recovery](ci-program.md#attach-sequence) before
   enabling the programmer. Keep TP1–TP3 sense-only with the links fitted.
   The [V003 assignments](../firmware/supervisor/pins.hpp) do not apply.
-- **Who limits startup current?** Q1, Q4, Q5, Q8, Q9, Q12, Q13 and Q16
-  all have 47 kΩ gate pull-downs. Disabled 595 outputs and a zero word
-  both request all eight supplies on. Holding RUN low or entering USB
-  recovery still powers the tiles. A supervisor reset during a cut
-  can restart them together. Provide hardware default-off and controlled
-  discharge if isolated startup is required. Revisit control polarity,
-  reset pulls and the zero word together. A firmware delay cannot change
-  the initial state. Verify [inrush and discharge](ci-supply.md#x035-plug-and-cut-cycle)
-  and measure backfeed before relying on power cycling for recovery.
+- **Can the host support startup?** Qualify
+  [direct VBUS](x035-usb.md#plug-in-current) with all tiles off.
+  Check the [switch defaults](../DESIGN.md#6-test-board) during plug-in,
+  RUN reset, USB recovery and stale COMMIT. Measure discharge and
+  backfeed before relying on power cycling for recovery.
 - **What is physically isolated?** Unplugging J1 and J3 opens the
   external hop only. Break switches default to pass. T6 and T7 share
   direct SEG7_A and SEG7_B even with the other breaks open. Define
@@ -53,8 +51,9 @@ against one board hash. Archive the matching scan header, parts and plots.
    Use a single current-limited, monitored USB source with a data path.
    Establish a permitted limit for the actual population before connecting
    a host. No parallel VBUS or probe supply. For a supervisor-only assembly trial, omit
-   the tile loads and pass devices and check residual rail drive. With all
-   parts fitted budget for all tiles from plug-in.
+   the tile loads and pass devices and check residual rail drive. On a populated
+   TPS22919 board verify all eight rails stay off. Budget for all tiles
+   from plug-in on the PMOS control.
 1. Hold U39 RUN low with an open drain after verifying isolation.
    Scope J2 VBUS, U30 input/output, TP102, U39 core supply at C44,
    TP106 and all fitted tile rails. Check for current limiting, overshoot,
@@ -100,10 +99,18 @@ against one board hash. Archive the matching scan header, parts and plots.
    observations in N+2 or later. Exercise reset with a benign nonzero
    word and prove stale controls cannot reappear.
 1. On failure, isolate probe drive first and remove board power under
-   control. Releasing OE alone can turn cut tiles back on.
+   control. Releasing OE requests all TPS22919 switches off and can
+   restart cut tiles on the PMOS control.
 
 ## Tile recovery and traffic
 
+1. On the TPS22919 board check USB configuration and available current.
+   With the programmer isolated, set only the T0 `POWER_ON` bit in a clean
+   frame and COMMIT. Verify its rail, main 3V3 and the other seven rails.
+   Keep the other tiles off for isolated recovery. For link tests,
+   [start subsequent tiles](x035-switch.md#limits-and-first-power)
+   one per COMMIT, preserving the powered set. Wait for measured recovery
+   before advancing.
 1. Start with a powered, quiescent T0 and stable rails. Use a qualified
    WCH-LinkE or equivalent via the [local row](x035-debug.md#contact-map)
    with both roots isolated. TP8 senses supply, TP9 is ground, TP10 is
