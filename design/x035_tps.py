@@ -1,5 +1,6 @@
 """Active-high X035 CI power capture. Preserve the routed PMOS control."""
 
+import math
 from typing import ClassVar
 
 from design import x035_local
@@ -106,14 +107,24 @@ def switched(
     return board
 
 
+# Trial interval after U57 isolates the pump and U58 releases sel.
+# docs/x035-usb.md#watchdog-discharge
+WATCHDOG_QUIET_MS = 3
+
+
 def check_override_step(
-    before: set[str] | None, after: set[str], *, power_good: set[int]
+    before: set[str] | None,
+    after: set[str],
+    *,
+    power_good: set[int],
+    watchdog_quiet_ms: float = 0,
 ) -> None:
     """Check one enabled latch transition for watchdog and pot source hazards.
 
     Use asserted scan net names. Pass None after any OE disable, even if
     the storage latch retained a known value. Qualify power independently
-    before the edge. This screens commands, not asynchronous brownouts.
+    before the edge. Count only continuous time with KA cut and defeat
+    released. This screens commands, not asynchronous brownouts.
     """
     if before is None:
         if after:
@@ -128,3 +139,11 @@ def check_override_step(
             enable not in before or enable not in after or i not in power_good
         ):
             raise ValueError(f"{override} requires stable, qualified power")
+    if "T0/POWER_ON" in before and "T0/POWER_ON" not in after:
+        if "T0/KA_CUT" not in before or "T0/KA_CUT" not in after:
+            raise ValueError("isolate the T0 keep-alive before and through the cut")
+        if (
+            not math.isfinite(watchdog_quiet_ms)
+            or watchdog_quiet_ms < WATCHDOG_QUIET_MS
+        ):
+            raise ValueError("allow T0 watchdog discharge before cutting power")
