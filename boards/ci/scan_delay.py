@@ -204,7 +204,12 @@ def _load(
 
 
 def trial(
-    net: Network, name: str, seed: int, pair: tuple[str, str] | None = None
+    net: Network,
+    name: str,
+    seed: int,
+    pair: tuple[str, str] | None = None,
+    *,
+    schmitt: frozenset[str] = frozenset(),
 ) -> dict:
     """Simulate one normalized edge and include residual charge for serial hold."""
     rng = random.Random(seed)  # noqa: S311 — deterministic load sweep
@@ -245,13 +250,28 @@ def trial(
             0.1 if serial else 0.025,
         )
     ns = [t * 1e9 - 2 for t in times]
-    row = {"name": name, "case": seed, "peak_ma": max(map(abs, current)) * 1000}
+    row: dict = {"name": name, "case": seed, "peak_ma": max(map(abs, current)) * 1000}
     if pair:
         row["light_heavy"] = pair
-    if serial or name == "srclk":
+    if serial or name == "srclk" or (schmitt and name == "commit"):
         row["edges"] = {}
+        if schmitt and name == "srclk":
+            row["rising"] = {}
         for pin, wave in zip(net.loads, waves, strict=True):
-            edge = scan_si.edge(ns, wave)
+            # Mirror a 15% falling threshold onto the rising step.
+            upper = 0.85 if pin.split(".")[0] in schmitt else 0.7
+            edge = scan_si.edge(ns, wave, upper=upper)
+            if "rising" in row:
+                # Only rising edges clock the registers. Retain the mirrored
+                # falling threshold for high/low pulse widths in edges.
+                ref = pin.split(".")[0]
+                rise = scan_si.edge(ns, wave, upper=0.75) if ref in schmitt else edge
+                row["rising"][ref] = [
+                    rise.first_ns,
+                    rise.settled_ns,
+                    rise.midpoint_ns,
+                    rise.reversals,
+                ]
             row["edges"][pin.split(".")[0]] = [
                 edge.first_ns,
                 edge.settled_ns,
@@ -279,7 +299,7 @@ def trial(
 def budget(rows: list[dict]) -> dict:
     """Stress with zero internal minimum delay and 310 ns launch plus setup."""
     result = {}
-    clocks = [r["edges"] for r in rows if r["name"] == "srclk"]
+    clocks = [r.get("rising", r["edges"]) for r in rows if r["name"] == "srclk"]
     for name in sorted({r["name"] for r in rows if "source" in r}):
         data = [r for r in rows if r["name"] == name]
         a = data[0]["source"]
@@ -319,7 +339,9 @@ def clock_pulses(rows: list[dict]) -> dict[str, float]:
     return widths
 
 
-def stress(nets: dict[str, Network]) -> list[dict]:
+def stress(
+    nets: dict[str, Network], *, schmitt: frozenset[str] = frozenset()
+) -> list[dict]:
     """Put the lightest clock load at launch and the heaviest at capture."""
     return [
         trial(
@@ -327,6 +349,7 @@ def stress(nets: dict[str, Network]) -> list[dict]:
             "srclk",
             seed,
             (n.route.driver.split(".")[0], n.loads[0].split(".")[0]),
+            schmitt=schmitt,
         )
         for n in nets.values()
         if n.cap
@@ -340,12 +363,25 @@ def main() -> None:
     parser.add_argument("board", type=Path)
     parser.add_argument("--cases", type=int, default=64)
     parser.add_argument("--jobs", type=int, default=3)
+    parser.add_argument(
+        "--schmitt",
+        action="store_true",
+        help="screen both observe registers with a wider input threshold band",
+    )
     args = parser.parse_args()
     nets = extract(args.board)
+    schmitt: frozenset[str] = frozenset()
+    if args.schmitt:
+        mapping = json.loads(args.board.with_suffix(".json").read_text())
+        schmitt = frozenset(
+            ref
+            for ref, key in mapping.items()
+            if key in {"PLANE/OBS0/U1", "PLANE/OBS1/U1"}
+        )
 
     def run(job: tuple[str, int]) -> dict:
         name, i = job
-        return trial(nets[name], name, i)
+        return trial(nets[name], name, i, schmitt=schmitt)
 
     cases = [
         (name, i)
@@ -354,10 +390,11 @@ def main() -> None:
     ]
     with ThreadPoolExecutor(args.jobs) as pool:
         rows = list(pool.map(run, cases))
-    rows.extend(stress(nets))
+    rows.extend(stress(nets, schmitt=schmitt))
     sys.stdout.write(
         json.dumps(
             {
+                "schmitt_screen": sorted(schmitt),
                 "budget": budget(rows),
                 "min_source_pulse_ns": clock_pulses(rows),
                 "rows": rows,

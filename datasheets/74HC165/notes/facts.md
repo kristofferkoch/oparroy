@@ -32,3 +32,11 @@ clock current separately. No SDK applies.
 at 50 pF. DS setup to CP requires 100 and 20 ns, DS hold requires
 5 ns at both voltages, and CP high and low each require 100 and
 20 ns. These are discrete test points.
+
+## Parallel input slew
+
+[Rev. 8 §9 Table 5 and §10 Table 6](../74HC_HCT165-v8.pdf) list
+maximum HC input rise and fall time per volt of 625, 139 and 83 ns/V
+at VCC of 2, 4.5 and 6 V respectively. The corresponding VIL maxima
+are 0.5, 1.35 and 1.8 V and VIH minima are 1.5, 3.15 and 4.2 V.
+No 3.3 V row or exception for parallel data while PL is high appears.
