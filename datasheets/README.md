@@ -58,6 +58,8 @@ only when the note says the detail wasn't extracted.
 [74LVC2G17](74LVC2G17/notes/facts.md),
 [PESD5V0U1BL](PESD5V0U1BL/notes/facts.md),
 [BAT54S](BAT54S/notes/facts.md),
+[BAS70-04](BAS70-04/notes/facts.md),
+[BAV99](BAV99/notes/facts.md),
 [LBAT54ALT1G](LBAT54ALT1G/notes/facts.md),
 [RB751V-40](RB751V-40/notes/facts.md),
 [BZT52C3V9S](BZT52C3V9S/notes/facts.md),
