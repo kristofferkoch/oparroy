@@ -168,6 +168,21 @@ def screen_x035(
                 "GREEN_A",
             }
         )
+    if any(fp.GetValue() == "74HC594" for fp in board.GetFootprints()):
+        nets.update(
+            {
+                "rclr_n",
+                "commit_raw",
+                "commit_low",
+                "request_low",
+                "both_low",
+                "commit_hold",
+                "permit",
+                "armed",
+                "disable_buf",
+                "clear_delay",
+            }
+        )
     if board.FindNet("prog_request"):
         nets.update({"prog_request", "prog_grant", "prog_clock", "prog_data"})
     nets.update(

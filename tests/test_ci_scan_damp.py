@@ -6,13 +6,15 @@ from oparroy.dsl import Circuit, KiCadLibraries, annotate
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_damp, scan_si  # noqa: E402
-from design import x035_damp  # noqa: E402
+from design import x035_damp, x035_efuse  # noqa: E402
 
 
-def _fixture(circuit: Circuit, refs: dict[str, str]) -> pcbnew.BOARD:
+def _fixture(
+    circuit: Circuit, refs: dict[str, str], signal: str = "srclk"
+) -> pcbnew.BOARD:
     # A separate straight track for each net, with all its pins on that line.
     board = pcbnew.BOARD()
-    nets = ["srclk_src", "srclk", *(f"srclk_{i}" for i in range(1, 5))]
+    nets = [signal + "_src", signal, *(f"{signal}_{i}" for i in range(1, 5))]
     for y, name in enumerate(nets):
         net = pcbnew.NETINFO_ITEM(board, name)
         board.Add(net)
@@ -68,3 +70,16 @@ def test_damping_on_measured_pads(kicad_libs: KiCadLibraries) -> None:
     source.FindPadByNumber("2").SetNet(board.FindNet("srclk_src"))
     with pytest.raises(ValueError, match="wrong scan pads"):
         scan_damp.routed_tree(board, refs, circuit, "srclk")
+
+
+def test_guarded_commit(kicad_libs: KiCadLibraries) -> None:
+    circuit = x035_efuse.capture(kicad_libs)
+    refs = dict(annotate(circuit).refs)
+    board = _fixture(circuit, refs, "commit")
+    guard = board.FindFootprintByReference(refs["Zguard"])
+    tree = scan_damp.routed_tree(board, refs, circuit, "commit")
+    assert tree.driver == refs["Zguard"] + ".6"
+    assert len(tree.paths) == 13  # noqa: PLR2004 — eleven registers and two observers
+    guard.SetDNP(True)  # noqa: FBT003 — KiCad positional API
+    with pytest.raises(ValueError, match="expected fitted COMMIT guard"):
+        scan_damp.routed_tree(board, refs, circuit, "commit")

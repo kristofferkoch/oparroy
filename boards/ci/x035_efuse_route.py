@@ -16,6 +16,19 @@ from design.x035_tile import Pose
 from oparroy.dsl import Circuit, KiCadLibraries
 
 SITES: dict[str, Pose] = {
+    "Y5": (66.0, 107.35, 0),
+    "Xidle": (52.6, 106.1, 0),
+    "Zref1": (65.8, 104.8, 0),
+    "Zref2": (62.25, 113.6, 0),
+    "Zref3": (66.4, 129.35, 0),
+    "Zref4": (71.15, 129.2, 0),
+    "Zguard": (60.3, 108.6, 180),
+    "Zdec": (54.7, 110.55, 90),
+    "Xinhibit": (66.6, 122.7, 0),
+    "Xbypass": (67.95, 118.0, 180),
+    "Ztime": (71.8, 124.5, 90),
+    "Zdelay": (71.8, 120.9, 90),
+    "PLANE/R_OE": (62, 103.8, 0),
     "Uin": (14, 96.5, 0),
     "Cfront": (10.85, 99.7, 180),
     "Cslew": (17.4, 97.5, 0),
@@ -62,8 +75,8 @@ def placed(directory: Path) -> Path:
 
 
 CHANGES = Path(__file__).with_name("candidates") / "x035-efuse.txt"
-_FIXED = "91d2d669bcd21e4df3aa2a66bfc95015a9ff7a09b11d34382b21dec686e13848"
-_SIGNALS = "dfefb91483894435c1fb3729f5accd4e0a729a6cb01814cf7aaca10901080b0c"
+_FIXED = "35b715c239cf373d4d70bc9ad02a23d33a678be03c223ff6408206f0c4364d39"
+_SIGNALS = "ffcb7c8dd00ff2e9319534dde38f48baef50f36f132a7bfdb8c017051b6e2f9e"
 
 
 def legend(path: Path) -> None:
@@ -92,12 +105,13 @@ def legend(path: Path) -> None:
 
 
 def signals() -> str:
-    """Replace whole AC and segment nets before appending inlet copper."""
+    """Replace whole AC, segment and guard nets before appending inlet copper."""
     routes = {}
     for data in (
         integrated.signals(),
         CHANGES.with_name("x035-bas.txt").read_text(),
         CHANGES.with_name("x035-segments.txt").read_text(),
+        CHANGES.with_name("x035-clear.txt").read_text(),
     ):
         for block in data.split("@ ")[1:]:
             routes[block.splitlines()[0]] = block
@@ -107,7 +121,9 @@ def signals() -> str:
 def generate(directory: Path) -> Path:
     """Replay the retained signals and new inlet against the protected pad map."""
     path = placed(directory)
-    x035_route.route(path, extra_returns=integrated.return_offsets())
+    x035_route.route(
+        path, extra_returns=integrated.return_offsets() | {"Zref4": ((0, 1), (0, 1))}
+    )
     with TemporaryDirectory() as folder:
         snapshot = Path(folder) / "signals.txt"
         snapshot.write_text(signals())
