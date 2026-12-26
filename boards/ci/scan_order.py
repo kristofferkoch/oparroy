@@ -126,6 +126,11 @@ def layout(board: pcbnew.BOARD, mapping: dict[str, str]) -> Layout:
         pins = pads[ref]
         incoming, a = pins["14" if name in controls else "10"]
         outgoing, b = pins["9"]
+        delay = refs.get(f"Zd_data_{name}")
+        if delay:
+            if pads[delay]["1"][0] != outgoing:
+                raise ValueError(f"disconnected serial delay at {name}")
+            outgoing = pads[delay]["2"][0]
         stages[name] = (a, b)
         links[incoming] = name, outgoing
         for number in _CONTROL if name in controls else _OBSERVE:

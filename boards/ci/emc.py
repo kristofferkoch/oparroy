@@ -183,6 +183,13 @@ def screen_x035(
                 "clear_delay",
             }
         )
+    if board.FindNet("drive_north"):
+        nets.update(
+            {"north", "south", "middle", "drive_north", "drive_south", "drive_middle"}
+        )
+        nets.update(
+            p.GetNetname() for p in board.GetPads() if p.GetNetname().startswith("Zd_")
+        )
     if board.FindNet("prog_request"):
         nets.update({"prog_request", "prog_grant", "prog_clock", "prog_data"})
     nets.update(

@@ -1241,6 +1241,8 @@ class _Routing:
     def plane_fanout(self, *, x035: bool = False) -> None:
         """Escape isolated surface lands to the two internal supply planes."""
         for path, part in sorted(self.parts.items()):
+            if x035 and path.startswith("Zd_"):
+                continue  # Dedicated scan drops replayed with their receiver traces.
             if not x035 and path in _STITCHING:
                 continue  # Dedicated plane connections follow the fixed routes.
             for pad in part.Pads():

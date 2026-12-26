@@ -1,0 +1,105 @@
+"""Pin-level requirements for the 1 MHz scan option."""
+
+from __future__ import annotations
+
+import itertools
+
+import pytest
+
+pytest.importorskip("pcbnew")
+
+from boards.ci.scan_delay import budget
+from design import x035_delay
+from oparroy.dsl import KiCadLibraries, raise_on_errors, solve
+
+
+def test_delay(kicad_libs: KiCadLibraries) -> None:
+    board = x035_delay.capture(kicad_libs)
+    raise_on_errors(solve(board).issues)
+    parts = board.parts
+    order = [
+        "AUX2",
+        "T7",
+        "AUX0",
+        "T0",
+        "T1",
+        "T2",
+        "AUX1",
+        "T3",
+        "T4",
+        "T5",
+        "T6",
+        "OBS1",
+        "OBS0",
+    ]
+    assert parts["PLANE/AUX2/U1"].pin(14).net is board.nets["sdo"]
+    assert parts["PLANE/OBS0/U1"].pin(9).net is board.nets["sdi"]
+    for a, b in itertools.pairwise(order):
+        src = parts[f"PLANE/{a}/U1"]
+        dst = parts[f"PLANE/{b}/U1"]
+        r = parts["Zd_data_" + a]
+        cap = parts["Zd_cap_" + a]
+        assert r.value == "1k"
+        assert cap.value == "82p"
+        assert r.pin(1).net is src.pin(9).net
+        assert (
+            r.pin(2).net
+            is cap.pin(1).net
+            is dst.pin(10 if b.startswith("OBS") else 14).net
+        )
+        assert cap.pin(2).net is board.nets["GND"]
+        if not a.startswith("OBS"):
+            for pin, key, value, prefix in (
+                (11, "clk", "150", "srclk_"),
+                (12, "latch", "330", "commit_"),
+                (13, "clear", "330", "rclr_n"),
+            ):
+                arm = parts[f"Zd_{key}_{a}"]
+                assert arm.value == value
+                assert arm.pin(2).net is src.pin(pin).net
+                assert arm.pin(1).net.name.startswith(prefix)
+    assert parts["Zd_guard"].pin(2).net is parts["Zguard"].pin(13).net
+    for i in range(2):
+        buf = parts[f"Zd_buf{i}"]
+        assert buf.pin(1).net is board.nets[f"swio_a{i}"]
+        assert buf.pin(2).net is parts[f"Zd_bypass{i}"].pin(2).net is board.nets["GND"]
+        assert buf.pin(5).net is parts[f"Zd_bypass{i}"].pin(1).net is board.nets["3V3"]
+    assert parts["Zd_buf0"].pin(3).net is board.nets["swio_a0"]
+    assert parts["Zd_buf1"].pin(3).net is board.nets["GND"]
+    assert parts["Zd_buf1"].pin(4).net is None
+    for bank, idx, pin, count in (
+        ("north", 0, 6, 7),
+        ("south", 0, 4, 5),
+        ("middle", 1, 6, 6),
+    ):
+        r = parts[f"Zd_source_{bank}"]
+        assert r.value == "33"
+        assert r.pin(1).net is parts[f"Zd_buf{idx}"].pin(pin).net
+        assert r.pin(2).net is board.nets[bank]
+        assert len(board.nets[bank].pins) == count + 1
+    for root in ("CLK", "DBG", "SWIO"):
+        for j in range(1, 8):
+            arm = parts[f"Zd_{root}_SW{j}"]
+            assert arm.pin(2).net is parts[f"{root}/SW{j}"].pin(6).net
+            assert arm.value == ("150" if j == 1 else "220")
+            assert arm.pin(1).net.name in (
+                {"swio_a2"}
+                if j == 1
+                else {"middle"}
+                if j in (2, 3)
+                else {"north", "south"}
+            )
+
+
+def test_band_budget() -> None:
+
+    rows = [
+        {"name": "srclk", "edges": {"A": [2, 7], "B": [5, 13]}},
+        {"name": "srclk", "edges": {"A": [7, 15], "B": [3, 11]}},
+        {"name": "link", "source": "A", "edges": {"B": [30, 140]}, "early_ns": 28},
+        {"name": "link", "source": "A", "edges": {"B": [34, 148]}, "early_ns": 31},
+    ]
+    result = budget(rows)["link"]
+    # Capture late hurts hold. Capture early hurts setup on the next cycle.
+    assert result["hold"] == 28 - 5 - (13 - 2)
+    assert result["setup"] == 1000 - 310 - 148 + (3 - 15)
