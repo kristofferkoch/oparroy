@@ -13,17 +13,17 @@ map. Compare passive orientations instead, keeping the resistance on the
 driver side of each serial link and the shunt near its receiver. Use
 individual 0402 parts so that the damping arms can follow their pins.
 
-* Place 1 kΩ 1% and 82 pF 5% C0G on each of the twelve internal serial
+- Place 1 kΩ 1% and 82 pF 5% C0G on each of the twelve internal serial
   hops, including the two links ending at the 165s. Retain 68 Ω at R355.
-* Add 150 Ω to each 594 SRCLK input and 330 Ω to each storage clock
+- Add 150 Ω to each 594 SRCLK input and 330 Ω to each storage clock
   and storage clear input. Add 330 Ω to the guard input on clear.
   The two 165 clock inputs keep their original connections.
-* Use two 74LVC2G17GW devices with local 100 nF bypass. Split A0 into
+- Use two 74LVC2G17GW devices with local 100 nF bypass. Split A0 into
   independent groups of seven and five switches. Drive A1 as one group
   of six. Terminate each buffer output with 33 Ω and each downstream
   input with 220 Ω. Ground the unused input. Leave A2 direct with
   150 Ω at each of its three receivers.
-* Add eleven 100 nF plane transfer capacitors at congested layer
+- Add eleven 100 nF plane transfer capacitors at congested layer
   changes. The 97 extra placements bring the count to 1076.
   The placement and routed copper are replayed with geometry and
   signal hashes. Revisit both when changing any part or track.
@@ -73,15 +73,15 @@ with lumped loads. It does not measure the new address trees.
 The 888 transients comprise 288 serial cases, 576 mixed cases and
 24 skew stress cases. No sampled threshold recrossings were found.
 
-| Quantity | Worst observed |
-| --- | --- |
-| Internal hold margin | +8.83 ns at U23 → U24 |
-| Internal setup margin | +527.62 ns at U22 → U23 |
-| U23 → U24 setup margin | +536.92 ns |
-| U23 → U24 midpoint skew | +3.79 ns |
-| Data 10–90% transition | 262 ns |
-| Mux select slice | 6.85 ns/V on A2 against 10 ns/V |
-| Buffered mux select slice | 5.21 ns/V on A0 north |
+| Quantity                  | Worst observed                  |
+| ------------------------- | ------------------------------- |
+| Internal hold margin      | +8.83 ns at U23 → U24           |
+| Internal setup margin     | +527.62 ns at U22 → U23         |
+| U23 → U24 setup margin    | +536.92 ns                      |
+| U23 → U24 midpoint skew   | +3.79 ns                        |
+| Data 10–90% transition    | 262 ns                          |
+| Mux select slice          | 6.85 ns/V on A2 against 10 ns/V |
+| Buffered mux select slice | 5.21 ns/V on A0 north           |
 
 Probe clear at U22 pin 13. One case reversed by 36 mV within the input
 band without crossing any of the three sampled thresholds twice.
