@@ -277,3 +277,21 @@ layout for qualification. Scope T5/T6 gate to source and PC3 to
 local ground through mask 7, all outputs falling, OE release and
 RUN. Check T2 during simultaneous U19 switching. Look for unwanted
 resets and confirm intentional pulses at the MCU.
+
+### Protected prototype waiver
+
+Accept the 27 known reset reference changes for supervised prototype
+bring-up on the protected X035 fixture. Keep the 5 mm screen and its
+nonzero exit status. The [board test](../tests/test_x035_efuse_route.py)
+allows 16 gate and 11 PC3 exceptions only at the listed vias and within
+their reviewed distances. A resolved finding can disappear. A new site,
+a longer detour or a missing bypass requires review. Plane gaps, missing
+connectivity and the cable-side findings remain outside this waiver.
+
+Reset is intermittent. The earlier gate sweeps above show settling
+by 100 ns and small quiet-gate excursions in the cases modeled. Fast
+edges and negative excursions remain concerns. The screen measures
+geometry and the sweeps omit PC3 and EMI. Retain the existing routing
+and capacitance for this build. Before wider use, run the T2/T5/T6
+scope checks above. Reopen the layout on unexpected resets, missed
+commands, excessive pin excursions or a driver or stackup change.
