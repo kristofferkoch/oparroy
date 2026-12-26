@@ -95,3 +95,83 @@ def test_scan_return_budget(board: pcbnew.BOARD) -> None:
         assert report["violations"] == len(report["plane_crossings"]) + int(expected)
     stitched = LayoutRules(stitching_capacitors=("C2",))
     assert screen(board, stitched)["transfers"][0]["too_far"] is False
+
+
+@pytest.mark.parametrize("limit", [0, -1, float("nan"), float("inf")])
+def test_invalid_budget(board: pcbnew.BOARD, limit: float) -> None:
+    from boards.ci.emc import screen_x035  # noqa: PLC0415
+
+    with pytest.raises(ValueError, match="positive finite"):
+        screen_x035(board, cables_only=True, max_return_ohm=limit)
+    with pytest.raises(ValueError, match="cables-only"):
+        screen_x035(board, max_return_ohm=1)
+
+
+def test_cable_model(board: pcbnew.BOARD, monkeypatch: pytest.MonkeyPatch) -> None:
+    from boards.ci import cable_returns, emc  # noqa: PLC0415
+
+    edge = pcbnew.PCB_SHAPE(board)
+    edge.SetShape(pcbnew.SHAPE_T_RECT)
+    edge.SetLayer(pcbnew.Edge_Cuts)
+    edge.SetStart(pcbnew.VECTOR2I_MM(0, 0))
+    edge.SetEnd(pcbnew.VECTOR2I_MM(240, 180))
+    edge.SetWidth(pcbnew.FromMM(0.05))
+    board.Add(edge)
+    for x in (12, 20):
+        via = pcbnew.PCB_VIA(board)
+        via.SetPosition(pcbnew.VECTOR2I_MM(x, 10))
+        via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+        via.SetNet(board.FindNet("srclk"))
+        board.Add(via)
+    for layer, start, end in (
+        (pcbnew.F_Cu, 9, 21),
+        (pcbnew.B_Cu, 9, 13),
+        (pcbnew.B_Cu, 19, 21),
+    ):
+        track = pcbnew.PCB_TRACK(board)
+        track.SetLayer(layer)
+        track.SetNet(board.FindNet("srclk"))
+        track.SetWidth(pcbnew.FromMM(0.15))
+        track.SetStart(pcbnew.VECTOR2I_MM(start, 10))
+        track.SetEnd(pcbnew.VECTOR2I_MM(end, 10))
+        board.Add(track)
+    _cap(board, "C1", (20, 21))
+    _cap(board, "C2", (21, 22), "5V")
+    _cap(board, "C3", (20, 21))
+    for fp in board.GetFootprints():
+        fp.SetValue("100n")
+        fp.SetDNP(fp.GetReference() == "C3")
+    report: emc.ReturnReport = {
+        "nets": ["srclk"],
+        "transfers": transfer_distances(board, {"srclk"}, set()),
+        "incomplete": [],
+        "plane_crossings": [],
+        "stitched_bridges": [],
+        "transfer_limit_mm": 5,
+        "violations": 3,
+    }
+    for row in report["transfers"]:
+        row["too_far"] = True
+
+    def fake(
+        _ports: object, _caps: object, pairs: list[tuple[int, int]]
+    ) -> list[list[float]]:
+        return [[1, 1, 1, 1, 1, 2] for _ in pairs]
+
+    monkeypatch.setattr(cable_returns.model, "impedances", fake)
+    cable_returns.evaluate(board, report, None)
+    assert report["plane_model"]["bypasses"] == 1
+    assert report["plane_model"]["unscored_indices"] == [2]
+    assert report["violations"] == len(report["transfers"])
+    cable_returns.evaluate(board, report, 2)
+    assert report["violations"] == 1  # unpaired via
+    cable_returns.evaluate(board, report, 1.5)
+    assert report["violations"] == 2  # noqa: PLR2004 - one extra pair
+    report["plane_crossings"] = [{"net": "srclk"}]
+    cable_returns.evaluate(board, report, 100)
+    assert report["plane_model"]["pairs"] == []
+    assert report["violations"] == 1 + len(report["transfers"])
+    report["plane_crossings"] = []
+    report["incomplete"] = ["srclk"]
+    cable_returns.evaluate(board, report, 100)
+    assert report["plane_model"]["pairs"] == []
