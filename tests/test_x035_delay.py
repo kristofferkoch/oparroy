@@ -84,7 +84,9 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
         ("middle", 1, 6, 6),
     ):
         r = parts[f"Zd_source_{bank}"]
-        assert r.value == "33"
+        assert r.value == "47"
+        assert r.footprint == "Resistor_SMD:R_0402_1005Metric"
+        assert not r.dnp
         assert r.pin(1).net is parts[f"Zd_buf{idx}"].pin(pin).net
         assert r.pin(2).net is board.nets[bank]
         assert len(board.nets[bank].pins) == count + 1

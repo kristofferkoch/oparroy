@@ -143,10 +143,10 @@ Reapply every release check to the X035 capture before selecting a layout.
   no sampled threshold recrossings, +8.83 ns worst internal hold margin and
   +527.62 ns worst internal setup margin. Check the sensitivity assumptions
   against the fitted HC594, HCS14 and LVC2G17 parts. Resolve or explicitly
-  accept the unguaranteed clear and address driver pulses, modeled at 30.2 and
-  46.2 mA respectively. Review the omitted nonlinear drivers, package
-  parasitics, clamps, coupling and rail bounce. Define probe points and scope
-  limits for first-article verification.
+  accept the unguaranteed clear and address driver pulses, modeled at 30.2 mA
+  at 3.3 V and 38.6 mA at 3.2 V respectively. Review the omitted
+  nonlinear drivers, package parasitics, clamps, coupling and rail bounce.
+  Define probe points and scope limits for first-article verification.
   **Blocked by:** — · **Unblocks:** T45
 - **T61 — Close delay-board bypasses and oscillator clearance.**
   *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins)
