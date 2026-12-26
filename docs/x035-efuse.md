@@ -110,6 +110,7 @@ kicad-cli pcb drc "$board" --format json -o build/protected/drc.json
 python -m boards.ci.x035_ac_layout "$board" --estimate
 python -m boards.ci.emc --x035 "$board" >build/protected/returns.json
 python -m boards.ci.emc --x035 "$board" --contacts-only >build/protected/contacts.json
+python -m boards.ci.emc --x035 "$board" --cables-only >build/protected/cables.json
 ```
 
 The 971-footprint review board passes KiCad DRC with zero opens.
@@ -120,10 +121,22 @@ The longest is T5/RESET_ASSERT at (121, 139.9) mm with a 19.80 mm
 distance to the farther bypass pad. Keep fabrication on hold until
 those returns, the contact findings and the [release review](ci-bringup.md) close.
 
-The separate contact screen follows R1.2 and R2.2 to the cable or the
-break switch. On both the original and revised protected fixture, it finds
-one In1 ground gap under T3/TX_A#a at (216.10, 35.64) mm and 69 of 73
-layer transfers beyond the 5 mm bypass criterion. SEG2_B increases from
-four to six remote transfers and SEG4_B drops from seven to five.
+The contact screen follows R1.2 and R2.2 to the cable or break switch.
+The cable screen adds R3.1 and R4.1 on the receive side. This includes
+SEG4_A and SEG8_A, which the transmit screen misses. Following straight
+tracks through unsplit tees inside the via antipad clears five apparent
+gaps on the original board, including T3/TX_A#a. Both boards have zero
+gaps and zero incomplete nets with that correction.
+
+| Scope                | Transfers before → after | Beyond 5 mm before → after | Back copper (mm) before → after |
+| -------------------- | ------------------------ | -------------------------- | ------------------------------- |
+| SEG4_A               | 4 → 3                    | 4 → 3                      | 122.7 → 3.8                     |
+| SEG8_A               | 7 → 4                    | 6 → 3                      | 92.3 → 52.1                     |
+| SEG8_B               | 6 → 3                    | 4 → 1                      | 83.9 → 78.4                     |
+| 18 transmit contacts | 73 → 70                  | 69 → 66                    |                                 |
+| 34 cable nets        | 125 → 118                | 118 → 111                  |                                 |
+
+The three segments gain 29.8 mm of total trace length while moving
+164.4 mm off the back layer. Both contact and cable screens still exit 1.
 The screen counts only shared 3V3-to-GND bypasses. Check the actual
 return loops before treating switched-rail capacitors as bridges.

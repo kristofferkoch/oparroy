@@ -63,7 +63,7 @@ def placed(directory: Path) -> Path:
 
 CHANGES = Path(__file__).with_name("candidates") / "x035-efuse.txt"
 _FIXED = "91d2d669bcd21e4df3aa2a66bfc95015a9ff7a09b11d34382b21dec686e13848"
-_SIGNALS = "dec72ea552fac73d83062ed4cd8077ea082606ab252e5b0c9b98b2e1e19a3a8e"
+_SIGNALS = "dfefb91483894435c1fb3729f5accd4e0a729a6cb01814cf7aaca10901080b0c"
 
 
 def legend(path: Path) -> None:
@@ -92,9 +92,13 @@ def legend(path: Path) -> None:
 
 
 def signals() -> str:
-    """Replace whole AC nets before appending the inlet's incremental copper."""
+    """Replace whole AC and segment nets before appending inlet copper."""
     routes = {}
-    for data in (integrated.signals(), CHANGES.with_name("x035-bas.txt").read_text()):
+    for data in (
+        integrated.signals(),
+        CHANGES.with_name("x035-bas.txt").read_text(),
+        CHANGES.with_name("x035-segments.txt").read_text(),
+    ):
         for block in data.split("@ ")[1:]:
             routes[block.splitlines()[0]] = block
     return "".join("@ " + block for block in routes.values()) + CHANGES.read_text()
