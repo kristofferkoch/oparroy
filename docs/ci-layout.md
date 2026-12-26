@@ -909,6 +909,36 @@ through tracks and vias alone. A plane can still connect the pads.
 vias. It excludes plane detours, via depth and package paths. Review
 current spreading, loop impedance and coupling separately.
 
+### Protected delay board
+
+Run the command above on `build/delay/ac-efuse.kicad_pcb` after
+[replaying the candidate](x035-delay.md#reproduction). On board
+`33e881b6e65f`, KiCad 10.0.9 reports zero violations and zero opens
+under the project rules. The physical review still exits 1.
+
+Of 34 loops, all 13 register pairs U17–U29 / C12–C24 pass the pin
+screen. Pin 16 reaches the capacitor on the front with no intervening
+via and at most 2.501 mm and 5.001 squares of track. Each capacitor
+ground reaches a via in 1 mm. The largest ground via separation is
+12.269 mm. The flash and 18 AC buffers also pass.
+
+The two address buffers need separate review. The
+[path search](../src/oparroy/dsl/layout_check.py) starts at pad centers.
+On both pairs the track endpoints sit 0.0375 mm off the IC pad centers
+and 0.020 mm off the capacitor centers. That accounts for eight missing
+escape measurements and both missing capacitor ground paths. Check
+these paths from copper inside the pads or center the endpoints before
+repeating the review. Keep the explicit supply check in place.
+
+- U138.5 and C182.1 terminate at different 3V3 vias at (122.2, 105.6)
+  and (122.5, 104.1) mm. Route a direct front connection or justify
+  the plane loop.
+- U139.5 reaches a bend at (85.5, 92.2) mm near the edge of C183.1.
+  KiCad's front copper shapes confirm that the 0.15 mm segment from
+  that bend to (86.1, 92.8) mm overlaps the land. Measure the path
+  through the pad or take the feed through its center. Use U139.2 for
+  the return even though U139.3 also connects to ground.
+
 ## Oscillator proximity
 
 The [physical review](#physical-bypass-pins) reports `oscillator` on
@@ -953,6 +983,15 @@ unexpanded pad group box or oscillator trace. `nearest_group_or_trace`
 names that target. Keep the separate local test because the expanded
 boxes include square corners. Projected overlap gives zero even when
 a ground plane separates the layers.
+
+On the [protected delay board](#protected-delay-board), 22 broad hits
+remain. None enters the 0.5 mm local margin and no foreign pad enters
+it. Of 16 front segments the nearest is T3/POT_PWM at 0.625 mm. Of
+three vias and three rear segments dbg_rx comes closest at 0.718 and
+0.844 mm respectively. Seven of nine shielded rear segments enter the
+projected margin on PLANE/chain_aux0, srclk_1, prog_request and
+sup_swdio. Include active 1 MHz scan and programming requests in the
+startup comparison below. Retain the broad flag pending that review.
 
 On [integrated board](scan-dvi.md#default-off-layout) `4a0c835237b7`,
 23 broad hits remain for review. None enters the local margin and
