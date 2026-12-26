@@ -39,13 +39,10 @@ graph TD
     T69 --> T80[T80 X035 CI tiles]
     T39 --> T80
     T85[T85 Balanced framing] --> T72
-    T80 --> T86[T86 New placement and copper]
-    T86 --> T57
-    T86 --> T45
+    T80 --> T57
+    T80 --> T45
     T39[T39 Partial connector faults] --> T79
     T77[T77 X035 node capture] --> T80
-    T87[T87 Individual tile reset] --> T78[T78 Onboard programming]
-    T78 --> T80
     T80 --> T10c
     T59[T59 CI fabrication checks] --> T10c
     T60[T60 CI power transients] --> T10c
@@ -59,7 +56,6 @@ graph TD
     T36 --> T56
     T56 --> T10c
     T66[T66 Boundary drive isolation] --> T10c
-    T78 --> T10c
     T68[T68 Observe input transitions] --> T10c
     T10c --> T81[T81 Isolated tile bring-up]
     T70[T70 Boot and debug tools] --> T81
@@ -123,50 +119,17 @@ V003 board.
   time between blocks and compare with a continuous receive path.
   Check the timer handoff and UART error retention on silicon.
   **Blocked by:** — · **Unblocks:** T72
-- **T87 — Qualify individual tile resets.** Start from the
-  [local NFET comparison](docs/ci-reset-bank.md#local-nfet-comparison).
-  Check A0 settling and close the 39 remote transfers. Compare the
-  [T1 pin exchange](docs/fdv-gates.md#t1-reassignment) before rerouting.
-  Start with the [2SK3018 and 10 kΩ candidate](docs/x035-usb.md#reset-and-button-sinks).
-  Test [unterminated AO3400A and 2SK3018](docs/fdv-gates.md#unterminated-alternatives)
-  on U28 with all four sinks switching. Bound high-impedance release
-  and quiet-output glitches before choosing one part for both roles.
-  Bench the [FDV301N screen](docs/fdv-gates.md) against the 2N7002
-  for reset and button sinks. Try 27 and 33 Ω at the 595. Verify
-  gate undershoot, loaded high, false turn-on and OE release.
-  If U129 wins on placement cost, close its 92 remote transfers,
-  SSOP toe coverage and input drive margins.
-  Measure PC3 bias, release, pulse width and noise under traffic.
-  Compare local filtering with the single-placement option. Test OE
-  high, zero frame, stale latch, RUN, USB boot and tile power transitions.
-  Reject backfeed and spurious neighbour resets. Drive all 256 masks
-  from supervisor firmware using the generated map and preserve every
-  other control. Check reset recovery with debug disconnected before
-  relying on it for a broken image.
-  **Blocked by:** — · **Unblocks:** T78
-- **T78 — Qualify autonomous two-wire programming.** Use the
-  [onboard RP2040 paths](docs/ci-program.md) for all eight G8R6s.
-  Prove RVSWD transactions, UID selection, erase, write, verify and
-  bad-image recovery over USB. Reject out-of-range addresses and
-  stale requests. Enforce [mutual exclusion](docs/ci-program.md#attach-sequence)
-  across USB, scan, debug and fault injection. Test cancellation in
-  every phase, queued COMMIT, DMA still driving, timeout, disconnect
-  and RUN reset. Bound normal rail droop and discharge before a cut.
-  Check GPIO pulls, U128 input thresholds and delay, R333/R1
-  levels, target clock bleeds, data turnaround and break before COMMIT.
-  Test backfeed and wrong-target writes across commanded transitions.
-  Recover interrupted user flash on the same UID after safe detach.
-  Check the external fallback with all three links removed.
-  **Blocked by:** T87 · **Unblocks:** T80, T10c
 - **T32 — Prepare RP2040 supervisor firmware.** Build a
   [safe USB smoke image](docs/ci-bringup.md#supervisor-recovery).
-  Verify the continuous scan echo with OE released before the first
-  commit. Use the generated scan and programmer headers.
-  Default to disarmed with both data and clock floating. Provide
-  USB commands, two link endpoints, timestamped capture and fault
-  injection. Test the scan zero load, pre-edge SDI sampling, settling
-  and earliest valid response in frame N+2. Use the X035 debug pair for
-  programming. Keep one-wire SWIO only in the V003 comparison.
+  Connect the existing [startup controller](docs/x035-operating.md#supervisor-startup)
+  to USB power permission, a timer and the physical scan transport. Verify the
+  two-pass echo with storage clear before the first COMMIT and preserve the
+  1 µs shift spacing. Use the delay candidate's generated scan and programmer
+  headers. Default to disarmed with both data and clock floating. Provide USB
+  commands, two link endpoints, timestamped capture and fault injection. Test
+  pre-edge SDI sampling, settling and earliest valid response in frame N+2.
+  Use the X035 debug pair for programming. Keep one-wire SWIO only in the V003
+  comparison.
   **Blocked by:** — · **Unblocks:** T12, T41
 
 ### Shared CI and DSL work
@@ -175,38 +138,41 @@ Use the existing board to exercise the review tools. Treat reference
 designators and component counts below as V003 regression inputs.
 Reapply every release check to the X035 capture before selecting a layout.
 
-- **T58 — Decide scan termination before release.** *Shape: simulation.*
-  Replace the [edge sweep](docs/scan-plane.md#routed-edge-screen)
-  assumptions with fab stackup, driver, package, clamps, loads and
-  return paths. Apply the independent sweeps to fitted parts. Include
-  open-drain enable and serial damping. Resolve threshold recrossings
-  and settling at every receiver. Reserve damping footprints and probe access
-  at SRCLK and COMMIT and repeat timing and return checks after rerouting.
+- **T58 — Review protected scan stress before release.** *Shape: simulation.*
+  Start with the [888 routed cases](docs/x035-delay.md#routed-timing-results):
+  no sampled threshold recrossings, +8.83 ns worst internal hold margin and
+  +527.62 ns worst internal setup margin. Check the sensitivity assumptions
+  against the fitted HC594, HCS14 and LVC2G17 parts. Resolve or explicitly
+  accept the unguaranteed clear and address driver pulses, modeled at 30.2 and
+  46.2 mA respectively. Review the omitted nonlinear drivers, package
+  parasitics, clamps, coupling and rail bounce. Define probe points and scope
+  limits for first-article verification.
   **Blocked by:** — · **Unblocks:** T45
-- **T61 — Close scan and flash bypasses and oscillator clearance.**
-  *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins).
-  Route each 595 bypass to pin 16. Pin 10 ties clear high and cannot
-  substitute for VCC. Verify both 165 loops too. Assign a capacitor
-  to U29.8 and check its return to U29.4. Resolve any shared path
-  with measured evidence. Require a clean pin review before choosing
-  the final layout. Resolve the [oscillator screen](docs/ci-layout.md#oscillator-proximity)
-  findings, including the T3/POT_PWM via at (36.1034, 47.546) mm.
-  Test with a removed bypass. Include both debug wires and reference changes
-  in the routed review.
+- **T61 — Close delay-board bypasses and oscillator clearance.**
+  *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins)
+  on the [protected 1 MHz candidate](docs/x035-delay.md). Verify every HC594
+  and 165 supply and ground loop against its assigned capacitor. Require a
+  clean pin review before selecting the final layout. Resolve the
+  [oscillator screen](docs/ci-layout.md#oscillator-proximity) on the same board
+  hash and define startup checks under scan, PWM and debug traffic. Test
+  startup and a removed bypass on the assembled board.
   **Blocked by:** — · **Unblocks:** T45
-- **T55 — Close CI reset transients and driven-low levels.** *Shape: verification.*
-  Start with the [release margins](docs/ci-reset.md#release-corners).
-  Bound the load on `oe_n` from the selected stackup and routed trace,
-  verify HC thresholds and transition time at the approved rail limits
-  and close both [driven-low gaps](docs/ci-reset.md#driven-low-screen).
-  Resolve ADC CS low with a supported VOL bound or change the interface.
-  Include pull tolerance over temperature and total bank sink current.
-  Include U128 on OE. Check rail ramps and supervisor-only resets with old scan outputs
-  active. Specify scope limits for the first build.
+- **T55 — Close the remaining CI driven-low gap.** *Shape: verification.*
+  The protected HC594 circuit clears stored controls on disable, and the
+  [prototype waiver](docs/ci-reset-bank.md#protected-prototype-waiver) covers
+  the 27 reviewed reset reference changes. Resolve
+  [ADC CS low](docs/ci-reset.md#driven-low-screen) with compatible RP2040 VOL
+  and ADC VIL limits at the shared rail, or change the interface. Include pull
+  tolerance, total sink current, supply ramps and supervisor-only reset in the
+  review. Specify scope limits for the first build; measure actual reset and
+  clear behavior during isolated-tile bring-up.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
-  Verify SW9 actuator and TP96/97 pogo clearance. Reprice the
-  programmer population. Verify the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
+  Use the 1077-placement [protected delay candidate](docs/x035-delay.md), not
+  the 836-placement integrated comparison. Review the eFuse RPW lands and
+  paste, the new 0402 damping orders and live HCS14 stock. Verify SW9 actuator
+  and TP96/97 pogo clearance. Reprice the complete population. Verify the
+  [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Review plotted mask, paste, silk and copper against the intended
   stackup, finish and assembly tier. Check plotted field clipping
   and pad clearance, connector pin 1, polarity, probe access,
@@ -220,35 +186,24 @@ Reapply every release check to the X035 capture before selecting a layout.
   Check stencil area ratio (aperture area divided by the product of
   perimeter and foil thickness) for SUP/U1 and T6/FI1/RSH against the chosen assembly process.
   **Blocked by:** — · **Unblocks:** T10c
-- **T60 — Simulate tile power switching and recovery.** *Shape: simulation.*
-  Start with the [eight-tile comparison](docs/x035-switch.md#eight-tile-power-comparison).
-  Use the [routed TPS22919 board and active-high map](docs/scan-dvi.md#default-off-layout).
-  Repeat reset-state and isolation proofs before release.
-  Check QOD ground currents and keep TPS22917 as the slower fallback.
-  Verify [default-off startup](DESIGN.md#6-test-board) during plug-in,
-  RUN reset and USB recovery. Check zero COMMIT, OE release and stale
-  controls. Define a supervisor-only assembly option.
-  Check discharge and backfeed before relying on a power cut.
-  Extend the [plug and restart screen](docs/ci-supply.md#x035-plug-and-cut-cycle).
-  Sweep cable and source impedance, existing rail load, effective
-  capacitance, ESR and gate slew for single and simultaneous tile
-  restart. Record peak USB current, 3V3 minimum, regulator recovery
-  and reset risk. Include live IO during cut, capacitor discharge and
-  brownout cycling. Check the limits from T36 before release. Compare
-  gate damping and staggered restart. Decide whether to reserve pads
-  before ordering and define scope triggers for bench verification.
+- **T60 — Close protected tile-power sequencing.** *Shape: simulation.*
+  Start with the [eight-tile operating study](docs/x035-operating.md). Its
+  staged 5 ms starts keep the heavy modeled rail at 3.263–3.266 V; simultaneous
+  starts remain the failing adverse control. Reconcile the final delay-board
+  loads and switch-slew assumptions. Review USB authorization, default-off
+  startup, zero COMMIT, storage clear and stale requests. Define rail recovery,
+  discharge and backfeed acceptance limits and scope triggers. Measure plug-in,
+  restart, brownout and recovery on the assembled board.
   **Blocked by:** — · **Unblocks:** T10c
-- **T36 — DSL rail-current budget check.** *Shape: implementation.*
-  Validate [protected USB recovery](docs/x035-efuse.md) and replug
-  after latch-off. Check hot insertion, shared hub droop and cold startup.
-  Supply the [discrete DC screen](docs/ci-supply.md#x035-dc-budget) with
-  evidence-backed current intervals for each 3V3 port and state.
-  Include U128, the selected clock bleed and programmer activity.
-  Track the switched loads under each tile, startup and fault draws.
-  Establish the supported source and host limits before and after
-  enumeration, bound cable and PCB drop, and prove regulator headroom
-  over the supported load range. Resolve any shortfall in the capture
-  and document the required supply.
+- **T36 — Close the delay-board rail-current budget.** *Shape: implementation.*
+  Start with the [protected operating budget](docs/x035-operating.md#current):
+  186.5 mA active and 320.4 mA heavy against the 425 mA low-limit comparison.
+  Add the delay candidate's buffers and final population. Replace planning
+  estimates with supported bounds for each 3V3 port and state, including scan,
+  programming, link activity, startup and permitted faults. Establish source
+  and host limits before and after enumeration, bound cable and PCB drop, and
+  prove regulator headroom over the supported load range. Resolve any
+  shortfall in the capture and document the required supply.
   **Blocked by:** — · **Unblocks:** T56, T10c
 - **T8b — Check bypass continuity and watchdog defaults.** *Shape: verification.*
   Check the node capture for bypass-path continuity under single faults
@@ -298,39 +253,33 @@ Reapply every release check to the X035 capture before selecting a layout.
   and probe isolation. Check the actual connector-to-pad paths in the
   flattened netlist. Reject a swapped direction or DC bypass of the capacitor.
   **Blocked by:** T83 · **Unblocks:** T80
-- **T86 — Re-place and reroute the revised CI board.** *Shape: layout.*
-  Start with the [reset bank trial](docs/ci-reset-bank.md). Preserve
-  return coverage and verify oscillator startup under traffic.
-  Repeat the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
-  including scan order and legal pin swaps.
-  Check the [final PCB markings](docs/ci-layout.md#final-pcb-markings).
-  Place the TVSs at the contacts and keep clamp returns short. Regenerate
-  the route and replay from the revised DSL. Check connectivity, DRC,
-  probe access, return paths and coupling. Publish comparable scores
-  and the board hash for timing and review.
-  **Blocked by:** T80 · **Unblocks:** T57, T45
-- **T57 — Check scan timing on routed copper.** *Shape: verification.*
-  Measure [all eight scan pad settings](docs/scan-drive.md) and obtain
-  3.3 V HC595 models and minimum register delays.
-  Apply fitted Nexperia limits and RP2040 timing to the
-  [routed budgets](docs/scan-plane.md#routed-edge-screen). Bound skew,
-  setup, hold, minimum pulse width and control-to-sense delay at each
-  74HC165. Cover the preloaded SDI bit and firmware sample phase. Require
-  positive margins at 1 and 4 MHz and a failing injected-skew case.
-  Record operating limits for the [supervisor interface](docs/scan-plane.md#6-rp2040-interface).
-  **Blocked by:** T86 · **Unblocks:** T45
+- **T57 — Close protected 1 MHz routed timing.** *Shape: verification.*
+  Review the [delay candidate's 888 cases](docs/x035-delay.md#routed-timing-results)
+  against fitted HC594 and 165 limits and RP2040 controller I/O. Cover the
+  1 µs firmware spacing, preloaded SDI bit, sample phase, clock pulse width,
+  control-to-sense delay and address settling before programming grant.
+  Validate the 5 ns hold assumption and 310 ns launch/setup reserve, or change
+  them and rerun the screen. Retain the failing injected-skew control and
+  record operating limits for the
+  [supervisor interface](docs/scan-plane.md#6-rp2040-interface). Measure loaded
+  edges on the assembled board during isolated-tile bring-up.
+  **Blocked by:** T80 · **Unblocks:** T45
 - **T81 — Bring up one isolated CI tile at a time.** Follow the
   [bench sequence](docs/ci-bringup.md#before-power). Confirm the actual
-  population and SEG7 isolation before calling a tile isolated.
-  Check cold USB boot and RUN reset via both SW9 and TP96/97 with
-  blank and valid flash in both plug orientations. Verify rails, SWD
-  fallback and safe scan defaults. Measure both selector paths against
-  the [onboard sequence](docs/ci-program.md#attach-sequence) through
-  reset, address changes and commanded power cuts. Verify isolation before driving a
-  neighbour. Pulse each reset and confirm the seven peers keep running.
-  Flash and recover a bad image on each tile, check cold
-  and warm RAM markers, reset flags and watchdog restart. Compare all
-  three UID words across starts and tiles and log each UID by serial.
+  population and SEG7 isolation before calling a tile isolated. Check cold USB
+  boot and RUN reset via both SW9 and TP96/97 with blank and valid flash in
+  both plug orientations. Verify rails, SWD fallback and safe scan defaults.
+  Measure loaded scan edges, address settling, regulator stability and
+  populated temperatures against the release limits. Exercise every reset mask
+  through the generated map, preserve other controls and reject spurious
+  neighbour resets through storage clear, RUN, USB boot and tile power
+  transitions. Measure both selector paths against the
+  [onboard sequence](docs/ci-program.md#attach-sequence), including disarm,
+  cancellation, timeout, disconnect and wrong-target rejection. Prove RVSWD
+  UID selection, erase, write, verify and bad-image recovery on every tile.
+  Check cold and warm RAM markers, reset flags and watchdog restart. Compare
+  all three UID words across starts and tiles and log each UID by serial.
+  Qualify discharge, backfeed and safe detach before commanded power cuts.
   **Blocked by:** T10c, T70, T12 · **Unblocks:** T72
 - **T72 — Run two independent links through one CI tile.** Verify
   local loopback and DMA handover before connecting independently
@@ -364,19 +313,18 @@ Reapply every release check to the X035 capture before selecting a layout.
   at the shortest legal gap. Reject partial writes and stale replies.
   Compare recurring cost and board area, including protection.
   **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
-- **T80 — Integrate eight AC-coupled tiles and both supervisor ports.**
-  Qualify the [full AC study](docs/x035-ac-board.md#board-boundary) for
-  each role. Define rework links or selective population to open both
-  direct T6–T7 SEG7 lanes. Check the default-pass breaks without a
-  working supervisor. Settle traffic bypass, measure the
-  [probe load](docs/x035-ac-screen.md#fixture-probes), price the 0603 BOM
-  and recheck the shared supply under dual-port traffic. Preserve test access
-  for the candidate link and bypass paths. Update scan controls,
-  two-wire programming, power domains, observation points and the
-  measurement shunt. Verify reset equivalence, trace every control and
-  reject a V003 pin map. Regenerate fixtures and repeat the electrical
-  and physical reviews against the same board hash.
-  **Blocked by:** T69, T39, T77, T78 · **Unblocks:** T86, T10c
+- **T80 — Qualify eight AC-coupled tiles and both supervisor ports.**
+  Use the [protected 1 MHz capture](docs/x035-delay.md). Qualify the
+  [full AC study](docs/x035-ac-board.md#board-boundary) for each role. Define
+  rework links or selective population to open both direct T6–T7 SEG7 lanes.
+  Check the default-pass breaks without a working supervisor. Settle traffic
+  bypass, bound the [probe load](docs/x035-ac-screen.md#fixture-probes), price
+  the final BOM and recheck the shared supply under dual-port traffic. Preserve
+  test access for the candidate link and bypass paths. Verify reset
+  equivalence, trace every scan, programming, power and observation control,
+  and reject a V003 pin map. Repeat electrical and physical reviews against
+  the selected board hash.
+  **Blocked by:** T69, T39, T77 · **Unblocks:** T57, T45, T10c
 - **T7bd — DSL connection sugar.** Use only as the
   flat style proves tedious: `chain()` over
   `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
@@ -408,21 +356,25 @@ Reapply every release check to the X035 capture before selecting a layout.
   review nothing. T7bd's port direction tags are the block view's
   natural input. **Blocked by:** T7bd · **Unblocks:** —
 - **T45 — Select the final CI layout.** *Shape: design review.*
-  Run the [pre-routing comparison](docs/ci-layout.md#before-each-routing-pass)
-  on the revised capture. Regenerate and rescore the selected four-layer
-  candidate after all scan changes. Require final fills, capture parity,
-  zero opens, no unwaived DRC, layout or return issues and reviewed
-  timing margins.
-  Compare via count and copper length between qualifying candidates.
-  Archive the inputs, score and layer renders for fabrication review.
-  **Blocked by:** T57, T58, T61, T86 · **Unblocks:** T56, T10c
-- **T56 — Close CI regulator thermal and stability margins.**
-  *Shape: design review.* Use the approved rail budget and final filled
-  board. Review [U30 and the selected TLV1117LV](docs/ci-supply.md#x035-dc-budget)
-  including loaded ground current, input headroom, effective capacitance,
-  tab-connected copper, necks, vias and plane spreading. Specify ambient,
-  demonstrate margin below 125 °C and define load-step acceptance
-  limits before ordering. Keep the AMS1117 analysis on the V003 control.
+  Start with the [protected 1 MHz delay candidate](docs/x035-delay.md) and its
+  completed placement and routing comparison. Regenerate and rescore it after
+  all review changes. Require final fills, capture parity, zero opens, no
+  unwaived DRC and reviewed timing margins. Close the cable and contact return
+  findings or record a supported disposition; the
+  [reset prototype waiver](docs/ci-reset-bank.md#protected-prototype-waiver)
+  covers only its listed sites. Compare via count and copper length between
+  qualifying candidates. Archive the inputs, score and layer renders for
+  fabrication review.
+  **Blocked by:** T57, T58, T61, T80 · **Unblocks:** T56, T10c
+- **T56 — Close delay-board regulator thermal and stability margins.**
+  *Shape: design review.* The [filled-copper study](docs/x035-operating.md#steady-thermal-model)
+  estimates 79 °C nominal and 90 °C reduced-cooling junction temperature for
+  the documented heavy 40 °C case on the 594 comparison board. Repeat it on
+  the selected delay PCB with the approved rail budget. Confirm stackup,
+  ambient, cooling, effective capacitance and input headroom. Demonstrate
+  estimated margin below 125 °C and define load-step acceptance limits before
+  ordering. Measure populated temperatures and stability during isolated-tile
+  bring-up. Keep the AMS1117 analysis on the V003 control.
   **Blocked by:** T36, T45 · **Unblocks:** T10c
 - **T66 — Protect the cut boundary tile from stimulus.** Check
   [tap paths](docs/instrumented-ci.md#5-boundary-node--taps-and-watchdog-defeat)
@@ -439,14 +391,15 @@ Reapply every release check to the X035 capture before selecting a layout.
   the stalled ramp, condition inputs as needed and define valid capture
   times and scope limits.
   **Blocked by:** — · **Unblocks:** T10c
-- **T10c — Release the X035 CI board.** *Shape: chore — needs a human.*
-  Close the [first-power review](docs/ci-bringup.md#decisions-before-ordering)
-  against the board under order. Review both port circuits,
-  programming isolation, power switching,
-  scan timing, assembly and independent supervisor recovery against
-  design limits and simulations. Match Gerbers, drills, BOM, placement
-  and physical checks to one board hash. Review the order before fab.
-  **Blocked by:** T36, T45, T55, T56, T59, T60, T66, T68, T78, T80 ·
+- **T10c — Release the protected 1 MHz X035 CI board.** *Shape: chore — needs a human.*
+  Close the [pre-order review](docs/ci-bringup.md#decisions-before-ordering)
+  against the board under order. Review both port circuits, programming
+  isolation, power switching, routed scan timing, assembly and independent
+  supervisor recovery against design limits and simulations. Match Gerbers,
+  drills, BOM, placement and physical checks to one board hash. Review the
+  order before fab. First-article electrical measurements and programming
+  qualification run during isolated-tile bring-up.
+  **Blocked by:** T36, T45, T55, T56, T59, T60, T66, T68, T80 ·
   **Unblocks:** T81
 - **T22b — Release the product-form X035 node.** *Shape: chore — needs a human.*
   Verify the layout against the tested tile, debug jig, connector and
