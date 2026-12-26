@@ -17,10 +17,10 @@ vertically at x 13.75 and 14.25. The [footprint](../boards/lib/Oparroy.pretty/TI
 uses 0.05 mm corner radii. Each of four L-shaped corners uses two
 overlapping flashes. Count the union once for solder volume.
 
-| U128 feature | Land area mm² | Paste area mm² | Coverage |
-| --- | ---: | ---: | ---: |
-| Each corner | 0.26482 | 0.24669 | 93.16% |
-| Each of pins 5 and 6 | 0.71785 | 0.58931 | 82.09% |
+| U128 feature         | Land area mm² | Paste area mm² | Coverage |
+| -------------------- | ------------: | -------------: | -------: |
+| Each corner          |       0.26482 |        0.24669 |   93.16% |
+| Each of pins 5 and 6 |       0.71785 |        0.58931 |   82.09% |
 
 For a corner add the 0.60 × 0.275 horizontal opening and the
 0.225 × (0.65 − 0.275) extension, then subtract five rounded outer

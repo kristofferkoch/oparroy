@@ -140,10 +140,10 @@ window. Mirror the lowest falling point of 15% onto an 85% rising
 crossing for data and pulse widths. Retain 5 ns hold, 310 ns combined
 launch and setup and 125 ns clock phases as conservative screens.
 
-| Link | Hold margin | Setup margin |
-| --- | ---: | ---: |
-| U28.9 → U21.10 | 9.41 ns | 457.97 ns |
-| U21.9 → U20.10 | 7.47 ns | 458.05 ns |
+| Link           | Hold margin | Setup margin |
+| -------------- | ----------: | -----------: |
+| U28.9 → U21.10 |     9.41 ns |    457.97 ns |
+| U21.9 → U20.10 |     7.47 ns |    458.05 ns |
 
 No sampled U20 or U21 threshold recrossings appeared. Keep source
 high and low each **≥158 ns** for this option. U20 requires 157.70 ns.

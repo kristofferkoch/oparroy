@@ -934,10 +934,10 @@ Require front tracks at least 0.15 mm wide, an escape within 2 mm to a
 via in the intended fill and an unbroken 0.4 mm wide path along each
 plane section. These geometry limits guard against routing regressions.
 
-| Pair | Pin 5 / cap 1 escapes (mm) | Supply between lands or vias | Pin 2 / cap 2 escapes (mm) | Ground between vias |
-| ---- | -------------------------- | ---------------------------- | -------------------------- | ------------------- |
-| U138 / C182 | 1.000 / 0.700 | 1.530 mm In2 | 1.090 / 0.700 | 7.002 mm In1 |
-| U139 / C183 | 1.614 / 0.700 | 0.849 mm front | 1.849 / 0.700 | 4.342 mm In1 |
+| Pair        | Pin 5 / cap 1 escapes (mm) | Supply between lands or vias | Pin 2 / cap 2 escapes (mm) | Ground between vias |
+| ----------- | -------------------------- | ---------------------------- | -------------------------- | ------------------- |
+| U138 / C182 | 1.000 / 0.700              | 1.530 mm In2                 | 1.090 / 0.700              | 7.002 mm In1        |
+| U139 / C183 | 1.614 / 0.700              | 0.849 mm front               | 1.849 / 0.700              | 4.342 mm In1        |
 
 U139.5 reaches the edge of C183.1 directly. Its plane escapes are
 separate branches. Use U139.2 even though U139.3 also connects to GND.
