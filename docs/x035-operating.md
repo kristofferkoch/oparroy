@@ -97,7 +97,7 @@ outside the fused total. The 425 mA comparison uses the low end of the
 | Active   |              87.2 mA |    100.9 mA | 188.2 mA | 236.8 mA |
 | Heavy    |             129.4 mA |    192.7 mA | 322.1 mA | 102.9 mA |
 
-The protected build has 83 selectors, eleven HC594s, two HC165s and
+The protected build has 83 selectors, eleven HC594s, two HCS165s and
 one each of the HCS08 and HCS14. Allow 10 µA per selector and 80 µA
 per scan or guard package as a static planning estimate. Include
 guard transitions in the scan activity reserve. This adds 0.15 mA over

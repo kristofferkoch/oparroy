@@ -1,12 +1,12 @@
 # Protected CI assembly review
 
-Review input `48676e8f74f279af5be7e8eb5d41d53dae50a52d596e869ee042806388da6525`.
+Review input `d0fc718aa79ac27df3ef5cc1e81d02845bb910c2ce70454bba72743128db500a`.
 Use millimetres from the KiCad origin, Y down. The CPL and Gerbers
 negate Y. Recheck after changing the layout or assembly exclusions.
 
 ## Stencil
 
-The staged front paste Gerber has 2977 flashes. All meet the
+The staged front paste Gerber has 3009 flashes. All meet the
 [stencil thresholds](ci-quote.md#stencil-and-plated-slot-screen)
 at 100 and 120 µm. At 150 µm the screen flags 68 flashes including
 12 on U128. It scores overlapping flashes separately.
@@ -61,7 +61,7 @@ accepting the [split termination](ci-quote.md#r234-assembly).
 ## Front legend
 
 The [fabrication review](../design/ci_dfm.py) checks standalone labels
-and solid front silk rectangles as well as footprint fields. Of 1073
+and solid front silk rectangles as well as footprint fields. Of 1089
 visible silk fields, only LED1 (FAULT) and LED2 (POWER) fall below
 the [legend targets](ci-quote.md#fabrication-and-assembly-review).
 The plot retains their 0.8 mm references in 0.11 mm strokes and

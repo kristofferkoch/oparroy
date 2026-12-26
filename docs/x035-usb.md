@@ -120,7 +120,7 @@ C54 alone holds 33 nC and 54 nJ. Even returning its whole charge to
 10.3 µF would raise that rail by only 3.2 mV. Occasional loss looks
 unlikely to sustain a rail or heat the pad appreciably. Retain the
 planned delay for repetitive cuts. There is no validated PB7 clamp
-curve here. U20.6 and U58.4 share the node. OE release can reconnect
+curve here. U58.4 sees SEL directly. On the delay board U20.6 sees SEL through 10 kΩ. OE release can reconnect
 PB6 through U57 and a further edge through the 22 nF pump changes
 the charge budget. Check the last PB6 edge alongside SEL, local VDD
 and VIN on hardware. A shorted supply requires a separate fault model.
