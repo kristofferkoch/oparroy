@@ -142,3 +142,36 @@ damage. The model uses these approximations.
   package and trace parasitics, hot leakage, contact order, rail decay,
   sustained shorts and ESD residuals. Include D10 inrush into C3.
   A series capacitor passes a ground step. Keep live faults disabled.
+
+## Cold guard precharge
+
+Run the screen above with ngspice 47. Measure D10 forward terminal
+current through a zero-volt source in series with the junction and
+its 2 pF shunt. Start discharged, ramp VDD linearly to 3.6 V and
+observe another 5 µs. Use two 10 cm loops, C3 and C4 at 110 nF,
+25 °C and 22 Ω per output. Force both sources low or let both
+follow VDD. These are sensitivity cases. U2 startup state is unknown.
+
+| VDD slew (mV/µs) | Rise (µs) | Low (mA) | Follow VDD (mA) |
+| ---------------: | --------: | -------: | --------------: |
+|              2.7 |   1333.33 |    1.095 |           0.108 |
+|              5.4 |    666.67 |    1.400 |           0.148 |
+|              300 |        12 |   33.820 |          18.134 |
+|             3600 |         1 |  285.316 |         222.458 |
+
+The first two cases use the [switch study](x035-switch.md#eight-tile-power-comparison)
+slew and twice that value. The [TPS22919](../datasheets/TPS22919/notes/facts.md)
+has no guaranteed maximum slew here. The last two cases stress a
+faster source. Halving the step ceiling from min(rise, 100 µs)/1000
+changes each peak by less than 0.001 mA. Extending observation to
+500 µs after the ramp gives the same rounded peaks.
+
+At 300 mV/µs, C3 alone needs 33 mA to track VDD. With outputs high,
+D5/D6 can supply part of that charge directly from U2. Measure both
+output currents as well as D10. Its [30 mA rating](../datasheets/RB751V-40/notes/quirks.md)
+is an average. Neither a peak above it nor one below it settles pulse
+safety. The diode model uses an assumed 6 Ω series resistance and
+one forward test point. Fast peaks depend on source impedance and
+package inductance. Obtain pulse limits at the measured width,
+temperature and restart rate. Check residual C3 charge and reverse
+current separately on warm restart. Keep live cuts disabled.

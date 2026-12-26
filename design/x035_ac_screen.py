@@ -70,7 +70,19 @@ def _span(lines: list[str], side: str, length: float, *, distributed: bool) -> N
         lines.append(f"T{side} near_{side} 0 far_{side} 0 z0=102 td={length * 4.86}n")
 
 
-def cable_load(board: Circuit, case: Trial, *, tx_pf: float = 10) -> list[str]:
+def _supply(case: Trial, anode: str, ramp_ns: float | None) -> tuple[list[str], str]:
+    if ramp_ns is None:
+        return [f"Vdd vdd 0 {case.supply}"], anode
+    # Sense both the junction and its parallel capacitance.
+    return [
+        f"Vdd vdd 0 pwl(0 0 {ramp_ns}n {case.supply})",
+        f"Vpre {anode} pre_in 0",
+    ], "pre_in"
+
+
+def cable_load(
+    board: Circuit, case: Trial, *, tx_pf: float = 10, ramp_ns: float | None = None
+) -> list[str]:
     """Return the two-port load without drivers or simulation commands."""
     orders = fitted(board)
 
@@ -80,11 +92,12 @@ def cable_load(board: Circuit, case: Trial, *, tx_pf: float = 10) -> list[str]:
             raise ValueError(f"{ref}.{n} floats")
         return "0" if net.name == "GND" else net.name
 
-    precharge = f"{pin('D10', 2)} {pin('D10', 1)}"
+    supply, anode = _supply(case, pin("D10", 2), ramp_ns)
+    precharge = f"{anode} {pin('D10', 1)}"
     zener = f"{pin('D11', 1)} {pin('D11', 2)}"
     lines = [
         "X035 AC trial",
-        f"Vdd vdd 0 {case.supply}",
+        *supply,
         ".temp 25",
         ".options tnom=25 method=gear",
         ".model steer d(is=22n n=1.09 rs=3.4)",
@@ -158,8 +171,7 @@ def _deck(board: Circuit, case: Trial) -> str:
     return "\n".join(lines) + "\n"
 
 
-def run(board: Circuit, case: Trial) -> list[list[float]]:
-    """Return time in ns, both gates, bias, guard, D9 A, drives, peak U2 mA."""
+def _simulate(deck: str, columns: int, stop_ns: float) -> list[list[float]]:
     exe = shutil.which("ngspice")
     if exe is None:
         raise FileNotFoundError("ngspice")
@@ -167,7 +179,7 @@ def run(board: Circuit, case: Trial) -> list[list[float]]:
         result = subprocess.run(  # noqa: S603 - fixed deck
             [exe, "-n", "-b"],
             cwd=tmp,
-            input=_deck(board, case),
+            input=deck,
             capture_output=True,
             text=True,
             check=True,
@@ -177,14 +189,56 @@ def run(board: Circuit, case: Trial) -> list[list[float]]:
         if not trace.exists() or "aborted" in result.stderr:
             raise ValueError(result.stderr)
         rows = [list(map(float, row.split())) for row in trace.read_text().splitlines()]
+    if not rows:
+        raise ValueError("empty trace")
     for row in rows:
-        if len(row) != 9 or not all(map(math.isfinite, row)):  # noqa: PLR2004
+        if len(row) != columns or not all(map(math.isfinite, row)):
             raise ValueError("invalid trace row")
         row[0] *= 1e9
+    if rows[-1][0] < stop_ns - 0.01:
+        raise ValueError("truncated trace")
+    return rows
+
+
+def inrush_ma(
+    board: Circuit,
+    slew_mv_us: float,
+    *,
+    tracking: bool,
+    reservoir: float = 1.1,
+    steps: int = 1000,
+) -> float:
+    """Peak forward D10 terminal current during a cold 3.6 V ramp."""
+    case = Trial(0.1, 0.1, supply=3.6, reservoir=reservoir)
+    ramp_ns = case.supply * 1e6 / slew_mv_us
+    stop_ns = ramp_ns + 5_000
+    step_ns = min(ramp_ns, 100_000) / steps
+    lines = cable_load(board, case, ramp_ns=ramp_ns)
+    level = "vdd" if tracking else "0"
+    lines.extend(
+        (
+            f"Rdriver_a {level} drive_a {case.source}",
+            f"Rdriver_b {level} drive_b {case.source}",
+            ".control",
+            "set wr_singlescale",
+            "set numdgt=10",
+            f"tran {step_ns}n {stop_ns}n 0 {step_ns}n",
+            "wrdata trace i(vpre)",
+            "quit",
+            ".endc",
+            ".end",
+        )
+    )
+    rows = _simulate("\n".join(lines) + "\n", 2, stop_ns)
+    return 1000 * max(row[1] for row in rows)
+
+
+def run(board: Circuit, case: Trial) -> list[list[float]]:
+    """Return time in ns, both gates, bias, guard, D9 A, drives, peak U2 mA."""
+    rows = _simulate(_deck(board, case), 9, case.stop_ns)
+    for row in rows:
         row[5] *= 1000
         row[8] = 1e3 * max(abs(row[8] - v) for v in row[6:8]) / case.source
-    if rows[-1][0] < case.stop_ns - 0.01:
-        raise ValueError("truncated trace")
     return rows
 
 
@@ -311,3 +365,8 @@ if __name__ == "__main__":
             f"{length} m at 3.3 V, gates {min(gates):.3f} to {max(gates):.3f} V, "
             f"peak U2 {max(row[8] for row in trace):.2f} mA\n"
         )
+
+    for slew in (2.7, 5.4, 300, 3600):
+        for tracking in (False, True):
+            peak = inrush_ma(board, slew, tracking=tracking)
+            sys.stdout.write(f"D10 {slew} mV/us {tracking=} peak {peak:.3f} mA\n")

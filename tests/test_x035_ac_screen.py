@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from design.x035_ac import capture
-from design.x035_ac_screen import Trial, run, score, sensitivity, transition
+from design.x035_ac_screen import Trial, inrush_ma, run, score, sensitivity, transition
 from oparroy.dsl import KiCadLibraries
 
 _RISE_MIN = 1.3
@@ -93,3 +93,12 @@ def test_loaded_contacts(kicad_libs: KiCadLibraries) -> None:
     loaded = score(run(board, replace(trial, probe_pf=50)))
     assert loaded.spread_ns > plain.spread_ns + 10
     assert loaded.driver_ma > plain.driver_ma
+
+
+def test_guard_precharge(kicad_libs: KiCadLibraries) -> None:
+    """Track model peaks, including charge sharing via the two TX clamps."""
+    board = capture(kicad_libs)
+    assert inrush_ma(board, 2.7, tracking=False) == pytest.approx(1.095, rel=0.01)
+    assert inrush_ma(board, 300, tracking=False) == pytest.approx(33.82, rel=0.01)
+    assert inrush_ma(board, 300, tracking=True) == pytest.approx(18.13, rel=0.01)
+    assert inrush_ma(board, 3600, tracking=False) == pytest.approx(285.32, rel=0.01)
