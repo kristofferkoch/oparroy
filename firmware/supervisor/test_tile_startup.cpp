@@ -18,6 +18,7 @@ struct ScanState {
     bool debug_driven{true};
     bool commit_level{};
     unsigned shifts{};
+    uint32_t last_shift{};
     unsigned releases{};
     bool corrupt{};
     bool reject{};
@@ -60,7 +61,13 @@ struct Scan : ScanState {
     [[nodiscard]] uint32_t now_us() const {
         return timer;
     }
+    void delay_us(uint32_t duration) {
+        timer += duration;
+    }
     bool shift(bool bit) {
+        // Model an arbitrarily fast synchronous transport.
+        EXPECT(shifts == 0 || timer - last_shift >= 1U);
+        last_shift = timer;
         EXPECT(commit_level && debug_safe());
         EXPECT(gpio22 == (shifts < 104));
         if (commits == 0) {
@@ -70,7 +77,6 @@ struct Scan : ScanState {
         const bool sample = bits[cursor];
         bits[cursor] = bit;
         cursor = (cursor + 1U) % 104U;
-        ++timer;
         if (unplug) {
             authorized = false;
         }
