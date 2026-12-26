@@ -59,8 +59,8 @@ def finish(path: Path) -> Path:
     x035_copper.replay(
         path,
         snapshot,
-        "cba7973da41d93579303df1b9ee12a5de027dc047b8223692d97ac7305d204fd",
-        "5c1d4b166344c7d7003019ab484a9ca87fa70980c067ebe7dff4d47d1e8c0692",
+        "df2a3211344bbb850af8292312cef15fe4f0aa44855bd95fdc0668b932ff6cb7",
+        "7e14c0d15634a3aa06b702f485b1571eeb9094340083486fcbf83447f8593fc7",
         outer_ground=True,
     )
     x035_integrated_route.identify(path)

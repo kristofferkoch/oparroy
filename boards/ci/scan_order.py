@@ -105,6 +105,26 @@ def _order(links: dict[str, tuple[str, str]]) -> Order:
     return tuple(result)
 
 
+def _parallel(
+    name: str,
+    number: int,
+    refs: dict[str, str],
+    pads: dict[str, Pins],
+    targets: dict[str, list[Point]],
+) -> tuple[str, Point]:
+    # Preserve the physical register endpoint in the placement proxy,
+    # and the upstream signal name in the firmware frame.
+    net, point = pads[refs[f"PLANE/{name}/U1"]][str(number)]
+    targets[net].remove(point)
+    if name.startswith("OBS") and "Zobs0_3" in refs:
+        series = refs[f"Zobs{name[3:]}_{number}"]
+        if pads[series]["2"][0] != net or targets[net] != [pads[series]["2"][1]]:
+            raise ValueError(f"disconnected observe resistor at {name}.{number}")
+        net, source = pads[series]["1"]
+        targets[net].remove(source)
+    return net, point
+
+
 def layout(board: pcbnew.BOARD, mapping: dict[str, str]) -> Layout:
     """Read physical pad positions and follow the fitted serial nets."""
     refs = {path: ref for ref, path in mapping.items()}
@@ -117,6 +137,7 @@ def layout(board: pcbnew.BOARD, mapping: dict[str, str]) -> Layout:
         point = (pos.x, pos.y)
         pads[ref][pad.GetNumber()] = net, point
         targets[net].append(point)
+
     controls = frozenset([*(f"AUX{i}" for i in range(3)), *(f"T{i}" for i in range(8))])
     stages = {}
     links = {}
@@ -134,9 +155,7 @@ def layout(board: pcbnew.BOARD, mapping: dict[str, str]) -> Layout:
         stages[name] = (a, b)
         links[incoming] = name, outgoing
         for number in _CONTROL if name in controls else _OBSERVE:
-            net, point = pins[str(number)]
-            slots[f"{name}.{number}"] = net, point
-            targets[net].remove(point)
+            slots[f"{name}.{number}"] = _parallel(name, number, refs, pads, targets)
     order = _order(links)
     if set(order[: len(controls)]) != controls or set(order) != set(stages):
         raise ValueError("expected all control stages before observe stages")

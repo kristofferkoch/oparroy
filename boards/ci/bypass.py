@@ -69,10 +69,11 @@ def packages(mapping: dict[str, str]) -> list[Package]:
     else:
         rules = {rule.target: rule for rule in ci_rules(mapping).decoupling}
     result = []
+    observe = "SN74HCS165DR" if "Zobs0_3" in refs else "74HC165"
     control = "74HC594" if "Zguard" in refs else "74HC595"
     for path, ref in sorted(refs.items()):
         if path.startswith("PLANE/") and path.endswith("/U1"):
-            value = "74HC165" if path.startswith("PLANE/OBS") else control
+            value = observe if path.startswith("PLANE/OBS") else control
             rule = replace(rules[ref], target_pin="16")
             result.append(Package(ref, value, "16", "8", rule))
     flash = refs["SUP/U2"]

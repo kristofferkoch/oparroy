@@ -75,6 +75,12 @@ def capture(libs: KiCadLibraries) -> Circuit:
         other = f"SEG7_{lane}_T7"
         board.cut_net(net, remote, name=other)
         board.part(f"Zlink7{lane}", R0R("0R", a=other, b=net.name))
+    for i in range(2):
+        ref = f"PLANE/OBS{i}/U1"
+        board.parts[ref].value = "SN74HCS165DR"
+        board.parts[ref].note = "TI Schmitt inputs C2864745"
+        for pin in (3, 4, 5, 6, 11, 12, 13, 14):
+            _isolate(board, f"Zobs{i}_{pin}", ref, pin, "10k")
     return board
 
 

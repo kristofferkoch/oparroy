@@ -371,8 +371,8 @@ def main() -> None:
     args = parser.parse_args()
     nets = extract(args.board)
     schmitt: frozenset[str] = frozenset()
-    if args.schmitt:
-        mapping = json.loads(args.board.with_suffix(".json").read_text())
+    mapping = json.loads(args.board.with_suffix(".json").read_text())
+    if args.schmitt or "Zobs0_3" in mapping.values():
         schmitt = frozenset(
             ref
             for ref, key in mapping.items()

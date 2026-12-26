@@ -214,13 +214,23 @@ def test_prototype_interfaces(kicad_libs: KiCadLibraries) -> None:
         check(site, name, (name,))
         assert parts["SUP/U1"].pin(pin).net is board.nets[name]
 
-    observed = {
-        net.name
-        for i in (0, 1)
-        for pin in (3, 4, 5, 6, 11, 12, 13, 14)
-        if (net := parts[f"PLANE/OBS{i}/U1"].pin(pin).net) is not None
-    }
-    assert observed == {f"T{i}/{net}" for i in range(8) for net in ("3V3N", "sel")}
+    for i, signals in enumerate(
+        (
+            "T3/sel T2/sel T1/sel T0/sel T0/3V3N T1/3V3N T2/3V3N T4/3V3N",
+            "T7/sel T6/sel T6/3V3N T5/sel T4/sel T5/3V3N T7/3V3N T3/3V3N",
+        )
+    ):
+        stage = parts[f"PLANE/OBS{i}/U1"]
+        assert stage.value == "SN74HCS165DR"
+        assert not stage.dnp
+        for number, signal in zip(
+            (3, 4, 5, 6, 11, 12, 13, 14), signals.split(), strict=True
+        ):
+            key = f"Zobs{i}_{number}"
+            check(key, "10k", (signal, key))
+            assert parts[key].footprint == "Resistor_SMD:R_0402_1005Metric"
+            assert stage.pin(number).net is board.nets[key]
+            assert {p.part.ref for p in board.nets[key].pins} == {stage.ref, key}
     nominal = simulate(deck(board, "plug"))
     assert nominal["peak_a"] == pytest.approx(0.0904, abs=0.001)
     assert simulate(deck(board, "fast_attach"))["peak_a"] == pytest.approx(0.5)
