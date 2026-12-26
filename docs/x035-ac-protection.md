@@ -83,3 +83,36 @@ Approximate the 25 °C forward maxima with exponential junctions and
 series resistance using 1 and 15 mA for BAS70-04 and 1 and 10 mA
 for BAV99. These are sensitivity curves. Real charge versus voltage,
 reverse recovery and temperature can change the ranking.
+
+## Layout tests
+
+Run the [launch check](../boards/ci/x035_ac_layout.py) alongside DRC on the
+[protected fixture](../boards/ci/x035_efuse_route.py). Keep its generated
+reference map next to the PCB.
+
+```sh
+python -m boards.ci.x035_ac_layout build/protected/ac-efuse.kicad_pcb --loads loads.json
+```
+
+For each of T0–T7 and SUP, U2.4 must drive R2.1 alone and U2.6 must
+drive R1.1 alone. D6.3 and D5.3 must join R2.2 and R1.2 respectively.
+Keep both 150 Ω resistors on the front beside U2. Allow no local
+test pads, vias or layer changes. Use provisional ceilings of 3 mm
+pad centre to pad centre and 5 mm total local track including branches.
+These targets allow a short escape and some routing detour. Review them
+against the selected stackup and extraction. DRC checks connectivity.
+
+Supply extracted external pad and trace capacitance in pF as a JSON
+object keyed by all 18 drive nets, for example `"T0/AC/drive_a": 1.7`.
+The check fails on missing values, nonpositive loads or loads above
+2 pF. Without the file it still reports geometry and flags each
+unverified load. Keep extraction tied to the board revision under test.
+The [simulation test](../tests/test_x035_ac_protection.py) checks the
+BAS70-04 trial at 2 pF and reproduces the overload at 5 pF.
+
+The [routed regression test](../tests/test_x035_efuse_route.py) bounds
+the existing geometry separately. All 18 outputs still have a steering
+pair before the resistor. The pad spans are 3.44 and 5.41 mm, local
+tracks reach 13.60 mm and SUP/AC/drive_a uses three vias. The strict
+check rejects this board. Replace the control bounds with the strict
+check and extraction when landing the new routing.
