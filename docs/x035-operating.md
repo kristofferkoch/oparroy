@@ -1,9 +1,9 @@
 # Eight-tile power and temperature
 
-The transient and thermal results below use protected 594 board
-`3b7ca5453e80`. The [protected 1 MHz delay candidate](x035-delay.md) adds
-buffers, damping and return parts. Repeat this study on the selected delay PCB
-before release.
+The current and startup estimates use the
+[protected 1 MHz delay candidate](x035-delay.md). The thermal study uses
+the earlier protected 594 board `3b7ca5453e80`. Repeat the thermal study
+on the selected delay PCB before release.
 
 Enable **one tile per 5 ms or slower** on the protected TPS22919 fixture.
 Wait for a configured source that permits 500 mA. These scenarios assume
@@ -61,15 +61,18 @@ GPIO22, storage clear, gated COMMIT and the eight ON edges on the bench.
 ## Reproduction
 
 Enter the Nix shell. Use a fresh output directory and the protected
-[layout generator](x035-efuse.md#protected-layout). Keep its reference
+[layout generator](x035-delay.md#reproduction). Keep its reference
 map alongside the board. The optional thermal dependency group builds
 PyCairo against the native Cairo library.
 
 ```sh
-uv run --frozen python -m boards.ci.x035_efuse_route build/protected
+uv run --frozen python -m boards.ci.x035_delay_route build/protected
 OPENBLAS_NUM_THREADS=1 uv run --frozen --group thermal python -m boards.ci.x035_power \
-  build/protected/ac-efuse.kicad_pcb build/operating --sweep
+  --delay build/protected/ac-efuse.kicad_pcb build/operating --sweep
 ```
+
+For the earlier [protected layout](x035-efuse.md#protected-layout), generate
+with `boards.ci.x035_efuse_route` and omit `--delay`.
 
 The command verifies the saved pad map, population and U30 pad geometry.
 It writes `report.json` with the PCB digest, load breakdown, SPICE results,
@@ -91,16 +94,27 @@ outside the fused total. The 425 mA comparison uses the low end of the
 
 | Scenario | Shared including LDO | Eight tiles |    Fused |   Margin |
 | -------- | -------------------: | ----------: | -------: | -------: |
-| Active   |              85.5 mA |    100.9 mA | 186.5 mA | 238.5 mA |
-| Heavy    |             127.7 mA |    192.7 mA | 320.4 mA | 104.6 mA |
+| Active   |              87.2 mA |    100.9 mA | 188.2 mA | 236.8 mA |
+| Heavy    |             129.4 mA |    192.7 mA | 322.1 mA | 102.9 mA |
 
 The protected build has 83 selectors, eleven HC594s, two HC165s and
 one each of the HCS08 and HCS14. Allow 10 µA per selector and 80 µA
 per scan or guard package as a static planning estimate. Include
 guard transitions in the scan activity reserve. This adds 0.15 mA over
 the earlier selector and 595 population. The recovery write allowance
-is 76.83 mA before modeling the green LED and inlet. Count 39.8 µF of
-shared 3V3 bypass, excluding the signal-path timing capacitor.
+is 76.83 mA before modeling the green LED and inlet. The eleven return
+and two buffer capacitors raise shared 3V3 bypass from 39.8 to 41.1 µF.
+
+Both scenarios add 1.718 mA above the common scan reserve. Model all
+twelve 82 pF shunts at +5% charging through a full 3.3 V swing on
+alternate shifts at 1 MHz. This adds 1.705 mA at the register drivers.
+Charge each of the three address outputs once per two 104-bit frames.
+Allow 100 pF per output as a sensitivity case and use the
+[typical 16.3 pF per switching input](../datasheets/74LVC2G17/notes/facts.md#address-buffer-switching).
+This adds 5.54 µA dynamic and the two packages add 8 µA static.
+The series resistors dissipate part of the charging energy. Keep the
+full estimate at the driver sites in the thermal model. Check actual
+routed capacitance, midrail current and activity before release.
 
 Active uses 4.2 mA typical per MCU, flash read and 10 mA scan activity.
 Heavy assumes 10 mA per MCU, 30 mA for the RP2040, flash program, 30 mA
@@ -122,14 +136,14 @@ equivalent guard and bias load, with 20% extra capacitance. Include the
 
 | Heavy, 425 mA limit | Switch slew | Peak fused | Minimum 3V3 |
 | ------------------- | ----------: | ---------: | ----------: |
-| Staged              |   2.7 mV/µs |     349 mA |     3.266 V |
-| Staged              |   5.4 mV/µs |     383 mA |     3.263 V |
-| Simultaneous        |   2.7 mV/µs |     425 mA |     2.604 V |
-| Simultaneous        |   5.4 mV/µs |     425 mA |     1.815 V |
+| Staged              |   2.7 mV/µs |     351 mA |     3.266 V |
+| Staged              |   5.4 mV/µs |     384 mA |     3.263 V |
+| Simultaneous        |   2.7 mV/µs |     425 mA |     2.603 V |
+| Simultaneous        |   5.4 mV/µs |     425 mA |     1.829 V |
 
 At the faster staged slew, reducing the maximum transient step from
-2 to 0.5 µs changes the peak from 382.606 to 382.616 mA. This leaves
-42.4 mA to the modeled low limit. The transient uses aggregate loads
+2 to 0.5 µs changes the peak from 384.284 to 384.294 mA. This leaves
+40.7 mA to the modeled low limit. The transient uses aggregate loads
 and omits individual scan-edge current spikes.
 
 The simultaneous cases deliberately exercise limiting. Actual switch
