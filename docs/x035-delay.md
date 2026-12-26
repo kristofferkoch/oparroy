@@ -17,14 +17,16 @@ individual 0402 parts so that the damping arms can follow their pins.
   hops, including the two links ending at the 165s. Retain 68 Ω at R355.
 - Add 150 Ω to each 594 SRCLK input and 330 Ω to each storage clock
   and storage clear input. Add 330 Ω to the guard input on clear.
-  The two 165 clock inputs keep their original connections.
+  Fit R423 (100 Ω, 1%, 0402) at U129 pin 8 before the first clear
+  branch. Keep all twelve 330 Ω receiver arms after it, including
+  the programming guard. The two 165 clocks stay unchanged.
 - Use two 74LVC2G17GW devices with local 100 nF bypass. Split A0 into
   independent groups of seven and five switches. Drive A1 as one group
   of six. Terminate each buffer output with 33 Ω and each downstream
   input with 220 Ω. Ground the unused input. Leave A2 direct with
   150 Ω at each of its three receivers.
 - Add eleven 100 nF plane transfer capacitors at congested layer
-  changes. The 97 extra placements bring the count to 1076.
+  changes. The 98 extra placements bring the count to 1077.
   The placement and routed copper are replayed with geometry and
   signal hashes. Revisit both when changing any part or track.
 
@@ -83,13 +85,26 @@ The 888 transients comprise 288 serial cases, 576 mixed cases and
 | Mux select slice          | 6.85 ns/V on A2 against 10 ns/V |
 | Buffered mux select slice | 5.21 ns/V on A0 north           |
 
-Probe clear at U22 pin 13. One case reversed by 36 mV within the input
-band without crossing any of the three sampled thresholds twice.
-The strongest source model demanded 91.6 mA transiently on clear and
-46.2 mA on the north address output. These are idealized current demands,
-not measured device capability. Check actual driver waveforms and rail
-bounce before release. The 10 ns/V screen averages over narrow slices,
-so it cannot guarantee instantaneous slew.
+### Clear drive
+
+A 100 Ω resistor placed at an ideal driver predicted 24.5 mA peak.
+R423 sits beside U129 and retains the two layer changes on the
+short lead. This preserves the register order, gate pinout and nearby
+timing parts. Rotating the resistor to put pad 1 toward the driver lets
+the trunk leave pad 2 without crossing the source lead. The extracted
+model includes the trace and vias ahead of R423.
+
+Across 64 mixed-load cases, U129 pin 8 peak demand fell from 91.6 mA
+to 30.2 mA. The latest 70% crossing across the guard and eleven
+storage clears moved from 15.8 ns to 34.5 ns. These are separate worst
+cases. [TI SN74HCS14](https://www.ti.com/lit/ds/symlink/sn74hcs14.pdf)
+specifies ±35 mA continuous per output. Use that as a conservative
+screen for the fast-edge regression. TI gives no pulse guarantee here.
+
+Probe U129 pin 8 and U22 pin 13 and check supply bounce. The north
+address output still demands 46.2 mA transiently in the model.
+Check driver waveforms on hardware. The 10 ns/V screen averages over
+narrow slices, so it cannot guarantee instantaneous slew.
 
 The delayed clear model had zero overlaps in 9216 cases with a 290.7 ns
 minimum margin. The [eFuse model](x035-efuse.md) with 41.1 µF on 3V3

@@ -60,6 +60,14 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
                 net = arm.pin(1).net
                 assert net is not None
                 assert net.name.startswith(prefix)
+    source = parts["Zd_rclr_src"]
+    assert source.value == "100"
+    assert (
+        source.pin(1).net is parts["Xinhibit"].pin(8).net is board.nets["Zd_rclr_src"]
+    )
+    assert len(board.nets["Zd_rclr_src"].pins) == 2  # noqa: PLR2004
+    assert source.pin(2).net is board.nets["rclr_n"]
+    assert parts["Zd_guard"].pin(1).net is source.pin(2).net
     assert parts["Zd_guard"].pin(2).net is parts["Zguard"].pin(13).net
     for i in range(2):
         buf = parts[f"Zd_buf{i}"]
