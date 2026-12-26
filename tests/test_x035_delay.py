@@ -57,7 +57,9 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
                 arm = parts[f"Zd_{key}_{a}"]
                 assert arm.value == value
                 assert arm.pin(2).net is src.pin(pin).net
-                assert arm.pin(1).net.name.startswith(prefix)
+                net = arm.pin(1).net
+                assert net is not None
+                assert net.name.startswith(prefix)
     assert parts["Zd_guard"].pin(2).net is parts["Zguard"].pin(13).net
     for i in range(2):
         buf = parts[f"Zd_buf{i}"]
@@ -82,7 +84,9 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
             arm = parts[f"Zd_{root}_SW{j}"]
             assert arm.pin(2).net is parts[f"{root}/SW{j}"].pin(6).net
             assert arm.value == ("150" if j == 1 else "220")
-            assert arm.pin(1).net.name in (
+            net = arm.pin(1).net
+            assert net is not None
+            assert net.name in (
                 {"swio_a2"}
                 if j == 1
                 else {"middle"}
