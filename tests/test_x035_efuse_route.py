@@ -127,10 +127,75 @@ def _check_board(path: Path) -> None:
     } <= set(report["nets"])
     assert not report["incomplete"]
     assert not report["plane_crossings"]
-    # Preserve the old regression ceiling while the reset returns remain open.
-    remote = [row for row in report["transfers"] if row["too_far"]]
-    assert len(remote) <= 27  # noqa: PLR2004
-    assert all(str(row["net"]).endswith(("/RESET_ASSERT", "_reset")) for row in remote)
+    _check_remote(report["transfers"])
+
+
+# Prototype waiver only. Key by (net, via position in mm), with the
+# maximum distance to the farther bypass pad rounded up to 1 µm.
+# See docs/ci-reset-bank.md#protected-prototype-waiver.
+_RESET_LIMITS = {
+    ("T0/RESET_ASSERT", (27.45, 30.6)): 17.444,
+    ("T0_reset", (29.8, 29.0)): 14.839,
+    ("T0_reset", (36.1, 34.4)): 11.31,
+    ("T1/RESET_ASSERT", (74.3, 106.75)): 6.741,
+    ("T1/RESET_ASSERT", (85.65, 13.05)): 13.625,
+    ("T1/RESET_ASSERT", (124.65, 38.3)): 14.184,
+    ("T1_reset", (87.6, 38.5)): 12.37,
+    ("T2/RESET_ASSERT", (108.65, 60.0)): 9.992,
+    ("T2/RESET_ASSERT", (109.45, 59.5)): 9.798,
+    ("T2/RESET_ASSERT", (112.85, 56.1)): 10.228,
+    ("T2/RESET_ASSERT", (119.5, 40.5)): 11.71,
+    ("T2/RESET_ASSERT", (123.4, 30.95)): 16.88,
+    ("T2_reset", (142.6, 38.5)): 13.534,
+    ("T3/RESET_ASSERT", (199.1, 15.7)): 16.24,
+    ("T3/RESET_ASSERT", (227.0, 135.25)): 7.817,
+    ("T3_reset", (197.6, 38.5)): 12.213,
+    ("T4/RESET_ASSERT", (210.55, 152.1)): 13.762,
+    ("T4_reset", (206.8, 141.5)): 15.3,
+    ("T4_reset", (212.8, 149.7)): 16.333,
+    ("T5/RESET_ASSERT", (121.0, 139.9)): 19.796,
+    ("T5/RESET_ASSERT", (125.55, 128.4)): 15.31,
+    ("T5/RESET_ASSERT", (160.9, 152.45)): 19.59,
+    ("T5_reset", (151.8, 141.5)): 15.705,
+    ("T5_reset", (157.8, 149.7)): 16.843,
+    ("T6/RESET_ASSERT", (112.1, 121.35)): 7.593,
+    ("T6_reset", (96.8, 141.5)): 11.999,
+    ("T7_reset", (41.8, 141.5)): 12.547,
+}
+
+
+def _check_remote(transfers: list[dict[str, object]]) -> None:
+    remaining = _RESET_LIMITS.copy()
+    for row in transfers:
+        if not row["too_far"]:
+            continue
+        position = row["position_mm"]
+        assert isinstance(position, list)
+        key = (str(row["net"]), tuple(position))
+        assert key in remaining, row
+        distance = row["distance_mm"]
+        assert isinstance(distance, (int, float))
+        assert distance <= remaining.pop(key), row
+
+
+def test_reset_waiver() -> None:
+    row: dict[str, object] = {
+        "net": "T5/RESET_ASSERT",
+        "position_mm": [121.0, 139.9],
+        "distance_mm": 19.796,
+        "too_far": True,
+    }
+    _check_remote([row])
+    for changed in (
+        {"position_mm": [121.1, 139.9]},
+        {"net": "T6/RESET_ASSERT"},
+        {"distance_mm": 19.797},
+        {"distance_mm": None},
+    ):
+        with pytest.raises(AssertionError):
+            _check_remote([row | changed])
+    with pytest.raises(AssertionError):
+        _check_remote([row, row])
 
 
 def test_efuse_route(tmp_path: Path) -> None:
