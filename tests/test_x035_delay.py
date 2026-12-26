@@ -10,13 +10,14 @@ pytest.importorskip("pcbnew")
 
 from boards.ci.scan_delay import budget, clock_pulses
 from design import x035_delay
-from oparroy.dsl import KiCadLibraries, raise_on_errors, solve
+from oparroy.dsl import Circuit, KiCadLibraries, raise_on_errors, solve
 
 
 def test_delay(kicad_libs: KiCadLibraries) -> None:
     board = x035_delay.capture(kicad_libs)
     raise_on_errors(solve(board).issues)
     parts = board.parts
+    _check_links(board)
     order = [
         "AUX2",
         "T7",
@@ -156,3 +157,23 @@ def test_clock_pulses() -> None:
     del rows[1]["edges"]["A"]
     with pytest.raises(ValueError, match="missing SRCLK"):
         clock_pulses(rows)
+
+
+def _check_links(board: Circuit) -> None:
+    parts = board.parts
+    for lane, left, right in (
+        ("A", ("AC/R2", "AC/D2", "AC/D6", "TPA3"), ("AC/R3", "AC/D3", "TPA1")),
+        ("B", ("AC/R4", "AC/D4", "TPA4"), ("AC/R1", "AC/D1", "AC/D5", "TPA2")),
+    ):
+        link = parts[f"Zlink7{lane}"]
+        assert link.value == "0R"
+        assert not link.dnp
+        for suffix, prefix, expected, number in (
+            ("", "T6/", left, 2),
+            ("_T7", "T7/", right, 1),
+        ):
+            net = board.nets[f"SEG7_{lane}{suffix}"]
+            assert link.pin(number).net is net
+            assert {p.part.ref for p in net.pins} == {link.ref} | {
+                prefix + key for key in expected
+            }

@@ -63,9 +63,11 @@ def _check_launches(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
             assert parts[f"{unit}/AC/{ref}"].GetValue() == "BAT54S"
 
 
-def _check_cables(pcb: pcbnew.BOARD) -> None:
+def _check_cables(pcb: pcbnew.BOARD, *, delayed: bool) -> None:
     report = emc.screen_x035(pcb, cables_only=True)
-    assert len(report["nets"]) == 34  # noqa: PLR2004
+    assert len(report["nets"]) == (36 if delayed else 34)
+    if delayed:
+        assert {"SEG7_A", "SEG7_B", "SEG7_A_T7", "SEG7_B_T7"} <= set(report["nets"])
     assert not report["incomplete"]
     assert not report["plane_crossings"]
     model = report["plane_model"]
@@ -170,7 +172,7 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
         assert sum(t.GetLength() for t in lead) <= pcbnew.FromMM(3)
     _check_guard(pcb, parts)
     _check_launches(pcb, mapping)
-    _check_cables(pcb)
+    _check_cables(pcb, delayed=delayed)
     labels = {
         item.GetText(): item.GetPosition()
         for item in pcb.GetDrawings()

@@ -1,6 +1,7 @@
 """Protected X035 with isolated scan inputs and 1 MHz serial RC delays."""
 
 from design import x035_efuse
+from design.parts_db import R0R
 from oparroy.dsl import Capacitor, Circuit, KiCadLibraries, Resistor
 
 R = "Resistor_SMD:R_0402_1005Metric"
@@ -67,6 +68,13 @@ def capture(libs: KiCadLibraries) -> Circuit:
         )
     board.cut_net("rclr_n", [board.parts["Xinhibit"].pin(8)], name="Zd_rclr_src")
     _r(board, "Zd_rclr_src", "100", "Zd_rclr_src", "rclr_n")
+    # Split between the two probe sites. Keep each clamp with its tile.
+    for lane in "AB":
+        net = board.nets[f"SEG7_{lane}"]
+        remote = [pin for pin in net.pins if pin.part.ref.startswith("T7/")]
+        other = f"SEG7_{lane}_T7"
+        board.cut_net(net, remote, name=other)
+        board.part(f"Zlink7{lane}", R0R("0R", a=other, b=net.name))
     return board
 
 
