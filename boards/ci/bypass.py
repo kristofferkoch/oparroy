@@ -92,20 +92,28 @@ def packages(mapping: dict[str, str]) -> list[Package]:
 
 def _buffers(refs: dict[str, str]) -> list[Package]:
     """Bind both physical supplies per interface, including the switched rails."""
+    pairs = [
+        (
+            f"{unit}/AC/U{i}",
+            f"{unit}/AC/C{i}",
+            "3V3" if unit == "SUP" else f"{unit}/3V3N",
+        )
+        for unit in ("SUP", *(f"T{i}" for i in range(8)))
+        for i in (1, 2)
+    ]
+    if "Zd_guard" in refs:
+        pairs.extend((f"Zd_buf{i}", f"Zd_bypass{i}", "3V3") for i in range(2))
     parts = []
-    for unit in ("SUP", *(f"T{i}" for i in range(8))):
-        rail = "3V3" if unit == "SUP" else f"{unit}/3V3N"
-        for i in (1, 2):
-            key = f"{unit}/AC/U{i}"
-            rule = DecouplingRule(
-                f"{key} local bypass",
-                refs[f"{unit}/AC/C{i}"],
-                refs[key],
-                rail,
-                target_pin="5",
-                max_supply_vias=0,
-            )
-            parts.append(Package(refs[key], "74LVC2G17GW,125", "5", "2", rule))
+    for key, cap, rail in pairs:
+        rule = DecouplingRule(
+            f"{key} local bypass",
+            refs[cap],
+            refs[key],
+            rail,
+            target_pin="5",
+            max_supply_vias=0,
+        )
+        parts.append(Package(refs[key], "74LVC2G17GW,125", "5", "2", rule))
     return parts
 
 
