@@ -368,8 +368,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** T57, T58, T61, T80 · **Unblocks:** T56, T10c
 - **T56 — Close delay-board regulator thermal and stability margins.**
   *Shape: design review.* The [filled-copper study](docs/x035-operating.md#steady-thermal-model)
-  estimates 79 °C nominal and 90 °C reduced-cooling junction temperature for
-  the documented heavy 40 °C case on the 594 comparison board. Repeat it on
+  estimates 79.1 °C nominal and 90.4 °C reduced-cooling junction temperature for
+  the heavy 40 °C case on the delay candidate. The 55 °C limit case
+  leaves 4.1 °C with reduced cooling. Repeat it on
   the selected delay PCB with the approved rail budget. Confirm stackup,
   ambient, cooling, effective capacitance and input headroom. Demonstrate
   estimated margin below 125 °C and define load-step acceptance limits before
