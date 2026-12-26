@@ -87,6 +87,9 @@ plan with load-step limits. Verify the complete populated rail.
 
 ## X035 DC budget
 
+Run the [protected eight-tile study](x035-operating.md) for the staged
+startup, operating load and U30 temperature on the selected copper.
+
 Use the same [load file](#load-evidence) with the digest from the matching capture.
 The [X035 layout capture](../design/x035_full.py) flattens the hierarchy.
 The screen obtains the original voltage contracts from the power entry

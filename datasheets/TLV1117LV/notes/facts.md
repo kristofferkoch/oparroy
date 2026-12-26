@@ -8,6 +8,8 @@ lists the Extended part. Confirm stock and assembly tier before ordering.
 - Operate at 2–5.5 V input, 0–1 A output (SBVS160C §6.3).
   6 V is an absolute maximum (SBVS160C §6.1).
 - TI lists 62.9 °C/W junction to ambient (SBVS160C §6.4).
+  The same table lists 12 °C/W junction to board. Use this as a
+  package approximation in the [copper study](../../../docs/x035-operating.md#steady-thermal-model).
   Board copper and airflow affect the result.
 - SBVS160C §6.5 defaults to 25 °C ambient, 10 mA, VIN = nominal
   output + 1.5 V and 1 µF output. The 3.3 V grade specifies ±1.5%
