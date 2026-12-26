@@ -239,8 +239,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   before ordering and define scope triggers for bench verification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — DSL rail-current budget check.** *Shape: implementation.*
-  Validate [supervisor-only USB recovery](docs/x035-usb.md) on direct
-  VBUS. Check hot insertion, shared hub droop and cold startup.
+  Validate [protected USB recovery](docs/x035-efuse.md) and replug
+  after latch-off. Check hot insertion, shared hub droop and cold startup.
   Supply the [discrete DC screen](docs/ci-supply.md#x035-dc-budget) with
   evidence-backed current intervals for each 3V3 port and state.
   Include U128, the selected clock bleed and programmer activity.
