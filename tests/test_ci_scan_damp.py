@@ -83,3 +83,29 @@ def test_guarded_commit(kicad_libs: KiCadLibraries) -> None:
     guard.SetDNP(True)  # noqa: FBT003 — KiCad positional API
     with pytest.raises(ValueError, match="expected fitted COMMIT guard"):
         scan_damp.routed_tree(board, refs, circuit, "commit")
+
+
+def test_grid_anchor_requires_a_unique_endpoint_inside_copper() -> None:
+    board = pcbnew.BOARD()
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference("U1")
+    board.Add(fp)
+    pad = pcbnew.PAD(fp)
+    pad.SetNumber("6")
+    pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    pad.SetDrillSize(pcbnew.VECTOR2I(0, 0))
+    pad.SetPosition(pcbnew.VECTOR2I(0, 0))
+    pad.SetSize(pcbnew.VECTOR2I_MM(0.3, 0.3))
+    fp.Add(pad)
+    pads = {"U1.6": (0, 0, pcbnew.F_Cu)}
+    near = (50000, 0, pcbnew.F_Cu)
+    far = (100000, 0, pcbnew.F_Cu)
+    assert scan_damp.grid_anchors(board, pads, [(near, far)]) == {"U1.6": near}
+    assert (
+        scan_damp.grid_anchors(board, pads, [(near, (-50000, 0, pcbnew.F_Cu))]) == pads
+    )
+    assert (
+        scan_damp.grid_anchors(board, pads, [(far, (200000, 0, pcbnew.F_Cu))]) == pads
+    )
+    pad.SetSize(pcbnew.VECTOR2I_MM(0.05, 0.05))
+    assert scan_damp.grid_anchors(board, pads, [(near, far)]) == pads

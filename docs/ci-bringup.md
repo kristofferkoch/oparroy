@@ -26,10 +26,9 @@ No bench result is implied. Track work in the [queue](../KANBAN.md).
   Verify residual voltage and current on every unpowered neighbour.
   The [AC fixture](x035-ac-board.md#board-boundary) omits traffic bypass.
   Settle fault coverage before ordering.
-- **How do we recover from scan faults?** The [direct copper](scan-dvi.md)
-  lacks series footprints. Reserve damping and probe access at both
-  sources and evaluate branch damping. Close same-edge hold, COMMIT,
-  OE, reset and slow sense input margins on final copper. Keep a means
+- **How do we recover from scan faults?** Check the
+  [guarded scan](x035-clear.md) with both damped trees. Close
+  same-edge hold, COMMIT, clear and slow sense input margins on final copper. Keep a means
   to force U39 reset and independently isolate debug without a working scan.
 
 Before signing off, close the [rail budget](ci-supply.md#x035-dc-budget),
@@ -85,15 +84,17 @@ against one board hash. Archive the matching scan header, parts and plots.
 ## Scan without faults
 
 1. Use the generated [104-bit frame](scan-plane.md#x035-centre-band).
-   Hold OE high, COMMIT high and SRCLK initially low. Shift a tagged
-   pattern continuously **without COMMIT pulses**. Sample GPIO20 before
-   each rising edge. After the first 104 samples require the GPIO19
-   stream delayed by 104 clocks. Try isolated ones, zeros and alternating
-   bits. Discard startup contents. Scope U23.11 and .12 and the far loads.
-   Stop on any slip or recrossing. A slower clock leaves hold risk.
-1. Flush at least 104 zeros, then pulse COMMIT low and return high
-   with SRCLK stopped. Only enable via the GPIO22 open-drain sink after
-   checking the zero state is safe for the fitted population. Check
+   Follow the [594 startup sequence](x035-clear.md#startup-and-programming-contract)
+   through the first verified zero COMMIT. Keep tiles off and TP3 low.
+   Scope GPIO22, storage clear at TP106 and the guarded clock at U23.12.
+   The 165s cannot echo a test pattern with GPIO22 high.
+1. With scan enabled and raw COMMIT high, shift a tagged pattern
+   **without COMMIT pulses**. Sample GPIO20 before each SRCLK rising
+   edge. After the first 104 samples require the GPIO19 stream delayed
+   by 104 clocks. Try isolated ones, zeros and alternating bits. Scope
+   U23.11 and the far loads. Stop on any slip or recrossing.
+1. Shift two complete zero frames and check the second echo. Pulse
+   COMMIT low and return high with SRCLK stopped. Check
    physical controls, then walk harmless address bits with TP3 low.
    Compare TP103–TP105 against all eight addresses. Verify settled
    observations in N+2 or later. Exercise reset with a benign nonzero
