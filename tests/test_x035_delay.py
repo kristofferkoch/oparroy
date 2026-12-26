@@ -119,6 +119,19 @@ def test_delay_supply(
     assert op.budget(board, heavy=False).fused_ma == pytest.approx(188.19, abs=0.01)
     staged = op.startup(board, heavy, op.Start(slew_mv_us=5.4))
     assert staged["peak_a"] < op.LIMIT_MA / 1000
+    assert staged["attach_peak_a"] < 0.100  # noqa: PLR2004
+    assert staged["usb_peak_a"] < 0.500  # noqa: PLR2004
+    assert staged["ldo_min_v"] >= 4.10  # noqa: PLR2004
+    stress = op.schmitt_stress(board)
+    assert stress.fused_ma == pytest.approx(heavy.fused_ma + 8)
+    assert stress.tiles_ma == heavy.tiles_ma
+    upper = op.startup(board, stress, op.Start(slew_mv_us=5.4, source_v=5.25))
+    assert upper["ldo_min_v"] == pytest.approx(5.075, abs=0.005)
+    assert upper["attach_peak_a"] < 0.100  # noqa: PLR2004
+    assert upper["peak_a"] < op.LIMIT_MA / 1000
+    fast = op.startup(board, stress, op.Start(slew_mv_us=10))
+    assert fast["peak_a"] == pytest.approx(0.425, abs=0.001)
+    assert fast["ldo_min_v"] < 4.10  # noqa: PLR2004
     assert staged["floor_v"] >= 3.2  # noqa: PLR2004
     together = op.startup(board, heavy, op.Start(spacing_ms=0))
     assert together["floor_v"] < 3.2  # noqa: PLR2004

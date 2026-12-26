@@ -162,6 +162,17 @@ def budget(board: Circuit, *, heavy: bool) -> Budget:
     return Budget(d)
 
 
+def schmitt_stress(board: Circuit) -> Budget:
+    """Add 0.5 mA per parallel input to the heavy case after authorization."""
+    heavy = budget(board, heavy=True)
+    extra = [
+        Load(ref, "eight Schmitt inputs near midrail", 8 * 0.5)
+        for ref, part in board.parts.items()
+        if part.value == "SN74HCS165DR" and not part.dnp
+    ]
+    return Budget([*heavy.loads, *extra])
+
+
 @dataclass(frozen=True)
 class Start:
     """Simultaneous or 5 ms staged enable at a specified switch slew."""
@@ -170,6 +181,7 @@ class Start:
     slew_mv_us: float = 2.7
     limit_ma: int = LIMIT_MA
     step_us: float = 2
+    source_v: float = 4.5
 
 
 def startup(board: Circuit, load: Budget, case: Start) -> dict[str, float]:
@@ -177,7 +189,13 @@ def startup(board: Circuit, load: Budget, case: Start) -> dict[str, float]:
     if case.spacing_ms not in (0, SPACING_MS):
         raise ValueError("review startup measurement window")
     shared = load.shared_ma - sum(r.ma for r in load.loads if r.site == "Dpower")
-    d = inlet.deck(board, "plug", limit=case.limit_ma / 1000, configured_ma=shared)
+    d = inlet.deck(
+        board,
+        "plug",
+        limit=case.limit_ma / 1000,
+        configured_ma=shared,
+        plug_v=case.source_v,
+    )
     d = d[: d.index(".tran")]
     ramp = 3.3 / case.slew_mv_us
     for i, ma in enumerate(load.tiles_ma):
@@ -193,6 +211,9 @@ Rt{i} n{i} 0 {3300 / ma}
 """
     d += f".tran {case.step_us}u 82m\n"
     metrics = {
+        "attach_peak_a": "max i(Vusb) from=0 to=34m",
+        "usb_peak_a": "max i(Vusb) from=34m to=81m",
+        "ldo_min_v": "min v(vin) from=34m to=81m",
         "peak_a": "max i(Vout) from=39m to=81m",
         "floor_v": "min v(rail) from=39m to=81m",
         "steady_a": "find i(Vout) at=81m",

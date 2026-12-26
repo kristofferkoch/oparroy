@@ -2,13 +2,34 @@
 
 The current, startup and thermal estimates use the
 [protected 1 MHz delay candidate](x035-delay.md). The filled board
-has SHA-256 `48676e8f74f279af5be7e8eb5d41d53dae50a52d596e869ee042806388da6525`.
-Recheck after any load or copper changes. See the [prototype limits](x035-electrical.md#power-and-restart).
+has SHA-256 `d0fc718aa79ac27df3ef5cc1e81d02845bb910c2ce70454bba72743128db500a`.
+All 1,095 sites match the capture for pad nets, DNP flags and values.
+Recheck after any load or copper changes. See the
+[prototype limits](x035-electrical.md#power-and-restart).
 
 Enable **one tile per 5 ms or slower** on the protected TPS22919 fixture.
 Wait for a configured source that permits 500 mA. These scenarios assume
 normal traffic with no debug contention, forced faults or external loads.
 Check the host limit separately from the eFuse path.
+
+## Attended prototype decision
+
+The power model supports an attended bench build under these conditions.
+Use a monitored 4.5–5.25 V source with a controlled 100 µs ramp and
+≤0.4 Ω total cable loop. Keep the board open at ≤40 °C local ambient.
+Use external current measurement. Keep the ADC idle, debug disarmed and
+all tiles off until authorization. Stop above 100 mA during plug-in, at
+425 mA fused or 500 mA total after authorization, or on any fault.
+Do not assume that a USB host supplies the modeled ramp.
+
+On the first isolated tile, measure switch slew before adding loads.
+Require ≤5.4 mV/µs, ≥4.10 V at U30 input while regulated and 3.2–3.4 V
+at the regulated loads. Check each additional tile individually. Stop
+at an inferred junction of 110 °C. Confirm C26 effective capacitance
+above 0.5 µF and check stability, load steps, discharge and restart
+against the [scope criteria](x035-electrical.md#power-and-restart)
+before exercising the array. Keep fault injection, automated retries,
+enclosed operation and standalone host use outside this decision.
 
 ## Supervisor startup
 
@@ -96,6 +117,14 @@ outside the fused total. The 425 mA comparison uses the low end of the
 | -------- | -------------------: | ----------: | -------: | -------: |
 | Active   |              87.2 mA |    100.9 mA | 188.2 mA | 236.8 mA |
 | Heavy    |             129.4 mA |    192.7 mA | 322.1 mA | 102.9 mA |
+| Midrail  |             137.4 mA |    192.7 mA | 330.1 mA |  94.9 mA |
+
+Heavy tile currents range from 23.19 mA on T6 to 24.47 mA on the
+odd tiles. Midrail adds 0.5 mA for each of the sixteen parallel
+[Schmitt inputs](x035-electrical.md#schmitt-inputs-and-backfeed) after
+authorization. Apply 4 mA to each package in the heat model. This is
+a sensitivity trial for slow inputs. No vendor maximum for sustained
+midrail current is assumed. Check both packages during tile transitions.
 
 The protected build has 83 selectors, eleven HC594s, two HCS165s and
 one each of the HCS08 and HCS14. Allow 10 µA per selector and 80 µA
@@ -141,10 +170,26 @@ equivalent guard and bias load, with 20% extra capacitance. Include the
 | Simultaneous        |   2.7 mV/µs |     425 mA |     2.603 V |
 | Simultaneous        |   5.4 mV/µs |     425 mA |     1.829 V |
 
-At the faster staged slew, reducing the maximum transient step from
+For the heavy 5.4 mV/µs staged case, reducing the maximum transient step from
 2 to 0.5 µs changes the peak from 384.284 to 384.294 mA. This leaves
 40.7 mA to the modeled low limit. The transient uses aggregate loads
 and omits individual scan-edge current spikes.
+
+With the midrail load, 5.4 mV/µs staging at 4.5 V and a 0.5 µs step
+gives 392.132 mA fused, leaving 32.868 mA. The regulated rail reaches
+a minimum of 3.262 V. U30 input reaches 4.325 V, leaving 225 mV above
+the input screen. At 5.25 V and 2 µs step, VBUS demand peaks at
+392.948 mA after authorization. At 4.5 V and 10 mV/µs even staged
+enables hit the 425 mA limit and U30 input falls to 3.997 V. The
+modeled 3V3 rail still reaches 3.256 V at its minimum. Watching 3V3
+alone misses the limiting event.
+
+The 100 µs plug-in peaks at 90.44 mA at 4.5 V and 90.47 mA at 5.25 V,
+leaving about 9.5 mA before authorization. At 4.5 V the first millisecond
+draws 8.82 µC and 3V3 first reaches 3.2 V after 19.64 ms. Doubling the
+eFuse ramp rate in `design.x035_efuse_sim.deck` with `slew_scale=2`
+gives 102.65 mA. A 1 µs source edge reaches 500 mA. Check the actual
+inlet slew and USB current before relying on the nominal result.
 
 The simultaneous cases deliberately exercise limiting. Actual switch
 slew has no guaranteed maximum here. Check the rail at the loads during
@@ -178,7 +223,10 @@ Keep the separate junction-to-ambient reference out of this sum.
 The heavy 25 °C case at 5.0 to 3.3 V gives
 58 °C nominal junction temperature. At 40 °C and 5.25 to 3.2 V,
 0.696 W gives 79.1 °C nominal or 90.4 °C with reduced cooling. The
-limit case scales the active load distribution to 414 mA output.
+midrail case reaches 80.0 °C nominal or 91.6 °C with reduced cooling.
+At that same 40 °C corner the 425 mA limit case reaches 105.9 °C
+with reduced cooling, leaving just 4.1 °C to the prototype stop point.
+The limit case scales the active load distribution to 414 mA output.
 With reduced cooling at 55 °C ambient and 5.25 to 3.2 V, the
 heavy case reaches 105.4 °C and the limit case reaches 120.9 °C.
 That leaves just 4.1 °C to 125 °C in the limit case. Check the allowed
