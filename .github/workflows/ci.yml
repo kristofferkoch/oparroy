@@ -110,6 +110,7 @@ jobs:
               - 'scripts/check-sparse'
               - 'firmware/node/pins.hpp'
               - 'firmware/supervisor/pins.hpp'
+              - 'firmware/supervisor/x035_scan.hpp'
               - 'firmware/supervisor/pins.py'
               - 'boards/lib/**'
               - 'boards/node/**'
@@ -216,6 +217,7 @@ jobs:
             scripts/check-sparse
             firmware/node/pins.hpp
             firmware/supervisor/pins.hpp
+            firmware/supervisor/x035_scan.hpp
             firmware/supervisor/pins.py
             boards/lib/**
             boards/node/**
