@@ -181,3 +181,30 @@ def test_bent_escape_masks_only_its_own_antipad() -> None:
     assert plane_crossings(board, {"CLK"}) == []
     segment.SetStart(pcbnew.VECTOR2I_MM(2.25, 4.9))
     assert len(plane_crossings(board, {"CLK"})) == 1
+
+
+@pytest.mark.parametrize("diagonal", [True, False])
+def test_unsplit_tee_at_via(*, diagonal: bool) -> None:
+    board = _board()
+    _run(board, pcbnew.B_Cu)
+    via = pcbnew.PCB_VIA(board)
+    via.SetPosition(pcbnew.VECTOR2I_MM(2, 5))
+    via.SetWidth(pcbnew.FromMM(0.6))
+    via.SetDrill(pcbnew.FromMM(0.3))
+    via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+    via.SetNet(board.FindNet("CLK"))
+    board.Add(via)
+    _plane(board, pcbnew.In2_Cu, "3V3", _box(2, 5, 0.35))
+    _plane(board, pcbnew.In1_Cu, "GND", _box(2, 5, 0.35))
+    y = 5.1 if diagonal else 5
+    for start, end in (((3, 6 if diagonal else 5), (2, 5)), ((2.1, y), (2.1, 8))):
+        branch = pcbnew.PCB_TRACK(board)
+        branch.SetLayer(pcbnew.F_Cu)
+        branch.SetNet(board.FindNet("CLK"))
+        branch.SetWidth(pcbnew.FromMM(0.15))
+        branch.SetStart(pcbnew.VECTOR2I_MM(*start))
+        branch.SetEnd(pcbnew.VECTOR2I_MM(*end))
+        board.Add(branch)
+    assert not plane_crossings(board, {"CLK"})
+    branch.SetStart(pcbnew.VECTOR2I_MM(2.1, y + 0.2))
+    assert len(plane_crossings(board, {"CLK"})) == 1
