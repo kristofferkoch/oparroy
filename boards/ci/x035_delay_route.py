@@ -16,6 +16,14 @@ def placed(directory: Path) -> Path:
     libs = KiCadLibraries.from_env()
     _, sites = x035_efuse_route.placement(libs)
     sites.update(json.loads((ROOT / "x035-delay.json").read_text()))
+    # Pad 1 faces the bottom edge even on the rotated lower row.
+    for key in (
+        "Dpower",
+        "Dfault",
+        *(f"T{i}/SL1/{d}" for i in range(8) for d in ("Dd", "Dp", "Du", "Dw")),
+    ):
+        x, y, _ = sites[key]
+        sites[key] = (x, y, 90)
     path = x035_program.emit(
         directory, x035_delay.capture(libs), sites, "boards.ci.x035_delay_route"
     )
@@ -23,6 +31,7 @@ def placed(directory: Path) -> Path:
     x035_local.clear_label(path, refs["XidleSink7"])
     x035_route.route(
         path,
+        led_returns=(("T6/SL1/Dp", -1), ("T6/SL1/Dw", -0.5), ("T7/SL1/Dw", -1)),
         extra_returns=x035_integrated_route.return_offsets()
         | {"Zref4": ((0, 1), (0, 1))},
     )
@@ -50,8 +59,8 @@ def finish(path: Path) -> Path:
     x035_copper.replay(
         path,
         snapshot,
-        "cf91b87ac4d01fac78c6fd34092866749edac1e00d5d4eddaabe1cbdb494ba44",
-        "48357ed8c2aa07256fd258833645c10cf72a21eac8654601a4c0cccb1583bc09",
+        "cba7973da41d93579303df1b9ee12a5de027dc047b8223692d97ac7305d204fd",
+        "5c1d4b166344c7d7003019ab484a9ca87fa70980c067ebe7dff4d47d1e8c0692",
         outer_ground=True,
     )
     x035_integrated_route.identify(path)

@@ -96,9 +96,22 @@ def _buffers(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
             _escape(board, power, pcbnew.VECTOR2I_MM(*offset))
 
 
+def _led_returns(
+    board: pcbnew.BOARD, refs: dict[str, str], offsets: tuple[tuple[str, float], ...]
+) -> None:
+    """Keep the lower LED ground vias clear of SDI and break controls."""
+    for key, dx in offsets:
+        led = board.FindFootprintByReference(refs[key])
+        pad = led.FindPadByNumber("1")
+        if pad.GetNetname() != "GND":
+            raise ValueError(key)
+        _escape(board, pad, pcbnew.VECTOR2I_MM(dx, 1), 0.25)
+
+
 def route(
     path: Path,
     *,
+    led_returns: tuple[tuple[str, float], ...] = (),
     extra_returns: dict[str, tuple[tuple[int, int], tuple[int, int]]] | None = None,
 ) -> None:
     """Add fixed copper to a freshly generated placement and fill both planes."""
@@ -160,6 +173,7 @@ def route(
     for key, (vcc_offset, gnd_offset) in (extra_returns or {}).items():
         _escape(board, pin(key, "1", "3V3"), mm(*vcc_offset), 0.25)
         _escape(board, pin(key, "2", "GND"), mm(*gnd_offset), 0.25)
+    _led_returns(board, refs, led_returns)
     x035_local.route(board, refs)
     x035_supervisor.route(board, refs)
     import_module("boards.ci.grid-layout").add_x035_power(board, refs)
