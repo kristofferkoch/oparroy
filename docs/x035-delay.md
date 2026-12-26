@@ -85,6 +85,35 @@ The 888 transients comprise 288 serial cases, 576 mixed cases and
 | Mux select slice          | 6.85 ns/V on A2 against 10 ns/V |
 | Buffered mux select slice | 5.21 ns/V on A0 north           |
 
+### Clock pulse and serial reserves
+
+Use the −40 to 85 °C, 2 V rows as sensitivity cases for the
+[HC594](../datasheets/SN74HC594/notes/facts.md) and
+[HC165](../datasheets/74HC165/notes/facts.md#serial-timing).
+Both specify 5 ns serial hold. The 50 pF launch delay plus the
+next receiver's setup gives 185 + 110 = 295 ns for 594 → 594,
+185 + 100 = 285 ns for 594 → 165 and 205 + 100 = 305 ns for
+165 → 165. The 310 ns reserve leaves only 5 ns in the last case.
+Neither part guarantees this combination at 3.3 V with a distributed
+1 kΩ / 82 pF load. Check both polarities on the loaded chain.
+
+The clock high and low minima at that test point are 125 ns for
+the 594 and 100 ns for the 165. Use 125 ns throughout. For each
+receiver, `min_source_pulse_ns` adds the latest settled crossing
+minus the earliest possible crossing across all clock cases.
+The linear model mirrors rising responses for falling edges and
+allows consecutive edges to use different corners. Apply the largest
+result separately to high and low intervals between source ramp starts.
+A 1 µs wait after shifting cannot establish the high time inside
+the shift operation. Check both intervals on the RP2040 transport
+and both pulse widths at the limiting receiver before raising the rate.
+
+On board `33e881b6e65f`, the 888-case replay gives a maximum of
+146.175 ns at U18 pin 11. Reserve at least **147 ns high and 147 ns
+low** at the source for this screen. Check the actual controller's
+duty cycle and jitter separately. Probe U18 pin 11 against U39 pin 29
+and check U23 → U24 for same-edge hold.
+
 ### Clear drive
 
 A 100 Ω resistor placed at an ideal driver predicted 24.5 mA peak.
@@ -103,6 +132,17 @@ screen for the fast-edge regression. TI gives no pulse guarantee here.
 
 Probe U129 pin 8 and U22 pin 13 and check supply bounce. The north
 address output still demands 46.2 mA transiently in the model.
+With fixed impedances and ramp times, scale the linear model's peak
+currents by 3.4/3.2 for the address outputs and 3.4/3.3 for clear.
+At 3.4 V this gives 31.1 mA on clear and 49.0, 43.6 and 46.7 mA
+on north, south and middle. U138 drives north and south together.
+Adding their separate maxima gives 92.7 mA before internal switching
+current. Compare with the [LVC2G17 stress limits](../datasheets/74LVC2G17/notes/facts.md)
+of 50 mA per output and 100 mA per supply or ground pin. The output
+limit applies within the rails. These comparisons leave little room
+for variation and give no repetitive pulse guarantee. Probe U138
+pins 6 and 4 together with pin 5 relative to pin 2. Check both
+polarities, excursions and supply bounce before accepting the driver.
 Check driver waveforms on hardware. The 10 ns/V screen averages over
 narrow slices, so it cannot guarantee instantaneous slew.
 
