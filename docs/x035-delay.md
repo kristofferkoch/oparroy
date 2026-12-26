@@ -26,7 +26,12 @@ individual 0402 parts so that the damping arms can follow their pins.
   input with 220 Ω. Ground the unused input. Leave A2 direct with
   150 Ω at each of its three receivers.
 - Add eleven 100 nF plane transfer capacitors at congested layer
-  changes. The 98 delay parts and two links bring the count to 1079.
+  changes. Fit SN74HCS165DR at U20 and U21. R437–R452 add 16 front
+  0402 sense resistors for 1095 footprints total. Keeping the SOICs
+  fixed preserves the scan frame. Reroute the T2, T4 and T6 supply
+  trunks around the former input pads so only the sense taps see
+  10 kΩ. Keep debug layer changes near return capacitors. See the
+  [input limits](x035-electrical.md#observe-registers).
   The placement and routed copper are replayed with geometry and
   signal hashes. Revisit both when changing any part or track.
 
@@ -36,6 +41,12 @@ takes at least 104 µs. The target transport must sample before the edge,
 complete the edge before returning and implement a minimum-duration
 delay. Verify SRCLK and the address settling interval before granting
 programming access on hardware. The repository has a host test double.
+
+KiCad 10.0.9 reports zero violations and zero opens on `d0fc718aa79a`.
+Relative to the previous 47 Ω layout, the cleaned board adds 23 vias
+and 73.1 mm of track before ground stitching. The extra space for the
+resistors comes from rerouting local power and debug lines. The generated
+scan header remains byte-identical.
 
 ## LED polarity
 
@@ -53,7 +64,7 @@ sense segments by 0.3 mm to clear the ground vias. The
 [board test](../tests/test_x035_efuse_route.py) reads both pad
 positions after replay.
 
-On the 47 Ω replay `48676e8f74f2`, KiCad 10.0.9 reports zero violations and
+On the earlier 47 Ω replay `48676e8f74f2`, KiCad 10.0.9 reports zero violations and
 zero opens. The position export has 34 front LEDs at 90°. Relative
 to the mixed-orientation SEG7 layout, cleanup retains ten more vias
 and 58.9 mm more track before ground stitching. All extracted scan
@@ -101,7 +112,7 @@ branches from the generated board. For each hop use 24 data cases with
 20/50/100 Ω drive, 1/5 ns ramps, 4/10 pF input loads and matched low
 or high endpoints of both tolerances. Exercise 64 seeded mixed loads per
 broadcast network and two additional light-launch/heavy-capture clock
-cases per link. Treat the 30–70% threshold interval as uncertain. Hold
+cases per link. Use 30–70% for HC devices and the [wider Schmitt windows](x035-electrical.md#routed-schmitt-sensitivity) for U20 and U21. Hold
 uses the earliest data crossing after an 800 ns previous bit, zero
 minimum internal delay and 5 ns required hold. Setup uses the latest
 settled crossing, a 1000 ns period and 310 ns reserved for launch and
@@ -120,9 +131,9 @@ The 888 transients comprise 288 serial cases, 576 mixed cases and
 
 | Quantity                  | Worst observed                  |
 | ------------------------- | ------------------------------- |
-| Internal hold margin      | +8.83 ns at U23 → U24           |
-| Internal setup margin     | +527.62 ns at U22 → U23         |
-| U23 → U24 setup margin    | +536.92 ns                      |
+| Internal hold margin      | +7.45 ns at U21 → U20           |
+| Internal setup margin     | +457.97 ns at U28 → U21         |
+| U23 → U24 setup margin    | +536.93 ns                      |
 | U23 → U24 midpoint skew   | +3.79 ns                        |
 | Data 10–90% transition    | 262 ns                          |
 | Mux select slice          | 6.85 ns/V on A2 against 10 ns/V |
@@ -130,18 +141,12 @@ The 888 transients comprise 288 serial cases, 576 mixed cases and
 
 ### Clock pulse and serial reserves
 
-Use the −40 to 85 °C, 2 V rows as sensitivity cases for the
-[HC594](../datasheets/SN74HC594/notes/facts.md) and
-[HC165](../datasheets/74HC165/notes/facts.md#serial-timing).
-Both specify 5 ns serial hold. The 50 pF launch delay plus the
-next receiver's setup gives 185 + 110 = 295 ns for 594 → 594,
-185 + 100 = 285 ns for 594 → 165 and 205 + 100 = 305 ns for
-165 → 165. The 310 ns reserve leaves only 5 ns in the last case.
-Neither part guarantees this combination at 3.3 V with a distributed
-1 kΩ / 82 pF load. Check both polarities on the loaded chain.
-
-The clock high and low minima at that test point are 125 ns for
-the 594 and 100 ns for the 165. Use 125 ns throughout. For each
+The [HC594](../datasheets/SN74HC594/notes/facts.md) 2 V row gives
+5 ns hold and 185 + 110 = 295 ns launch plus setup. Keep the 5 ns
+hold and 310 ns launch plus setup screens throughout, including the
+[Schmitt links](x035-electrical.md#routed-schmitt-sensitivity).
+Verify both data polarities with the distributed 1 kΩ / 82 pF loads.
+Use 125 ns for both clock phases throughout. For each
 receiver, `min_source_pulse_ns` adds the latest settled crossing
 minus the earliest possible crossing across all clock cases.
 The linear model mirrors rising responses for falling edges and
@@ -151,11 +156,10 @@ A 1 µs wait after shifting cannot establish the high time inside
 the shift operation. Check both intervals on the RP2040 transport
 and both pulse widths at the limiting receiver before raising the rate.
 
-On board `48676e8f74f2`, the 888-case replay gives a maximum of
-146.175 ns at U18 pin 11. Reserve at least **147 ns high and 147 ns
-low** at the source for this screen. Check the actual controller's
-duty cycle and jitter separately. Probe U18 pin 11 against U39 pin 29
-and check U23 → U24 for same-edge hold.
+The 888-case replay gives a maximum of 157.70 ns at U20 pin 2.
+Reserve at least **158 ns high and 158 ns low** at the source.
+Check controller duty cycle and jitter. Probe U20 pin 2 against
+U39 pin 29 and check U21 → U20 for same-edge hold.
 
 ### Clear drive
 

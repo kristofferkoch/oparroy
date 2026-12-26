@@ -869,6 +869,11 @@ pull-downs defining every control line until firmware shifts and
 latches the zero word — those levels are the reset-state equivalence
 proof's inputs.
 
+The [protected X035 board](docs/x035-delay.md) retains the frame with
+eleven HC594 control stages and two SN74HCS165DR observe stages.
+Each tile rail and watchdog selector feeds its Schmitt input through a
+separate 10 kΩ resistor to limit injection during supply loss.
+
 Fault-injection design
 ([docs/instrumented-ci.md](docs/instrumented-ci.md)
 — the transform list the transform machinery encodes and the CI

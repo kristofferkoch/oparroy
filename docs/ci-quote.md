@@ -46,9 +46,9 @@ Use the [delay capture](x035-delay.md) and a new output directory.
 uv run python -m design.ci_quote --delay --board build/delay/ac-efuse.kicad_pcb build/quote-delay
 ```
 
-On board `48676e8f74f2`, 1079 footprints give 961 top placements
-in 74 BOM lines, six hand-fit parts and 112 exclusions. Check the
-[assembly review](x035-dfm.md) before uploading. The 2977 front paste
+On the Schmitt board `d0fc718aa79a`, 1095 footprints give 977 top placements
+in 75 BOM lines, six hand-fit parts and 112 exclusions. Check the
+[assembly review](x035-dfm.md) before uploading. The 3009 front paste
 openings pass the 100 and 120 µm foil screen. At 150 µm, 56 openings
 on U39 and 12 on U128 miss. Request 100 µm foil.
 
@@ -57,9 +57,13 @@ The [protected order table](../design/x035_delay_parts.py) resolves
 to all 18 launch diodes while keeping the 18 AC receive BAT54S and
 eight watchdog BAT54S on their respective orders. Fit C1636 C0G at
 C212. R74–R76 require 0.1% tolerance. Verify these codes against live
-assembly inventory and confirm the observe register choice before order.
+assembly inventory including C2864745 at U20 and U21.
 
-Keep R76 on a separate line from the other 91 discrete 10 kΩ parts.
+Use [Basic C25744](https://jlcpcb.com/partdetail/C25744) at R437–R452.
+These 10 kΩ 1% 0402 parts fit around the observe registers. Keep the
+91 existing 1% parts in 0603 for access during rework.
+
+Keep R76 on a separate line from the 91 discrete 0603 10 kΩ parts.
 [JLCPCB Economic](https://jlcpcb.com/help/article/pcb-assembly-price)
 charges no loading fee for [Basic C25804](https://jlcpcb.com/partdetail/C25804).
 Standard saves $1.53 by dropping that line. At five boards, replacing

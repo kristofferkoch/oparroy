@@ -172,8 +172,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   Start with the [protected quote](docs/ci-quote.md#protected-1-mhz-x035-quote)
   and [assembly review](docs/x035-dfm.md). Confirm 100 µm foil, U128
   apertures, live inventory including HCS14, SW9 and probe fixture fit.
-  Select the [observe pair](docs/x035-electrical.md#observe-registers)
-  before committing the BOM. Reprice all 961 placements. Verify the
+  Verify stock for the [observe pair](docs/x035-electrical.md#observe-registers)
+  before committing the BOM. Reprice all 977 placements. Verify the
   [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Review plotted mask, paste, silk and copper against the intended
   stackup, finish and assembly tier. Check plotted field clipping
@@ -388,11 +388,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   in firmware. Test conflicting commands with protection disabled and restored.
   **Blocked by:** — · **Unblocks:** T10c
 - **T68 — Check all 16 observe inputs.** *Shape: verification.*
-  Compare [watchdog and rail transitions](docs/scan-plane.md#observe-input-screen)
-  against the fitted Nexperia 74HC165D limits. Include both Schmitt
-  stuffing options and rails held near threshold by backfeed. Measure
-  the stalled ramp, condition inputs as needed and define valid capture
-  times and scope limits.
+  Verify the [Schmitt inputs](docs/x035-electrical.md#observe-registers)
+  with the fitted 10 kΩ arms. Measure injection on unplug and brownout,
+  stalled ramps, shared rail rebound and settled capture levels.
   **Blocked by:** — · **Unblocks:** T10c
 - **T10c — Release the protected 1 MHz X035 CI board.** *Shape: chore — needs a human.*
   Close the [pre-order review](docs/ci-bringup.md#decisions-before-ordering)
