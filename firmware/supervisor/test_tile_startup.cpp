@@ -13,7 +13,12 @@ struct ScanState {
     unsigned commits{};
     uint32_t timer{};
     bool authorized{};
-    bool enabled{};
+    bool gpio22{};
+    bool prog_request{true};
+    bool debug_driven{true};
+    bool commit_level{};
+    unsigned shifts{};
+    unsigned releases{};
     bool corrupt{};
     bool reject{};
     bool unplug{};
@@ -24,18 +29,44 @@ struct Scan : ScanState {
         return authorized;
     }
     [[nodiscard]] bool outputs_enabled() const {
-        return enabled;
+        return !gpio22;
+    }
+    void disarm_debug() {
+        prog_request = false;
+        debug_driven = false;
+    }
+    [[nodiscard]] bool debug_safe() const {
+        return !prog_request && !debug_driven;
+    }
+    void idle_commit() {
+        EXPECT(gpio22 && debug_safe());
+        commit_level = true;
+    }
+    [[nodiscard]] bool commit_high() const {
+        return commit_level;
     }
     void disable_outputs() {
-        enabled = false;
+        gpio22 = true;
     }
     void enable_outputs() {
-        enabled = true;
+        EXPECT(gpio22 && debug_safe() && commit_level);
+        EXPECT(shifts == 104 && commits == 0);
+        for (const bool bit : bits) {
+            EXPECT(!bit);
+        }
+        ++releases;
+        gpio22 = false;
     }
     [[nodiscard]] uint32_t now_us() const {
         return timer;
     }
     bool shift(bool bit) {
+        EXPECT(commit_level && debug_safe());
+        EXPECT(gpio22 == (shifts < 104));
+        if (commits == 0) {
+            EXPECT(!bit);
+        }
+        ++shifts;
         const bool sample = bits[cursor];
         bits[cursor] = bit;
         cursor = (cursor + 1U) % 104U;
@@ -43,14 +74,16 @@ struct Scan : ScanState {
         if (unplug) {
             authorized = false;
         }
-        return sample != corrupt;
+        // With the guarded COMMIT held low, both 165s continuously load.
+        // Model a high last parallel input, independent of the shifted zeros.
+        return gpio22 || (sample != corrupt);
     }
     bool commit() {
         if (reject || commits >= edges.size()) {
             return false;
         }
         edges[commits] = timer;
-        EXPECT(enabled == (commits != 0));
+        EXPECT(!gpio22 && debug_safe() && commit_level);
         // Independently decode the protected board wire positions.
         constexpr lib::Array<unsigned, 8> expected{{79, 71, 61, 43, 39, 31, 23, 95}};
         for (unsigned i = 0; i < bits.size(); ++i) {
@@ -64,6 +97,31 @@ struct Scan : ScanState {
         return true;
     }
 };
+
+void flush_under_clear(supervisor::TileStartup& startup, Scan& bus) {
+    bus.authorized = true;
+    bus.bits[7] = true;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    EXPECT(bus.gpio22 && bus.commit_level && bus.debug_safe());
+    bus.timer += 9U;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    EXPECT(bus.gpio22 && bus.shifts == 0);
+    ++bus.timer;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    EXPECT(!bus.gpio22 && bus.releases == 1 && bus.commits == 0);
+}
+
+void start_first(supervisor::TileStartup& startup, Scan& bus) {
+    flush_under_clear(startup, bus);
+    bus.timer += 9U;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    EXPECT(bus.commits == 0 && bus.shifts == 104);
+    ++bus.timer;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    EXPECT(bus.commits == 1 && bus.shifts == 312);
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    EXPECT(bus.commits == 2);
+}
 
 void check_intervals(supervisor::TileStartup& startup, Scan& bus) {
     for (unsigned i = 2; i <= 8; ++i) {
@@ -82,46 +140,94 @@ void check_intervals(supervisor::TileStartup& startup, Scan& bus) {
 TEST_CASE(startup_spaces_real_edges_across_wrap_and_missed_polls) {
     supervisor::TileStartup startup;
     Scan bus{};
-    bus.enabled = true;
     EXPECT(startup.poll(bus) == StartupStatus::Waiting);
-    EXPECT(!bus.enabled && bus.commits == 0);
-    bus.authorized = true;
+    EXPECT(bus.gpio22 && bus.debug_safe() && bus.commits == 0);
     bus.timer = 0xfffff800U;
-    EXPECT(startup.poll(bus) == StartupStatus::Starting);
-    EXPECT(bus.commits == 2);
+    start_first(startup, bus);
     check_intervals(startup, bus);
     EXPECT(startup.poll(bus) == StartupStatus::Running);
     EXPECT(bus.commits == 9);
     bus.authorized = false;
     EXPECT(startup.poll(bus) == StartupStatus::Fault);
-    EXPECT(!bus.enabled);
+    EXPECT(bus.gpio22);
 }
 
 TEST_CASE(startup_never_replays_after_scan_or_usb_fault) {
     for (unsigned fault = 0; fault < 4; ++fault) {
         supervisor::TileStartup startup;
         Scan bus{};
-        bus.authorized = true;
-        EXPECT(startup.poll(bus) == StartupStatus::Starting);
+        start_first(startup, bus);
         bus.timer += 5000U;
-        bus.enabled = fault != 0;
+        bus.gpio22 = fault == 0;
         bus.corrupt = fault == 1;
         bus.reject = fault == 2;
         bus.unplug = fault == 3;
         EXPECT(startup.poll(bus) == StartupStatus::Fault);
-        EXPECT(!bus.enabled && bus.commits == 2);
+        EXPECT(bus.gpio22 && bus.commits == 2);
         bus.authorized = true;
         EXPECT(startup.poll(bus) == StartupStatus::Fault);
-        EXPECT(!bus.enabled && bus.commits == 2);
+        EXPECT(bus.gpio22 && bus.commits == 2);
     }
 }
 
-TEST_CASE(startup_requires_verified_zero_before_enabling) {
+TEST_CASE(startup_unplug_during_preflush_blocks_release) {
     supervisor::TileStartup startup;
     Scan bus{};
-    bus.enabled = true;
     bus.authorized = true;
-    bus.corrupt = true;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    bus.timer += 10U;
+    bus.unplug = true;
     EXPECT(startup.poll(bus) == StartupStatus::Fault);
-    EXPECT(!bus.enabled && bus.commits == 0);
+    EXPECT(bus.gpio22 && bus.releases == 0 && bus.commits == 0);
+}
+
+TEST_CASE(startup_guards_span_timer_wrap) {
+    for (const uint32_t start : lib::Array<uint32_t, 2>{{0xfffffffcU, 0xffffff8aU}}) {
+        supervisor::TileStartup startup;
+        Scan bus{};
+        bus.timer = start;
+        start_first(startup, bus);
+    }
+}
+
+TEST_CASE(startup_blocks_an_unsafe_first_latch) {
+    for (unsigned fault = 0; fault < 6; ++fault) {
+        supervisor::TileStartup startup;
+        Scan bus{};
+        flush_under_clear(startup, bus);
+        bus.timer += 10U;
+        bus.gpio22 = fault == 0;
+        bus.commit_level = fault != 1;
+        bus.prog_request = fault == 2;
+        bus.debug_driven = fault == 3;
+        bus.reject = fault == 4;
+        bus.authorized = fault != 5;
+        EXPECT(startup.poll(bus) == StartupStatus::Fault);
+        EXPECT(bus.gpio22 && bus.debug_safe() && bus.commits == 0);
+        EXPECT(startup.poll(bus) == StartupStatus::Fault);
+    }
+}
+
+TEST_CASE(startup_checks_disarmed_pins_before_shifting) {
+    supervisor::TileStartup startup;
+    Scan bus{};
+    bus.authorized = true;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    bus.commit_level = false;
+    bus.timer += 10U;
+    EXPECT(startup.poll(bus) == StartupStatus::Fault);
+    EXPECT(bus.gpio22 && bus.releases == 0 && bus.shifts == 0);
+}
+
+TEST_CASE(startup_rejects_bad_zero_echo_after_release) {
+    supervisor::TileStartup startup;
+    Scan bus{};
+    flush_under_clear(startup, bus);
+    bus.corrupt = true;
+    bus.timer += 10U;
+    EXPECT(startup.poll(bus) == StartupStatus::Fault);
+    EXPECT(bus.shifts == 209 && bus.commits == 0);
+    EXPECT(bus.gpio22 && bus.debug_safe());
+    bus.corrupt = false;
+    EXPECT(startup.poll(bus) == StartupStatus::Fault);
 }
