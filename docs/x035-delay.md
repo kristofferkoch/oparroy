@@ -169,3 +169,39 @@ The delayed clear model had zero overlaps in 9216 cases with a 290.7 ns
 minimum margin. The [eFuse model](x035-efuse.md) with 41.1 µF on 3V3
 gave a 90.4 mA normal attach peak and 500 mA on fast attach. A hard
 short and forced overtemperature latched off until power cycling.
+
+### Programmer address lines
+
+The supervisor shifts a three-bit tile number into the scan registers.
+The same bits select the clock, bidirectional data and debug UART
+monitor paths. For example, A2:A1:A0 = 101 selects T5. Follow the
+[attach sequence](ci-program.md#attach-sequence) and leave the
+programmer disconnected while changing the address. The select pins
+hold steady during a transfer. They do not toggle at the scan clock rate.
+
+| Bit | Scan source | Test point | Driver → source resistor | Switch selects |
+| --- | --- | --- | --- | ---: |
+| A0 | U19.7 | TP103 | U138.6 → R425, U138.4 → R426 | 7 + 5 |
+| A1 | U19.2 | TP104 | U139.6 → R424 | 6 |
+| A2 | U18.1 | TP105 | Direct, separate 150 Ω arms | 3 |
+
+TP103 and TP104 are upstream of the buffers. Probe the driver outputs
+to check switching stress and pin 5 against pin 2 to check local bounce.
+See the [physical bypass review](ci-layout.md#protected-delay-board).
+
+The following sensitivity run uses the same 64 seeds per buffered
+branch as the routed screen. In the extracted tree substitute only the
+source resistor before calling `scan_delay.trial`. Keep the 220 Ω arms.
+Scale linear peak currents from 3.2 to 3.4 V. Report the worst 3.2 V
+slice across all three branches. No sampled threshold recrossings
+occurred in these 576 cases.
+
+| Source | R425 peak | R426 peak | R424 peak | Worst slice |
+| --- | ---: | ---: | ---: | ---: |
+| 33 Ω fitted | 49.0 mA | 43.6 mA | 46.7 mA | 5.21 ns/V |
+| 47 Ω | 41.0 mA | 37.5 mA | 39.4 mA | 6.04 ns/V |
+| 68 Ω | 32.9 mA | 31.0 mA | 32.0 mA | 7.08 ns/V |
+
+Higher values trade peak current for longer transitions. All three
+stay below the 10 ns/V slice screen. Confirm loaded waveforms and
+address settling on the bench before changing the fitted values.
