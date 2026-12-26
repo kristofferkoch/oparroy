@@ -38,21 +38,37 @@ Confirm the stackup with the fab.
   quote time. The SMD headers follow the parts DB's hand-fit policy even
   though the CI board places them on top.
 
+## Protected 1 MHz X035 quote
+
+Use the [delay capture](x035-delay.md) and a new output directory.
+
+```sh
+uv run python -m design.ci_quote --delay --board build/delay/ac-efuse.kicad_pcb build/quote-delay
+```
+
+On board `48676e8f74f2`, 1079 footprints give 961 top placements
+in 74 BOM lines, six hand-fit parts and 112 exclusions. Check the
+[assembly review](x035-dfm.md) before uploading. The 2977 front paste
+openings pass the 100 and 120 µm foil screen. At 150 µm, 56 openings
+on U39 and 12 on U128 miss. Request 100 µm foil.
+
+The [protected order table](../design/x035_delay_parts.py) resolves
+121 previously unmapped placements. It also assigns C77298 BAS70-04
+to all 18 launch diodes while keeping the 18 AC receive BAT54S and
+eight watchdog BAT54S on their respective orders. Fit C1636 C0G at
+C212. R74–R76 require 0.1% tolerance. Verify these codes against live
+assembly inventory and confirm the observe register choice before order.
+
+Keep R76 on a separate line from the other 91 discrete 10 kΩ parts.
+[JLCPCB Economic](https://jlcpcb.com/help/article/pcb-assembly-price)
+charges no loading fee for [Basic C25804](https://jlcpcb.com/partdetail/C25804).
+Standard saves $1.53 by dropping that line. At five boards, replacing
+455 resistors breaks even at a premium of $0.00336 each before
+quantity discounts, order minimums and attrition. Compare cart totals.
+
 ## Integrated X035 quote
 
-This 836-placement quote covers integrated comparison `382ed5c3b4a1`. The
-[current delay candidate](x035-delay.md) has 1079 placements and adds the
-protected inlet, guard logic, buffers, damping parts and two SEG7 links.
-Regenerate and review an export for that board before ordering. The
-command below selects only the older comparison.
-
-A dry run of the integrated sourcing rules on delay board `48676e8f74f2`
-found 822 matches and 118 exclusions or hand-fit positions. Another 121
-placements across 22 value and footprint pairs lack unique mappings
-through `source_for`, including the 47 Ω 0402 resistors. The remaining
-18 positions require BAS70-04 where the AC trial assigns BAT54S.
-Check the actual diode value against the order code before accepting
-any AC override. These counts describe mapping coverage, not stock.
+This 836-placement quote covers integrated comparison `382ed5c3b4a1`.
 
 Use the [default-off layout](scan-dvi.md#default-off-layout) with its
 paired KiCad project. Select the integrated population explicitly.

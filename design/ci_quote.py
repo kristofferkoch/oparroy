@@ -17,7 +17,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import pcbnew
 
 from boards.ci import x035_ac_search, x035_integrated_route
-from design import x035_ac, x035_ac_parts
+from design import x035_ac, x035_ac_parts, x035_delay, x035_delay_parts
 from design.ci_dfm import fabrication_review
 from design.parts_db import PARTS
 from oparroy.dsl import KiCadLibraries, PartRecord, Tier, ValueSource, annotate
@@ -69,7 +69,11 @@ def _inventory(fitted: dict[str, str], review: list[str]) -> None:
     for code, count in sorted(Counter(fitted.values()).items()):
         source = next(
             item
-            for part in (*PARTS.records, *x035_ac_parts.PARTS.records)
+            for part in (
+                *PARTS.records,
+                *x035_ac_parts.PARTS.records,
+                *x035_delay_parts.RECORDS,
+            )
             for item in (part, *part.value_sources)
             if item.lcsc == code
         )
@@ -117,13 +121,16 @@ def check_paste(footprint: pcbnew.FOOTPRINT) -> None:
 
 
 def integrated_parts(
-    board: pcbnew.BOARD,
+    board: pcbnew.BOARD, *, delay: bool = False
 ) -> tuple[dict[str, str], dict[str, PartRecord]]:
     """Bind order-specific AC parts to their own capture paths only."""
     libs = KiCadLibraries.from_env()
-    capture, _ = x035_integrated_route.placement(libs)
+    capture = (
+        x035_delay.capture(libs) if delay else x035_integrated_route.placement(libs)[0]
+    )
     mapping = {ref: key for key, ref in annotate(capture).refs.items()}
     ac = x035_ac_parts.fitted(x035_ac.capture(libs))
+    overrides = x035_delay_parts.overrides(capture, ac) if delay else {}
     orders = {}
     x035_ac_search.verify_pads(board, mapping, capture)
     for fp in board.GetFootprints():
@@ -136,13 +143,20 @@ def integrated_parts(
             part.dnp,
         ):
             raise ValueError(f"{ref} differs from {key}")
-        if "/AC/" in key:
+        if key in overrides:
+            orders[ref] = overrides[key]
+        elif "/AC/" in key:
             orders[ref] = ac[key.split("/")[-1]]
     return mapping, orders
 
 
 def _stage(
-    source: Path, target: Path, review: list[str], *, integrated: bool = False
+    source: Path,
+    target: Path,
+    review: list[str],
+    *,
+    integrated: bool = False,
+    delay: bool = False,
 ) -> dict[str, str]:
     shutil.copyfile(source.with_suffix(".kicad_pro"), target.with_suffix(".kicad_pro"))
     shutil.copyfile(source, target)
@@ -154,8 +168,10 @@ def _stage(
     layers.addLayer(pcbnew.F_Paste)
     layers.addLayer(pcbnew.B_Paste)
     board.SetEnabledLayers(layers)
-    if integrated:
-        expected, orders = integrated_parts(board)
+    if integrated and delay:
+        raise ValueError("Select only one population")
+    if integrated or delay:
+        expected, orders = integrated_parts(board, delay=delay)
     else:
         expected = json.loads(BOARD.with_name("placement-map.json").read_text())
         orders = {}
@@ -262,7 +278,9 @@ def _plots(board: Path, out: Path) -> None:
             archive.write(path, path.name)
 
 
-def quote(source: Path, output: Path, *, integrated: bool = False) -> None:
+def quote(
+    source: Path, output: Path, *, integrated: bool = False, delay: bool = False
+) -> None:
     """Publish a complete package to a new directory, leaving the input untouched."""
     if output.exists():
         raise FileExistsError(output)
@@ -276,7 +294,7 @@ def quote(source: Path, output: Path, *, integrated: bool = False) -> None:
         board = root / "ci.kicad_pcb"
         out = root / "package"
         out.mkdir()
-        fitted = _stage(source, board, review, integrated=integrated)
+        fitted = _stage(source, board, review, integrated=integrated, delay=delay)
         _inventory(fitted, review)
         pos = root / "positions.csv"
         _export(board, "pos", pos, "--units", "mm", "--format", "csv", "--exclude-dnp")
@@ -292,13 +310,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--board", type=Path, default=BOARD)
-    parser.add_argument(
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument(
+        "--delay", action="store_true", help="use the protected 1 MHz X035 capture"
+    )
+    variant.add_argument(
         "--integrated",
         action="store_true",
         help="use the integrated X035 capture and AC order records",
     )
     args = parser.parse_args()
-    quote(args.board, args.output, integrated=args.integrated)
+    quote(args.board, args.output, integrated=args.integrated, delay=args.delay)
 
 
 if __name__ == "__main__":
