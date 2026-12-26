@@ -188,7 +188,10 @@ def _cost(edges: list[Edge], fixed: list[Edge]) -> float:
 def estimate(data: Layout, order: Order, steps: int = 0, seed: int = 0) -> Estimate:
     """Anneal within each register family. Keep the best assignment visited."""
     broadcast = [
-        e for net in ("srclk", "commit", "oe_n") for e in tree(data.targets[net])
+        e
+        for net in ("srclk", "commit", "oe_n", "rclr_n")
+        if net != "rclr_n" or net in data.targets
+        for e in tree(data.targets[net])
     ]
     serial = data.chain.edges(order)
     names = list(data.slots)

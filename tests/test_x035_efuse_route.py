@@ -89,6 +89,25 @@ def _check_cables(pcb: pcbnew.BOARD) -> None:
         assert sum(t.GetLength() for t in runs) <= pcbnew.FromMM(total_mm)
 
 
+def _check_guard(pcb: pcbnew.BOARD, parts: dict[str, pcbnew.FOOTPRINT]) -> None:
+    # Keep the 33 ohm source termination at the gate, not at the RP2040.
+    for key, value in (
+        ("Zguard", "SN74HCS08"),
+        ("Xinhibit", "SN74HCS14"),
+        ("Y5", "33"),
+    ):
+        assert parts[key].GetValue() == value
+        assert not parts[key].IsDNP()
+    for net, budget in (("commit_src", 3), ("clear_delay", 8)):
+        tracks = [track for track in pcb.GetTracks() if track.GetNetname() == net]
+        assert tracks
+        assert all(
+            track.GetLayer() == pcbnew.F_Cu and not isinstance(track, pcbnew.PCB_VIA)
+            for track in tracks
+        )
+        assert sum(track.GetLength() for track in tracks) <= pcbnew.FromMM(budget)
+
+
 def _check_board(path: Path) -> None:
     header = Path(__file__).resolve().parents[1] / "firmware/supervisor/x035_scan.hpp"
     assert path.with_name("x035_scan.hpp").read_bytes() == header.read_bytes()
@@ -98,6 +117,7 @@ def _check_board(path: Path) -> None:
         pcb, mapping, x035_efuse.capture(KiCadLibraries.from_env())
     )
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
+    _check_guard(pcb, parts)
     _check_launches(pcb, mapping)
     _check_cables(pcb)
     labels = {
@@ -117,6 +137,18 @@ def _check_board(path: Path) -> None:
 
     report = emc.screen_x035(pcb)
     assert {
+        "commit_raw",
+        "commit_src",
+        "rclr_n",
+        "permit",
+        "disable_buf",
+        "clear_delay",
+        "commit_hold",
+        "request_low",
+        "commit_low",
+        "both_low",
+        "armed",
+        "prog_grant",
         "EN_IN",
         "FLT_N",
         "SLEW",
