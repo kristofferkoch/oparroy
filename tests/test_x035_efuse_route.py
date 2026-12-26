@@ -60,6 +60,31 @@ def _check_launches(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
             assert parts[f"{unit}/AC/{ref}"].GetValue() == "BAT54S"
 
 
+def _check_cables(pcb: pcbnew.BOARD) -> None:
+    report = emc.screen_x035(pcb, cables_only=True)
+    assert len(report["nets"]) == 34  # noqa: PLR2004
+    assert not report["incomplete"]
+    assert not report["plane_crossings"]
+    # Keep the reduction in reference changes without accepting long detours.
+    for net, changes, remote, back_mm, total_mm in (
+        ("SEG4_A", 3, 3, 4, 144),
+        ("SEG8_A", 4, 3, 53, 132),
+        ("SEG8_B", 3, 1, 79, 139),
+    ):
+        assert net in report["nets"]
+        transfers = [t for t in report["transfers"] if t["net"] == net]
+        assert len(transfers) <= changes
+        assert sum(bool(t["too_far"]) for t in transfers) <= remote
+        runs = [
+            t
+            for t in pcb.GetTracks()
+            if t.GetNetname() == net and not isinstance(t, pcbnew.PCB_VIA)
+        ]
+        back = sum(t.GetLength() for t in runs if t.GetLayer() == pcbnew.B_Cu)
+        assert back <= pcbnew.FromMM(back_mm)
+        assert sum(t.GetLength() for t in runs) <= pcbnew.FromMM(total_mm)
+
+
 def _check_board(path: Path) -> None:
     pcb = pcbnew.LoadBoard(str(path))
     mapping = json.loads(path.with_suffix(".json").read_text())
@@ -68,6 +93,7 @@ def _check_board(path: Path) -> None:
     )
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
     _check_launches(pcb, mapping)
+    _check_cables(pcb)
     labels = {
         item.GetText(): item.GetPosition()
         for item in pcb.GetDrawings()
