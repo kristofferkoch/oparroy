@@ -19,6 +19,10 @@ if TYPE_CHECKING:
 _STATIC = {
     "74LVC1G3157": 0.010,
     "74HC595": 0.080,
+    # Use the same per-package trial allowance on protected logic.
+    "74HC594": 0.080,
+    "SN74HCS14": 0.080,
+    "SN74HCS08": 0.080,
     "74HC165": 0.080,
     "74LVC2G17GW,125": 0.004,
     "TPS22919DCKR": 0.0008,
@@ -49,7 +53,15 @@ def inventory(board: Circuit) -> Counter[str]:
     }
     counts = Counter(str(part.value) for part in parts.values())
     special = {"RP2040": 1, "W25Q16JVSSIQ": 1, "TLV1117LV33DCYR": 1, "TPS22919DCKR": 8}
-    if set(counts) != set(_STATIC) | set(special) or any(
+    if "Uin" in board.parts:
+        special.update(
+            {"74LVC1G3157": 83, "74HC594": 11, "SN74HCS14": 1, "SN74HCS08": 1}
+        )
+        absent = {"74HC595"}
+    else:
+        special.update({"74LVC1G3157": 84, "74HC595": 11})
+        absent = {"74HC594", "SN74HCS14", "SN74HCS08"}
+    if set(counts) != (set(_STATIC) - absent) | set(special) or any(
         counts[k] != n for k, n in special.items()
     ):
         raise ValueError(f"review changed supervisor inventory {counts}")
@@ -60,7 +72,7 @@ def budget(counts: Counter[str], mode: str) -> dict[str, float]:
     """Sum current screens, including allowances even where paths overlap."""
     rp, flash = _MODES[mode]
     return {
-        **{name: counts[name] * ma for name, ma in _STATIC.items()},
+        **{name: counts[name] * ma for name, ma in _STATIC.items() if name in counts},
         "RP2040": rp,
         "flash": flash,
         "off_injection": 0.321 * counts["TPS22919DCKR"],

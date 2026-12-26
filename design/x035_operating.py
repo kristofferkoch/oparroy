@@ -83,20 +83,25 @@ def budget(board: Circuit, *, heavy: bool) -> Budget:
     add("SUP/U2", "flash", 25 if heavy else 20)
     add("T6/FI1/UIM", "INA241", 3.2)
     add("T6/FI1/UAD", "ADC", 1.6)
-    split("74LVC1G3157", 84, "selector static", 0.01)
-    split("74HC595", 11, "scan static", 0.08)
+    split("74LVC1G3157", 83, "selector static", 0.01)
+    split("74HC594", 11, "scan static", 0.08)
     split("74HC165", 2, "scan static", 0.08)
+    split("SN74HCS14", 1, "clear logic static", 0.08)
+    split("SN74HCS08", 1, "clear logic static", 0.08)
     split("TPS22919DCKR", 8, "switch enabled", 0.02)
     add(
         "SUP/U1",
-        "OE, CS, supervisor pulls reserve",
+        "disable, CS, supervisor pulls reserve",
         3.4 / 0.95 + 3.4 / (4.7 * 0.95) + 3 * 3.4 / 9.5,
     )
     add("Dpower", "green indicator", 2 if heavy else 0.8)
     add("SUP/U1", "misc reserve", 10 if heavy else 5)
     add("SUP/AC/U2", "supervisor link, pulls and logic", 5 if heavy else 3)
     split(
-        "74HC595", 11, "scan dynamic reserve incl observe", (30 if heavy else 10) / 11
+        "74HC594",
+        11,
+        "scan dynamic reserve incl observe and guards",
+        (30 if heavy else 10) / 11,
     )
     for i in range(8):
         k = f"T{i}/"
