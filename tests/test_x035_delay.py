@@ -145,6 +145,10 @@ def test_band_budget() -> None:
     # Delay one capture corner until the hold margin goes negative.
     rows[0]["edges"]["B"] = [25, 33]
     assert budget(rows)["link"]["hold"] < 0
+    # Only a rising clock shifts data. An equally late falling threshold
+    # extends the pulse-width requirement without moving that capture.
+    rows[0]["rising"] = {"A": [2, 7], "B": [5, 13]}
+    assert budget(rows)["link"]["hold"] == 28 - 5 - (13 - 2)
 
 
 def test_clock_pulses() -> None:
@@ -179,3 +183,44 @@ def _check_links(board: Circuit) -> None:
             assert {p.part.ref for p in net.pins} == {link.ref} | {
                 prefix + key for key in expected
             }
+
+
+def test_prototype_interfaces(kicad_libs: KiCadLibraries) -> None:
+    from design.x035_efuse_sim import deck, simulate  # noqa: PLC0415
+
+    board = x035_delay.capture(kicad_libs)
+    parts = board.parts
+
+    def check(key: str, value: str, nets: tuple[str, ...]) -> None:
+        part = parts[key]
+        assert not part.dnp
+        assert part.value == value
+        for index, name in enumerate(nets, 1):
+            assert part.pin(index).net is board.nets[name]
+
+    check("Xclock", "27", ("prog_clock", "sdi_clock"))
+    check("Xdata", "27", ("prog_data", "swio"))
+    check("Xenable", "100", ("prog_grant", "sdi_enable"))
+    check("CLK_GATE/Rdisable", "10k", ("sdi_enable", "GND"))
+    check("T6/FI1/RCS", "4k7", ("T6/F8_cs", "3V3"))
+    assert parts["SUP/U1"].pin(3).net is board.nets["T6/F8_cs"]
+    assert parts["T6/FI1/UAD"].pin(6).net is board.nets["T6/F8_cs"]
+    check("PWR/Cout", "22u", ("3V3", "GND"))
+    for site, pin, name in (
+        ("TPrun", 26, "sup_run"),
+        ("TPswclk", 24, "sup_swclk"),
+        ("TPswdio", 25, "sup_swdio"),
+    ):
+        check(site, name, (name,))
+        assert parts["SUP/U1"].pin(pin).net is board.nets[name]
+
+    observed = {
+        net.name
+        for i in (0, 1)
+        for pin in (3, 4, 5, 6, 11, 12, 13, 14)
+        if (net := parts[f"PLANE/OBS{i}/U1"].pin(pin).net) is not None
+    }
+    assert observed == {f"T{i}/{net}" for i in range(8) for net in ("3V3N", "sel")}
+    nominal = simulate(deck(board, "plug"))
+    assert nominal["peak_a"] == pytest.approx(0.0904, abs=0.001)
+    assert simulate(deck(board, "fast_attach"))["peak_a"] == pytest.approx(0.5)

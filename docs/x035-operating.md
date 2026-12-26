@@ -2,8 +2,8 @@
 
 The current, startup and thermal estimates use the
 [protected 1 MHz delay candidate](x035-delay.md). The filled board
-has SHA-256 `33e881b6e65fc0f23e00efa72f1a23e8055bdba016c0e5fbdd42ec4912f8df9f`.
-Repeat on the selected copper with the approved loads before release.
+has SHA-256 `48676e8f74f279af5be7e8eb5d41d53dae50a52d596e869ee042806388da6525`.
+Recheck after any load or copper changes. See the [prototype limits](x035-electrical.md#power-and-restart).
 
 Enable **one tile per 5 ms or slower** on the protected TPS22919 fixture.
 Wait for a configured source that permits 500 mA. These scenarios assume
@@ -173,7 +173,7 @@ Keep the separate junction-to-ambient reference out of this sum.
   42.31 K/W.
 - Reduced cooling uses 6 W/m²K, 15 µm plating, FR4 at 0.25 W/mK
   and all heat through the tab. With 0.15 mm local cells,
-  board spreading reaches 57.20 K/W.
+  board spreading reaches 57.21 K/W.
 
 The heavy 25 °C case at 5.0 to 3.3 V gives
 58 °C nominal junction temperature. At 40 °C and 5.25 to 3.2 V,

@@ -120,11 +120,11 @@ def midpoint(times: list[float], levels: list[float]) -> float:
     raise ValueError("missing upward midpoint crossing")
 
 
-def edge(times: list[float], levels: list[float]) -> Edge:
-    """Bracket every upward 30-70% crossing, count returns at 30/50/70%."""
+def edge(times: list[float], levels: list[float], *, upper: float = 0.7) -> Edge:
+    """Bracket the rising edge and count returns at both limits and 50%."""
     if len(times) != len(levels) or not times or not all(map(math.isfinite, levels)):
         raise ValueError("missing or invalid samples")
-    low, high = 0.3 * _VDD, 0.7 * _VDD
+    low, high = 0.3 * _VDD, upper * _VDD
     if levels[0] >= low or levels[-1] <= high:
         raise ValueError("edge does not span the input band")
     # Round out to the bracketing sample, preserving the full timing window.

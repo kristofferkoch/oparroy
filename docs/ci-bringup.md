@@ -13,6 +13,9 @@ The delay candidate is the release baseline. Keep the earlier 595 and undamped
 594 boards as comparisons. Complete the design reviews below before ordering;
 measurements that need a populated board belong to first-article bring-up.
 
+Use the [electrical review](x035-electrical.md) for the protected 47 Ω
+assembly, including the current debug links and off-rail checks.
+
 ## Decisions before ordering
 
 - **How do we isolate a failed target?** U39 owns both debug wires.

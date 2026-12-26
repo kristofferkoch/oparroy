@@ -209,3 +209,12 @@ def test_hold_terms_preserve_signed_skew_and_reference() -> None:
 def test_midpoint_requires_upward_crossing() -> None:
     with pytest.raises(ValueError, match="midpoint"):
         scan_si.midpoint([0, 1], [3.3, 0])
+
+
+def test_mirrored_schmitt_fall() -> None:
+    times = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]
+    wave = [0.0, 1.5, 2.4, 2.95, 2.7, 3.3]
+    assert scan_si.edge(times, wave).reversals == 0
+    wide = scan_si.edge(times, wave, upper=0.85)
+    assert wide.reversals == 1
+    assert wide.settled_ns == times[-1]

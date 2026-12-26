@@ -183,3 +183,9 @@ the datasheet model.
   to **shift 0**. See quirks.md; our PIO firmware follows the
   datasheet (low 12 bits of the 16-bit word), and the first bench
   read against a known voltage settles it.
+
+### Supervisor CS screen
+
+DS §6.5 lists VIL maxima of 0.4 V at 3 V and 0.8 V at 5 V over
+−40 to 85 °C. No 3.3 V row appears. Input current at ground or VDD
+is ±1 µA over that temperature range. Do not interpolate the threshold.

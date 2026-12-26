@@ -233,3 +233,10 @@ The full reset byte is `0x56`, including DRIVE = 1, SCHMITT = 1 and
 SLEWFAST = 0 (DS §2.19.6.3, Table 341 and the SDK's
 `PADS_BANK0_GPIO13_RESET`). Writing `0xd6` in one normal register
 access keeps those defaults and sets OD.
+
+### Schmitt clock drive
+
+RP2040 DS §5.5.3.4 Table 625 and §5.5.3.5 give VOH ≥ 2.62 V
+at IOVDD = 3.3 V when sourcing the selected 2, 4, 8 or 12 mA.
+Use with the [pad current limits](#reset-bias-and-gpio-current).
+At IOVDD = 3.3 V, Table 625 gives VIH ≥ 2.0 V and VIL ≤ 0.8 V.
