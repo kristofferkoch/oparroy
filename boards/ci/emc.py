@@ -111,6 +111,20 @@ def screen_x035(board: pcbnew.BOARD) -> ReturnReport:
         nets.update(
             name for i in range(8) for name in (f"T{i}/RESET_ASSERT", f"T{i}_reset")
         )
+    if board.FindNet("FUSED_5V"):
+        nets.update(
+            {
+                "EN_IN",
+                "OV_IN",
+                "ILIM",
+                "SLEW",
+                "FLT_N",
+                "RED_ON",
+                "RED_A",
+                "RED_K",
+                "GREEN_A",
+            }
+        )
     if board.FindNet("prog_request"):
         nets.update({"prog_request", "prog_grant", "prog_clock", "prog_data"})
     nets.update(

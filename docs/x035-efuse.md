@@ -1,0 +1,119 @@
+# X035 CI USB inlet
+
+Use the [protected capture](../design/x035_efuse.py) with the
+[protected layout](#protected-layout).
+It retains both damped scan trees and the eight active-high tile switches.
+The [routed control](scan-dvi.md#default-off-layout) still has direct VBUS.
+Do not order its copper with this netlist.
+
+## Circuit and recovery
+
+The four USB VBUS contacts feed 1 µF and IN on the
+[TPS259470LRPWR](../datasheets/TPS259470/notes/facts.md). OUT feeds the
+10 µF reservoir and TLV1117LV. Fit 10 nF on dVdt for a nominal 0.2 V/ms.
+Leave ITIMER and AUXOFF open. Fit 6.65 kΩ on ILM. Check that resistor
+against the top of TI's recommended range including tolerance. The
+425–575 mA spread leaves both host permission and the full load budget
+open. Start tiles individually after USB configuration.
+
+- **POWER**. Green [C12624](https://jlcpcb.com/partdetail/C12624)
+  follows supervisor 3V3 through 470 Ω. Check brightness at minimum rail.
+- **FAULT**. Red [C2286](https://jlcpcb.com/partdetail/C2286) runs from
+  raw VBUS through 4.7 kΩ. FLT low releases Qflag and the 47 kΩ pull-up
+  enables Qred. Both switches are [2SK3018](../datasheets/2SK3018/notes/facts.md).
+  The 360 kΩ and 1 MΩ divider keeps FLT below 5 V at 5.5 V nominally.
+  Check gate leakage, transient voltage and faint glow on hardware.
+  Limit use to a 5 V USB source. The upstream indicator circuit needs
+  independent protection review before any sustained higher voltage
+  or reversed supply test.
+- **Recovery**. Remove the fault, unplug USB, let VBUS discharge and the
+  switch cool, then reconnect. EN has only its 390 kΩ and 180 kΩ divider.
+  RUN resets the RP2040 and cannot clear an eFuse latch. Current limiting
+  can light red while green still glows. UVLO and OVLO can leave both dark.
+
+With 1% EN resistors, 0.1% OVLO resistors (34.8 kΩ over 10 kΩ), TI's
+threshold limits and ±0.1 µA input leakage, EN rises at 3.657–3.966 V.
+OVLO trips at 5.288–5.491 V and releases at 4.810–5.011 V. This narrows
+the earlier 4.5–5.5 V inlet assumption. Keep transient overshoot and
+divider drift in the LDO review. A 5 V source can remain locked out
+after a surge until unplugged.
+
+## Reproduce
+
+```sh
+python -m design.x035_efuse > build/protected.net
+python -m design.x035_efuse_sim > build/inlet.json
+python -m design.x035_efuse_sim short > build/short.cir
+pytest -q tests/test_x035_efuse.py
+```
+
+The [ngspice screen](../design/x035_efuse_sim.py) uses the captured
+capacitors at +20% except nominal dVdt, the [flash write estimate](x035-usb.md#dc-estimate),
+0.4 Ω cable loop, 45 mΩ switch, disabled tiles and the instantaneous
+LDO approximation. It models green and red at 2.95 and 1.9 V plus
+10 Ω each. The flag filter, 50 mV reverse detector, 100 K/W and
+0.2 mJ/K thermal network at 25 °C are sensitivity assumptions.
+The model limits current immediately and blocks reverse current ideally.
+It omits blanking, fast-trip spikes, cable inductance, local capacitor
+ESR, silicon startup delays and reverse leakage. No trip time, peak
+short current, LED brightness or USB compliance guarantee follows.
+
+With 4.5 V rising in 100 µs and a 500 mA source ceiling, peak current
+is 89.85 mA, first-ms charge 8.82 µC and 3V3 reaches 3.2 V in 19.64 ms.
+Doubling slew breaks the 100 mA screen. A 1 µs source edge hits the
+500 mA ceiling charging the exposed capacitor, with 9.08 µC in the
+first ms. Scope hot insertion and cold start on the intended shared hub.
+
+Apply faults at 50–120 ms, normally with a 5 V, 1.5 A test source.
+Observe at 110 ms and again at 150 ms. Disconnect at 155 ms for 100 ms.
+The model recovers to 3.293 V after reconnection. Measure the actual
+off interval with all external probes attached.
+
+| Stimulus                           | Response                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| 7 Ω across protected 5 V           | 500 mA limit, 2.39 V on 3V3, red on. Recovers when unloaded.               |
+| 50 mΩ across protected 5 V         | Thermal latch, rail down, red stays on at 0.66 mA after fault removal.     |
+| Same short, 100 mA source          | VBUS drops to 3.45 V. UVLO interrupts the ramp. No sustained red or latch. |
+| Forced +140 K                      | Thermal latch until USB removal.                                           |
+| 5.65 V surge                       | Both LEDs dark. Returning to 5 V holds off. Returning to 4.5 V restarts.   |
+| 3.3 V brownout                     | Opens, then restarts at 5 V.                                               |
+| 5.2 V applied downstream via 0.5 Ω | Reverse path blocked in the model, both indicators on.                     |
+
+## Assembly review
+
+[JLCPCB](https://jlcpcb.com/capabilities/pcb-assembly-capabilities)
+lists 0.40 mm minimum pitch for Economy and 0.35 mm for Standard.
+The [RPW footprint](../boards/lib/Oparroy.pretty/TI_RPW0010A.kicad_mod)
+has 0.45 mm minimum side pitch. Check the corner lands, central IN/OUT
+strips, split paste apertures, mask web and pin 1 against TI and the
+assembly preview. Confirm the stencil thickness with the assembler.
+Keep open vias outside paste. Verify stock, rotations, precision resistor
+orders and placement before releasing a new board hash.
+
+## Protected layout
+
+Generate the [four-layer board](../boards/ci/x035_efuse_route.py) in a
+fresh directory. Use the paired placement map and scan header. The
+connector stays at (3.5, 108) mm. POWER and FAULT sit on the front
+at x = 2.45 mm, y = 89.2 and 93.1 mm respectively. The USB plug
+approaches from the left below the two labels. Keep the red driver on
+raw VBUS. The RPW input and output strips escape separately on the
+front at 0.30 mm. The trunk widens to 0.50 mm. Keep the 10 µF reservoir
+and regulator on FUSED_5V. The nine inlet control and indicator nets
+stay on the front throughout.
+
+```sh
+python -m boards.ci.x035_efuse_route build/protected
+board=build/protected/ac-efuse.kicad_pcb
+kicad-cli pcb drc "$board" --format json -o build/protected/drc.json
+python -m boards.ci.emc --x035 "$board" >build/protected/returns.json
+```
+
+The 971-footprint review board passes KiCad DRC with zero opens.
+The return screen checks 114 nets. It finds no incomplete nets or
+plane gaps. The 324 transfers match the integrated control by net,
+location and distance. The screen exits 1 on the same 27
+[remote reset transfers](ci-reset-bank.md#integrated-reset-routes-without-extra-parts).
+The longest is T5/RESET_ASSERT at (121, 139.9) mm with a 19.80 mm
+distance to the farther bypass pad. Keep fabrication on hold until
+those returns and the [release review](ci-bringup.md) close.
