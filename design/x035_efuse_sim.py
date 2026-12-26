@@ -38,6 +38,7 @@ def deck(  # noqa: PLR0913 - independent supply and load assumptions
     configured_ma: float | None = None,
     scale: float = 1.2,
     slew_scale: float = 1,
+    plug_v: float = 4.5,
 ) -> str:
     """Read passive values and connections from the flat X035 netlist."""
     fuse = board.parts["Uin"]
@@ -116,7 +117,7 @@ def deck(  # noqa: PLR0913 - independent supply and load assumptions
     bulk = capacitance(board, "FUSED_5V") * scale
     rail = capacitance(board, "3V3") * scale
     rate = 2e-6 / capacitance(board, "SLEW") * slew_scale
-    start = 4.5 if case in {"plug", "fast_attach", "ov_release"} else 5
+    start = plug_v if case in {"plug", "fast_attach", "ov_release"} else 5
     attach = "1u" if case == "fast_attach" else "100u"
     event = {"overvoltage": 5.65, "ov_release": 5.65, "brownout": 3.3}.get(case, start)
     ceiling = 0.5 if case in {"plug", "fast_attach"} else 1.5

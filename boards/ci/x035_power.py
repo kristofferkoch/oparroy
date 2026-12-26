@@ -50,6 +50,8 @@ STARTS = (
     op.Start(0, 5.4),
     op.Start(0, 2.7, 575),
     op.Start(slew_mv_us=5.4, step_us=0.5),
+    op.Start(slew_mv_us=10),
+    op.Start(slew_mv_us=5.4, source_v=5.25),
 )
 
 
@@ -130,6 +132,8 @@ def main() -> None:
         "active": op.budget(board, heavy=False),
         "heavy": op.budget(board, heavy=True),
     }
+    if args.delay:
+        budgets["midrail"] = op.schmitt_stress(board)
     runs = {k: electrical(board, v) for k, v in budgets.items()}
     link = x035_ac.capture(libs)
     currents = {str(m): op.link_current(link, m) for m in (0.1, 3.0)}
