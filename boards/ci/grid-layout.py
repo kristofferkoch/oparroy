@@ -1957,11 +1957,43 @@ def add_x035_power(board: pcbnew.BOARD, refs: dict[str, str]) -> None:
         "3V3", [_Point(11.46, 26.8), _Point(11.46, 23), _Point(5.5, 23)], 0.5
     )
     routes.via(_Point(5.5, 23), "3V3")
-    routes.segment("5V", _Point(13.225, 100), _Point(13.225, 105.6), 0.5)
+    protected = "Uin" in refs
+    if protected != bool(board.FindNet("FUSED_5V")):
+        raise ValueError("inlet and protected rail must be fitted together")
+    if protected:
+        # Split the old J2-to-LDO trunk at the inlet. Escape the two
+        # internal RPW strips separately before widening to 0.5 mm.
+        routes.polyline(
+            "5V",
+            [_Point(11, 105.6), _Point(11.625, 104.975), _Point(11.625, 99.7)],
+            0.5,
+        )
+        routes.polyline(
+            "5V",
+            [
+                _Point(11.625, 99.7),
+                _Point(11.925, 99.7),
+                _Point(13.75, 97.875),
+                _Point(13.75, 97.4),
+            ],
+            0.3,
+        )
+        routes.polyline(
+            "FUSED_5V",
+            [
+                _Point(14.25, 97.4),
+                _Point(14.25, 98.1),
+                _Point(13.225, 99.125),
+                _Point(13.225, 100),
+            ],
+            0.3,
+        )
+    else:
+        routes.segment("5V", _Point(13.225, 100), _Point(13.225, 105.6), 0.5)
     routes.polyline(
-        "5V",
+        "FUSED_5V" if protected else "5V",
         [
-            _Point(11, 105.6),
+            _Point(13.225, 100) if protected else _Point(11, 105.6),
             _Point(13.225, 105.6),
             _Point(15.7, 105.6),
             _Point(16, 105.3),
