@@ -12,6 +12,8 @@ MCU failure.
 - The [X035 prototype](docs/two-ports.md) uses a separate port for
   each neighbour. The supervisor probes from both ends and assigns
   each reachable node to one branch.
+  Follow a bit through the [interactive AC link guide](https://kristofferkoch.github.io/oparroy/)
+  and see how the receiver recovers after silence.
 - The V003 implementation provides a comparison for receiver selection,
   external bypass and fault recovery.
 - Status LEDs make faults visually locatable to node and segment
