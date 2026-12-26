@@ -252,7 +252,7 @@ def main() -> None:
     parser.add_argument(
         "--address-study",
         action="store_true",
-        help="sweep driver and input resistors on swio_a0",
+        help="sweep address drivers and receiver resistors",
     )
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args()
@@ -274,6 +274,12 @@ def main() -> None:
                 (150, 220, 330, 470), (25, 50, 75, 100, 150), (1, 5), (2, 4, 6)
             )
         ]
+        cases.extend(
+            Trial(n, 0, 0, d, t, p, r)
+            for n, r, d, t, p in product(
+                _CONTROL[2:], (150, 220), (25, 50), (1, 5), (2, 4, 6)
+            )
+        )
     with ThreadPoolExecutor(args.jobs) as pool:
         rows = list(pool.map(run, cases))
     sys.stdout.write(
