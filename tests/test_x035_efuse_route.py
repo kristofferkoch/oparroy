@@ -49,21 +49,15 @@ def test_launch_limits() -> None:
 def _check_launches(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
     launches = x035_ac_layout.measure(pcb, mapping)
     assert len(launches) == 18  # noqa: PLR2004
+    loads = x035_ac_layout.copper_pf(pcb, launches)
     for row in launches:
-        # Bound the routed control until the resistor-first ECO replaces it.
-        root, side = row.net.rsplit("/", 1)
-        a = side == "drive_a"
-        old_pad = f"{root}/D{6 if a else 5}.3"
-        assert row.local_pads == (old_pad,), row
-        assert not row.clamp_after, row
-        assert row.span_mm <= (5.42 if a else 3.45), row
-        assert 0 < row.track_mm <= (12.61 if a else 13.60), row
-        if row.net == "SUP/AC/drive_a":
-            assert row.vias <= 3, row  # noqa: PLR2004
-        else:
-            assert row.front_only, row
-            assert not row.vias, row
-        assert row.violations(2), row
+        assert not row.violations(loads[row.net]), row
+    parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
+    for unit in ("SUP", *(f"T{i}" for i in range(8))):
+        for ref in ("D5", "D6"):
+            assert parts[f"{unit}/AC/{ref}"].GetValue() == "BAS70-04"
+        for ref in ("D7", "D8"):
+            assert parts[f"{unit}/AC/{ref}"].GetValue() == "BAT54S"
 
 
 def _check_board(path: Path) -> None:
@@ -122,3 +116,38 @@ def test_efuse_route(tmp_path: Path) -> None:
     result = json.loads(report.read_text())
     assert not result["violations"]
     assert not result["unconnected_items"]
+
+
+def test_missing_launch() -> None:
+    with pytest.raises(ValueError, match="missing or shared"):
+        emc.screen_x035(pcbnew.BOARD(), contacts_only=True)
+
+
+def test_copper_budget() -> None:
+    # A wider or longer escape must consume more of the load budget.
+    pcb = pcbnew.BOARD()
+    net = pcbnew.NETINFO_ITEM(pcb, "T0/AC/drive_a")
+    pcb.Add(net)
+    track = pcbnew.PCB_TRACK(pcb)
+    track.SetNet(net)
+    track.SetLayer(pcbnew.F_Cu)
+    track.SetWidth(pcbnew.FromMM(0.15))
+    track.SetStart(pcbnew.VECTOR2I_MM(1, 1))
+    track.SetEnd(pcbnew.VECTOR2I_MM(3, 1))
+    pcb.Add(track)
+    row = x035_ac_layout.Launch(
+        net.GetNetname(),
+        (),
+        clamp_after=True,
+        span_mm=2,
+        track_mm=2,
+        vias=0,
+        front_only=True,
+    )
+    pf = x035_ac_layout.copper_pf(pcb, [row])[row.net]
+    assert pf == pytest.approx(0.520, abs=0.001)
+    track.SetWidth(pcbnew.FromMM(2))
+    assert row.violations(x035_ac_layout.copper_pf(pcb, [row])[row.net])
+    track.SetLayer(pcbnew.B_Cu)
+    with pytest.raises(ValueError, match="front traces"):
+        x035_ac_layout.copper_pf(pcb, [row])

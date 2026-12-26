@@ -104,6 +104,40 @@ def measure(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> list[Launch]:
     ]
 
 
+def _shell_pf(area: float, perimeter: float) -> float:
+    """Bound a convex copper prism using a linear potential across a 0.15 mm shell."""
+    gap = 0.15
+    thickness = 0.035
+    epsilon_pf_mm = 8.85419e-3 * 4.5
+    surface = 2 * area + perimeter * thickness
+    curvature = math.pi * (thickness + perimeter / 2)
+    return epsilon_pf_mm * (surface / gap + curvature + 4 * math.pi * gap / 3)
+
+
+def copper_pf(pcb: pcbnew.BOARD, launches: list[Launch]) -> dict[str, float]:
+    """Screen front copper after DRC. See docs/x035-ac-protection.md."""
+    loads = {row.net: 0.0 for row in launches}
+    for fp in pcb.GetFootprints():
+        for pad in fp.Pads():
+            net = pad.GetNetname()
+            if net in loads:
+                x, y = pcbnew.ToMM(pad.GetSize())
+                loads[net] += _shell_pf(x * y, 2 * (x + y))
+    for track in pcb.GetTracks():
+        net = track.GetNetname()
+        if net not in loads:
+            continue
+        if track.GetClass() != "PCB_TRACK" or track.GetLayer() != pcbnew.F_Cu:
+            raise ValueError(f"{net}: expected straight front traces")
+        width = pcbnew.ToMM(track.GetWidth())
+        length = pcbnew.ToMM(track.GetLength())
+        area = width * length + math.pi * (width / 2) ** 2
+        loads[net] += _shell_pf(area, 2 * length + math.pi * width)
+    if any(zone.GetNetname() in loads for zone in pcb.Zones()):
+        raise ValueError("unexpected driver pour")
+    return loads
+
+
 def main() -> int:
     """Return failure on missing extraction or any layout violation."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -111,12 +145,21 @@ def main() -> int:
     parser.add_argument(
         "--loads", type=Path, help="JSON mapping drive net to extracted pF"
     )
+    parser.add_argument(
+        "--estimate", action="store_true", help="screen bare copper on the CI stackup"
+    )
     args = parser.parse_args()
+    if args.estimate and args.loads:
+        parser.error("select either --estimate or --loads")
     loads = json.loads(args.loads.read_text()) if args.loads else {}
+    board = pcbnew.LoadBoard(str(args.board))
     rows = measure(
-        pcbnew.LoadBoard(str(args.board)),
+        board,
         json.loads(args.board.with_suffix(".json").read_text()),
     )
+    if args.estimate:
+        loads = copper_pf(board, rows)
+        sys.stdout.write(json.dumps(loads, indent=2) + "\n")
     failed = False
     for row in rows:
         errors = row.violations(loads.get(row.net))
