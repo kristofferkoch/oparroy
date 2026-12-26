@@ -289,6 +289,15 @@ def quote(
         "Confirm J2 orientation, mating clearance and plated shell-slot soldering.",
         "Verify placement rotations, live stock, minimum quantities and substitutions.",
     ]
+    if delay:
+        review.extend(
+            [
+                "Hold U20/U21. HC165 inputs exceed slow-edge limits.",
+                "Review HCS165 clamps in docs/x035-electrical.md before ordering.",
+                "Request 100 um foil and merged U128 corners.",
+                "Confirm eight short plated slots. See docs/x035-dfm.md.",
+            ]
+        )
     with TemporaryDirectory(dir=output.parent) as staging:
         root = Path(staging)
         board = root / "ci.kicad_pcb"

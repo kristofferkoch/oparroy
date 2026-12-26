@@ -151,8 +151,9 @@ Reapply every release check to the X035 capture before selecting a layout.
 - **T61 — Close delay-board bypasses and oscillator clearance.**
   *Shape: implementation.* Run the [physical pin review](docs/ci-layout.md#physical-bypass-pins)
   on the [protected 1 MHz candidate](docs/x035-delay.md). Verify every HC594
-  and 165 supply and ground loop against its assigned capacitor. Require a
-  clean pin review before selecting the final layout. Resolve the
+  and 165 loop on any revision. The address pair geometry passes the
+  [protected review](docs/ci-layout.md#protected-delay-board). Check
+  U138 ripple during simultaneous switching. Resolve the
   [oscillator screen](docs/ci-layout.md#oscillator-proximity) on the same board
   hash and define startup checks under scan, PWM and debug traffic. Test
   startup and a removed bypass on the assembled board.
@@ -168,10 +169,11 @@ Reapply every release check to the X035 capture before selecting a layout.
   clear behavior during isolated-tile bring-up.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
-  Use the 1079-placement [protected delay candidate](docs/x035-delay.md), not
-  the 836-placement integrated comparison. Review the eFuse RPW lands and
-  paste, the new 0402 damping orders and live HCS14 stock. Verify SW9 actuator
-  and TP96/97 pogo clearance. Reprice the complete population. Verify the
+  Start with the [protected quote](docs/ci-quote.md#protected-1-mhz-x035-quote)
+  and [assembly review](docs/x035-dfm.md). Confirm 100 µm foil, U128
+  apertures, live inventory including HCS14, SW9 and probe fixture fit.
+  Select the [observe pair](docs/x035-electrical.md#observe-registers)
+  before committing the BOM. Reprice all 961 placements. Verify the
   [final PCB markings](docs/ci-layout.md#final-pcb-markings).
   Review plotted mask, paste, silk and copper against the intended
   stackup, finish and assembly tier. Check plotted field clipping
