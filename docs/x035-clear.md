@@ -141,3 +141,8 @@ together before removing the old switch, changing passives or paying
 assembly fees. C91727 is Extended and C5947 is Basic. Recheck the
 live quote, especially HCS14 stock. SOIC-14 alternatives SN74HCS14DR
 C2871555 and SN74HCS08DR C2868021 require different footprints.
+
+## Receiver damping
+
+See the [routed receiver comparison](x035-scan-margin.md) for the
+wider load sweep, the mux select screen and candidate resistor sites.
