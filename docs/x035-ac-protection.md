@@ -1,19 +1,22 @@
 # AC launch protection
 
-Prototype U2 → 150 Ω → contact, with **BAS70-04** at D5/D6 on the
-contact side. Place R1/R2 beside U2. Keep D1–D4 at the contacts and
-D7/D8 at the receiver. Limit local pad and trace load to 2 pF as a
-layout target and extract it before release. The trial DSL and BOM stay unchanged.
+The [protected fixture](x035-efuse.md#protected-layout) routes U2 → 150 Ω →
+contact with JSCJ **BAS70-04** (C77298) at D5/D6 on all nine interfaces.
+The [capture](../design/x035_efuse.py) keeps the series-pair symbol and
+SOT-23 footprint. Pin 1 goes to ground, pin 2 to guard and pin 3 to
+R1.2 or R2.2. This keeps steering on the driver end of each break switch.
+D1–D4 stay at the contacts and D7/D8 remain BAT54S at the receiver.
+The standalone trial retains the original load for comparison.
 BAV99 buys another 0.40 ns at 3 m and 0.18 mA on the fast edge but
 allows larger fault excursions.
 Check JLCPCB stock, pin numbering and land pattern before
-substitution. The listings establish catalog presence only.
+assembly. The listings establish catalog presence only.
 
 ## Switching and calibration
 
 Run `uv run python -m design.x035_ac_protection` with ngspice in the
 dev shell. The [sweep](../design/x035_ac_protection.py) changes both
-transmitters together. Pin means the present placement. Contact means
+transmitters together. Pin means the control placement. Contact means
 the resistor comes first from U2. Each column uses the same candidate
 on both channels.
 
@@ -110,9 +113,44 @@ unverified load. Keep extraction tied to the board revision under test.
 The [simulation test](../tests/test_x035_ac_protection.py) checks the
 BAS70-04 trial at 2 pF and reproduces the overload at 5 pF.
 
-The [routed regression test](../tests/test_x035_efuse_route.py) bounds
-the existing geometry separately. All 18 outputs still have a steering
-pair before the resistor. The pad spans are 3.44 and 5.41 mm, local
-tracks reach 13.60 mm and SUP/AC/drive_a uses three vias. The strict
-check rejects this board. Replace the control bounds with the strict
-check and extraction when landing the new routing.
+The [routed regression test](../tests/test_x035_efuse_route.py) checks
+the emitted pad map, parts and actual tracks on all 18 signals. The
+[route snapshot](../boards/ci/candidates/x035-bas.txt) replaces whole
+nets on the integrated control before the protected inlet is appended.
+Move U2 1.30 mm and C2 1.45 mm toward the UART pulls. Rotate R1 and R2
+to put their source pads alongside pins 6 and 4. Mirror the displacement
+on the rotated row. Keep the scan order, switch assignments, TVS and
+probe sites fixed.
+
+| All nine sites | Pad span mm | Front track mm | Vias | Bare-board estimate pF |
+| -------------- | ----------: | -------------: | ---: | ---------------------: |
+| U2.4 → R2.1    |       1.665 |          1.778 |    0 |                  1.645 |
+| U2.6 → R1.1    |       1.744 |          1.861 |    0 |                  1.664 |
+
+The [return checks](x035-efuse.md#protected-layout) distinguish these
+short tracks from the longer contact nets.
+
+### Bare-board load estimate
+
+Run `python -m boards.ci.x035_ac_layout build/protected/ac-efuse.kicad_pcb --estimate`
+after clean DRC. This checks a conservative static model of local PCB
+copper. It does not supply the independent extraction for release.
+
+Use the [CI stackup](../design/ci_pcb.py) with 35 µm front copper,
+210 µm to In1 and 150 µm minimum conductor clearance. Model all space
+with relative permittivity 4.5. Hold other conductors at zero potential.
+For a 1 V launch, use a trial potential that falls linearly to zero
+within distance d = 0.15 mm of its copper. The electrostatic solution
+minimizes field energy. Twice the trial energy therefore bounds the
+modeled capacitance from above. The squared gradient is at most 1/d²
+in the shell and zero elsewhere.
+
+For a convex pad or trace prism with area A, perimeter P and thickness t,
+the shell volume divided by d² is
+`(2A + Pt)/d + π(t + P/2) + 4πd/3`. Sum the shells independently,
+counting overlaps repeatedly. Use rectangular area and perimeter for
+roundrect pads and a capsule for each straight segment. Multiply by
+0.00885419 pF/mm times 4.5. Revisit the assumptions if clearance,
+pad shapes, copper thickness or dielectric change. Exclude component
+bodies, solder, probes and package effects. Verify loaded slew and
+repetitive current before release.

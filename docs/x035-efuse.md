@@ -100,20 +100,30 @@ approaches from the left below the two labels. Keep the red driver on
 raw VBUS. The RPW input and output strips escape separately on the
 front at 0.30 mm. The trunk widens to 0.50 mm. Keep the 10 µF reservoir
 and regulator on FUSED_5V. The nine inlet control and indicator nets
-stay on the front throughout.
+stay on the front throughout. All 18 [AC launches](x035-ac-protection.md#layout-tests)
+place 150 Ω between U2 and the BAS70-04 pair.
 
 ```sh
 python -m boards.ci.x035_efuse_route build/protected
 board=build/protected/ac-efuse.kicad_pcb
 kicad-cli pcb drc "$board" --format json -o build/protected/drc.json
+python -m boards.ci.x035_ac_layout "$board" --estimate
 python -m boards.ci.emc --x035 "$board" >build/protected/returns.json
+python -m boards.ci.emc --x035 "$board" --contacts-only >build/protected/contacts.json
 ```
 
 The 971-footprint review board passes KiCad DRC with zero opens.
-The return screen checks 114 nets. It finds no incomplete nets or
-plane gaps. The 324 transfers match the integrated control by net,
-location and distance. The screen exits 1 on the same 27
+The return screen checks 132 nets including the 18 local driver nets. It finds no incomplete nets or
+plane gaps. All 18 local runs stay on the front. The other nets have 324 transfers. The screen exits 1 on the same 27
 [remote reset transfers](ci-reset-bank.md#integrated-reset-routes-without-extra-parts).
 The longest is T5/RESET_ASSERT at (121, 139.9) mm with a 19.80 mm
 distance to the farther bypass pad. Keep fabrication on hold until
-those returns and the [release review](ci-bringup.md) close.
+those returns, the contact findings and the [release review](ci-bringup.md) close.
+
+The separate contact screen follows R1.2 and R2.2 to the cable or the
+break switch. On both the original and revised protected fixture, it finds
+one In1 ground gap under T3/TX_A#a at (216.10, 35.64) mm and 69 of 73
+layer transfers beyond the 5 mm bypass criterion. SEG2_B increases from
+four to six remote transfers and SEG4_B drops from seven to five.
+The screen counts only shared 3V3-to-GND bypasses. Check the actual
+return loops before treating switched-rail capacitors as bridges.
