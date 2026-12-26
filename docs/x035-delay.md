@@ -22,7 +22,7 @@ individual 0402 parts so that the damping arms can follow their pins.
   the programming guard. The two 165 clocks stay unchanged.
 - Use two 74LVC2G17GW devices with local 100 nF bypass. Split A0 into
   independent groups of seven and five switches. Drive A1 as one group
-  of six. Terminate each buffer output with 33 Ω and each downstream
+  of six. Terminate each buffer output with 47 Ω and each downstream
   input with 220 Ω. Ground the unused input. Leave A2 direct with
   150 Ω at each of its three receivers.
 - Add eleven 100 nF plane transfer capacitors at congested layer
@@ -53,7 +53,7 @@ sense segments by 0.3 mm to clear the ground vias. The
 [board test](../tests/test_x035_efuse_route.py) reads both pad
 positions after replay.
 
-On replay `68676bc82e9d`, KiCad 10.0.9 reports zero violations and
+On the 47 Ω replay `48676e8f74f2`, KiCad 10.0.9 reports zero violations and
 zero opens. The position export has 34 front LEDs at 90°. Relative
 to the mixed-orientation SEG7 layout, cleanup retains ten more vias
 and 58.9 mm more track before ground stitching. All extracted scan
@@ -77,7 +77,7 @@ Power down and remove both links to open the data paths. Check TP83
 to TP92 and TP93 to TP84 for loss of direct continuity before powering
 either tile. Refit both for normal operation. The grounds stay common.
 Use the [power-cut procedure](ci-bringup.md#decisions-before-ordering)
-for the other connections. Timing and thermal figures from the previous
+for the other connections. Thermal figures from the previous
 copper remain comparison results.
 
 ## Reproduction
@@ -126,7 +126,7 @@ The 888 transients comprise 288 serial cases, 576 mixed cases and
 | U23 → U24 midpoint skew   | +3.79 ns                        |
 | Data 10–90% transition    | 262 ns                          |
 | Mux select slice          | 6.85 ns/V on A2 against 10 ns/V |
-| Buffered mux select slice | 5.21 ns/V on A0 north           |
+| Buffered mux select slice | 6.04 ns/V on A1 middle          |
 
 ### Clock pulse and serial reserves
 
@@ -151,7 +151,7 @@ A 1 µs wait after shifting cannot establish the high time inside
 the shift operation. Check both intervals on the RP2040 transport
 and both pulse widths at the limiting receiver before raising the rate.
 
-On board `33e881b6e65f`, the 888-case replay gives a maximum of
+On board `48676e8f74f2`, the 888-case replay gives a maximum of
 146.175 ns at U18 pin 11. Reserve at least **147 ns high and 147 ns
 low** at the source for this screen. Check the actual controller's
 duty cycle and jitter separately. Probe U18 pin 11 against U39 pin 29
@@ -174,17 +174,17 @@ specifies ±35 mA continuous per output. Use that as a conservative
 screen for the fast-edge regression. TI gives no pulse guarantee here.
 
 Probe U129 pin 8 and U22 pin 13 and check supply bounce. The north
-address output still demands 46.2 mA transiently in the model.
+address output draws a modeled peak of 38.6 mA at 3.2 V.
 With fixed impedances and ramp times, scale the linear model's peak
 currents by 3.4/3.2 for the address outputs and 3.4/3.3 for clear.
-At 3.4 V this gives 31.1 mA on clear and 49.0, 43.6 and 46.7 mA
+At 3.4 V this gives 31.1 mA on clear and 41.0, 37.5 and 39.4 mA
 on north, south and middle. U138 drives north and south together.
-Adding their separate maxima gives 92.7 mA before internal switching
+Adding their separate maxima gives 78.5 mA before internal switching
 current. Compare with the [LVC2G17 stress limits](../datasheets/74LVC2G17/notes/facts.md)
 of 50 mA per output and 100 mA per supply or ground pin. The output
-limit applies within the rails. These comparisons leave little room
-for variation and give no repetitive pulse guarantee. Probe U138
-pins 6 and 4 together with pin 5 relative to pin 2. Check both
+limit applies within the rails. These stress limits give no repetitive
+pulse guarantee. Probe U138 pins 6 and 4 together with pin 5 relative
+to pin 2. Check both
 polarities, excursions and supply bounce before accepting the driver.
 Check driver waveforms on hardware. The 10 ns/V screen averages over
 narrow slices, so it cannot guarantee instantaneous slew.
@@ -222,10 +222,15 @@ occurred in these 576 cases.
 
 | Source | R425 peak | R426 peak | R424 peak | Worst slice |
 | --- | ---: | ---: | ---: | ---: |
-| 33 Ω fitted | 49.0 mA | 43.6 mA | 46.7 mA | 5.21 ns/V |
-| 47 Ω | 41.0 mA | 37.5 mA | 39.4 mA | 6.04 ns/V |
+| 33 Ω | 49.0 mA | 43.6 mA | 46.7 mA | 5.21 ns/V |
+| 47 Ω fitted | 41.0 mA | 37.5 mA | 39.4 mA | 6.04 ns/V |
 | 68 Ω | 32.9 mA | 31.0 mA | 32.0 mA | 7.08 ns/V |
 
 Higher values trade peak current for longer transitions. All three
 stay below the 10 ns/V slice screen. Confirm loaded waveforms and
-address settling on the bench before changing the fitted values.
+address settling on the bench.
+
+For R424–R426 quote **47 Ω, 1%, 0402**. One candidate is UNI-ROYAL
+0402WGF470JTCE ([C25118](https://www.lcsc.com/product-detail/C25118.html)).
+Confirm stock and the assembly mapping for all three placements.
+The 0603 entry for 47 Ω does not fit these pads.

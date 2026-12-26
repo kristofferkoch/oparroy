@@ -83,7 +83,7 @@ def _buffers(board: Circuit) -> None:
         line = "swio_a1" if bank == "middle" else "swio_a0"
         board.cut_net(line, [board.parts[k].pin(6) for k in refs], name=bank)
         board.net("drive_" + bank)
-        _r(board, "Zd_source_" + bank, "33", "drive_" + bank, bank)
+        _r(board, "Zd_source_" + bank, "47", "drive_" + bank, bank)
         for ref in refs:
             _isolate(board, "Zd_" + ref.replace("/", "_"), ref, 6, "220")
     for root in ("CLK", "DBG", "SWIO"):

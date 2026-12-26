@@ -42,8 +42,17 @@ Confirm the stackup with the fab.
 
 This 836-placement quote covers integrated comparison `382ed5c3b4a1`. The
 [current delay candidate](x035-delay.md) has 1079 placements and adds the
-protected inlet, guard logic, buffers, damping parts and two SEG7 links. Regenerate and review
-an export for that board before ordering; the command below does not select it.
+protected inlet, guard logic, buffers, damping parts and two SEG7 links.
+Regenerate and review an export for that board before ordering. The
+command below selects only the older comparison.
+
+A dry run of the integrated sourcing rules on delay board `48676e8f74f2`
+found 822 matches and 118 exclusions or hand-fit positions. Another 121
+placements across 22 value and footprint pairs lack unique mappings
+through `source_for`, including the 47 Ω 0402 resistors. The remaining
+18 positions require BAS70-04 where the AC trial assigns BAT54S.
+Check the actual diode value against the order code before accepting
+any AC override. These counts describe mapping coverage, not stock.
 
 Use the [default-off layout](scan-dvi.md#default-off-layout) with its
 paired KiCad project. Select the integrated population explicitly.
