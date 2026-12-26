@@ -7,6 +7,9 @@ stay in [scan-plane.md](scan-plane.md); assembly pricing stays in
 
 ## Final PCB markings
 
+See the [protected assembly review](x035-dfm.md#front-legend) for LED
+text sizes and the three ground vias inside the white fields.
+
 The [integrated generator](../boards/ci/x035_integrated_route.py) puts
 **oparroy CI board** in 3.15 mm front copper lettering with 0.48 mm
 strokes. One solder mask opening exposes the letters and spaces.

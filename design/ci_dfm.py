@@ -175,15 +175,62 @@ def legend_review(board: pcbnew.BOARD) -> list[str]:
     ]
 
 
+def board_text_review(board: pcbnew.BOARD) -> list[str]:
+    """Screen standalone legends such as POWER separately from footprint fields."""
+    issues = []
+    for label in board.GetDrawings():
+        if not isinstance(label, pcbnew.PCB_TEXT) or label.GetLayer() not in (
+            pcbnew.F_SilkS,
+            pcbnew.B_SilkS,
+        ):
+            continue
+        height = pcbnew.ToMM(label.GetTextHeight())
+        stroke = pcbnew.ToMM(label.GetTextThickness())
+        if height < _MIN_HEIGHT_MM or stroke < _MIN_STROKE_MM:
+            issues.append(
+                f"  CHECK {label.GetLayerName()} {label.GetText()} "
+                f"height {height:g} mm stroke {stroke:g} mm"
+            )
+    return sorted(issues)
+
+
+def patch_review(board: pcbnew.BOARD) -> list[str]:
+    """Flag via bounding boxes that intersect a solid front silk rectangle."""
+    vias = [item for item in board.GetTracks() if isinstance(item, pcbnew.PCB_VIA)]
+    issues = []
+    for item in board.GetDrawings():
+        if (
+            item.GetLayer() != pcbnew.F_SilkS
+            or not isinstance(item, pcbnew.PCB_SHAPE)
+            or item.GetShape() != pcbnew.SHAPE_T_RECT
+            or not item.IsSolidFill()
+        ):
+            continue
+        box = item.GetBoundingBox()
+        start = pcbnew.ToMM(item.GetStart())
+        issues.extend(
+            f"  CHECK front silk rectangle at {start} mm "
+            f"near via {pcbnew.ToMM(via.GetPosition())} mm"
+            for via in vias
+            if box.Intersects(via.GetBoundingBox())
+        )
+    return sorted(issues)
+
+
 def fabrication_review(board: Path, plots: Path) -> list[str]:
     """Compare both paste layers with the board after assembly exclusions."""
     staged = pcbnew.LoadBoard(str(board))
     detail = tuple(
         fp.GetReference()
         for fp in staged.GetFootprints()
-        if fp.GetValue() in {"RP2040", "R082"}
+        if fp.GetValue() in {"RP2040", "R082", "TPS259470LRPWR"}
     )
-    report = slot_review(staged) + legend_review(staged)
+    report = (
+        slot_review(staged)
+        + legend_review(staged)
+        + board_text_review(staged)
+        + patch_review(staged)
+    )
     for layer, name in (
         (pcbnew.F_Paste, "ci-F_Paste.gtp"),
         (pcbnew.B_Paste, "ci-B_Paste.gbp"),

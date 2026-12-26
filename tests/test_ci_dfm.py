@@ -8,7 +8,14 @@ pytest.importorskip("pcbnew")
 
 import pcbnew
 
-from design.ci_dfm import aperture, legend_review, slot_review, stencil_review
+from design.ci_dfm import (
+    aperture,
+    board_text_review,
+    legend_review,
+    patch_review,
+    slot_review,
+    stencil_review,
+)
 from design.ci_quote import BOARD
 
 _PASTE = """%MOMM*%
@@ -88,3 +95,45 @@ def test_visible_legend_size() -> None:
     assert legend_review(board)[1:] == [
         "  CHECK U28 Reference height 0.9 mm stroke 0.15 mm"
     ]
+
+
+def test_standalone_labels() -> None:
+    board = pcbnew.BOARD()
+    label = pcbnew.PCB_TEXT(board)
+    board.Add(label)
+    label.SetText("POWER")
+    label.SetTextSize(pcbnew.VECTOR2I_MM(0.95, 0.95))
+    label.SetTextThickness(pcbnew.FromMM(0.16))
+    label.SetLayer(pcbnew.F_Cu)
+    assert not board_text_review(board)
+    label.SetLayer(pcbnew.F_SilkS)
+    assert board_text_review(board) == [
+        "  CHECK F.Silkscreen POWER height 0.95 mm stroke 0.16 mm"
+    ]
+    label.SetTextSize(pcbnew.VECTOR2I_MM(1, 1))
+    assert not board_text_review(board)
+    label.SetLayer(pcbnew.B_SilkS)
+    label.SetTextThickness(pcbnew.FromMM(0.11))
+    assert board_text_review(board) == [
+        "  CHECK B.Silkscreen POWER height 1 mm stroke 0.11 mm"
+    ]
+
+
+def test_legend_patch_via() -> None:
+    board = pcbnew.BOARD()
+    patch = pcbnew.PCB_SHAPE(board)
+    patch.SetLayer(pcbnew.F_SilkS)
+    patch.SetShape(pcbnew.SHAPE_T_RECT)
+    patch.SetStart(pcbnew.VECTOR2I_MM(178.5, 96.5))
+    patch.SetEnd(pcbnew.VECTOR2I_MM(206.5, 102.5))
+    patch.SetFilled(True)  # noqa: FBT003
+    board.Add(patch)
+    via = pcbnew.PCB_VIA(board)
+    via.SetPosition(pcbnew.VECTOR2I_MM(188, 98.2))
+    via.SetWidth(pcbnew.FromMM(0.6))
+    board.Add(via)
+    assert patch_review(board) == [
+        "  CHECK front silk rectangle at (178.5, 96.5) mm near via (188.0, 98.2) mm"
+    ]
+    via.SetPosition(pcbnew.VECTOR2I_MM(188, 95))
+    assert not patch_review(board)
