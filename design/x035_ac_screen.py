@@ -182,7 +182,7 @@ def cable_load(
     return lines
 
 
-def _deck(board: Circuit, case: Trial) -> str:
+def _deck(board: Circuit, case: Trial, *, supply: bool = False) -> str:
     lines = cable_load(board, case)
     lines.append(_stimulus(case.rise_ns, case.supply))
     lines.extend(f"Rdriver_{side} logic drive_{side} {case.source}" for side in "ab")
@@ -195,6 +195,7 @@ def _deck(board: Circuit, case: Trial) -> str:
             (
                 "wrdata trace v(gate_a) v(gate_b) v(bias) v(guard) "
                 "v(bias,sense) v(drive_a) v(drive_b) v(logic)"
+                + (" i(vdd)" if supply else "")
             ),
             "quit",
             ".endc",
@@ -264,6 +265,11 @@ def inrush_ma(
     )
     rows = _simulate("\n".join(lines) + "\n", 2, stop_ns)
     return 1000 * max(row[1] for row in rows)
+
+
+def training_supply(board: Circuit, case: Trial) -> list[list[float]]:
+    """Keep logic and drive voltages and append signed VDD source current."""
+    return _simulate(_deck(board, case, supply=True), 10, case.stop_ns)
 
 
 def run(board: Circuit, case: Trial) -> list[list[float]]:

@@ -80,6 +80,9 @@
               pkgs.freerouting
               # Python side is uv's alone; nix only supplies uv itself.
               pkgs.uv
+              # Native build inputs for the optional thermal rasterizer.
+              pkgs.pkg-config
+              pkgs.cairo.dev
               # Pre-commit hooks — the framework plus every tool the
               # hooks call, all nix-pinned so `.pre-commit-config.yaml` can
               # use `language: system` instead of downloading its own.

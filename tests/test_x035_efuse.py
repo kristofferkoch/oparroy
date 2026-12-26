@@ -127,3 +127,25 @@ def test_weak_source_drops_before_latch(board: Circuit) -> None:
     assert row["event_rail_v"] < 0.1
     assert row["latched_v"] < 0.01
     assert row["before_unplug_v"] > 3.2
+
+
+def test_operating_budget_and_staging(board: Circuit) -> None:
+    from design import x035_operating as op  # noqa: PLC0415
+
+    active = op.budget(board, heavy=False)
+    heavy = op.budget(board, heavy=True)
+    assert len(active.tiles_ma) == 8
+    assert active.fused_ma == pytest.approx(186.32, abs=0.01)
+    assert heavy.fused_ma == pytest.approx(320.23, abs=0.01)
+    assert heavy.fused_ma < op.LIMIT_MA
+    assert min(heavy.tiles_ma) > max(active.tiles_ma)
+    assert op.SPACING_MS == 5
+    staged = op.startup(board, heavy, op.Start(slew_mv_us=5.4))
+    assert staged["peak_a"] < op.LIMIT_MA / 1000
+    assert staged["floor_v"] >= 3.2
+    assert staged["tile_floor_v"] >= 3.2
+    assert staged["flag_v"] < 0.5
+    together = op.startup(board, heavy, op.Start(spacing_ms=0))
+    assert together["floor_v"] < 3.2
+    assert together["peak_a"] == pytest.approx(0.425, abs=0.001)
+    assert together["flag_v"] > 2

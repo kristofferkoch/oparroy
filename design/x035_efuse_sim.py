@@ -30,11 +30,12 @@ _LOAD = {
 }
 
 
-def deck(
+def deck(  # noqa: PLR0913 - independent supply and load assumptions
     board: Circuit,
     case: str,
     *,
     limit: float = 0.5,
+    configured_ma: float | None = None,
     scale: float = 1.2,
     slew_scale: float = 1,
 ) -> str:
@@ -121,6 +122,11 @@ def deck(
     ceiling = 0.5 if case in {"plug", "fast_attach"} else 1.5
     if case == "weak_short":
         ceiling = 0.1
+    shared = f"Rexisting rail 0 {3300 / existing}"
+    if configured_ma is not None:
+        shared = f"""Vconfigured config 0 pwl(0 0 34m 0 35m 1)
+Bexisting rail 0 i=v(rail)*((1-v(config))*{existing / 3300}
++ +v(config)*{configured_ma / 3300})"""
     # Switch hysteresis approximates the two input comparators. A thermal
     # RC drives a sticky trip node. USB removal lets the EN divider discharge.
     lines.extend(
@@ -161,7 +167,7 @@ Cin vin 0 {bulk}
 Bground vin 0 i=.011*min(1,v(vin)/2)
 Bpass vin rail i=max(0,min(1,min(3.3-v(rail),v(vin,rail)-.7)/.1))
 Cbulk rail 0 {rail}
-Rexisting rail 0 {3300 / existing}
+{shared}
 Vaux aux 0 {5.2 if case == "reverse_feed" else 0}
 Baux aux vin i=v(fault)>2 ? max(0,v(aux,vin)/.5) : 0
 Vfault fault 0 pulse(0 5 50m 1u 1u 70m 300m)
