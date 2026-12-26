@@ -2,7 +2,9 @@
 
 Use the [protected capture](../design/x035_efuse.py) with the
 [protected layout](#protected-layout).
-It retains both damped scan trees and the eight active-high tile switches.
+Use the [594 startup and interlock](x035-clear.md) with both damped
+scan trees and the eight active-high tile switches. The guard drives
+COMMIT through Y5. TP106 monitors storage clear, downstream of GPIO22.
 The [routed control](scan-dvi.md#default-off-layout) still has direct VBUS.
 Do not order its copper with this netlist.
 
@@ -12,9 +14,9 @@ The four USB VBUS contacts feed 1 µF and IN on the
 [TPS259470LRPWR](../datasheets/TPS259470/notes/facts.md). OUT feeds the
 10 µF reservoir and TLV1117LV. Fit 10 nF on dVdt for a nominal 0.2 V/ms.
 Leave ITIMER and AUXOFF open. Fit 6.65 kΩ on ILM. Check that resistor
-against the top of TI's recommended range including tolerance. The
-425–575 mA spread leaves both host permission and the full load budget
-open. Start tiles individually after USB configuration.
+against the top of TI's recommended range including tolerance. Compare the
+425–575 mA spread with [all-eight startup](x035-operating.md) and
+host permission. Start tiles individually after USB configuration.
 
 - **POWER**. Green [C12624](https://jlcpcb.com/partdetail/C12624)
   follows supervisor 3V3 through 470 Ω. Check brightness at minimum rail.
@@ -113,9 +115,11 @@ python -m boards.ci.emc --x035 "$board" --contacts-only >build/protected/contact
 python -m boards.ci.emc --x035 "$board" --cables-only >build/protected/cables.json
 ```
 
-The 971-footprint review board passes KiCad DRC with zero opens.
-The return screen checks 132 nets including the 18 local driver nets. It finds no incomplete nets or
-plane gaps. All 18 local runs stay on the front. The other nets have 324 transfers. The screen exits 1 on the same 27
+The 979-footprint [594 board](x035-clear.md) passes KiCad DRC with zero opens.
+The return screen checks 142 nets including the 18 local driver nets.
+It finds no incomplete nets or plane gaps. All 18 local runs stay on
+the front. The other nets have 354 transfers. The screen exits 1 on
+the same 27
 [remote reset transfers](ci-reset-bank.md#integrated-reset-routes-without-extra-parts).
 The longest is T5/RESET_ASSERT at (121, 139.9) mm with a 19.80 mm
 distance to the farther bypass pad. Keep fabrication on hold until

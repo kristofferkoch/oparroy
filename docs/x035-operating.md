@@ -18,29 +18,40 @@ Call `poll(bus)` with these synchronous operations.
 
 - `usb_authorized()` requires valid USB power permission and readiness
   to start the tiles. Latch any loss of permission until observed.
-- `disable_outputs()` releases OE. `enable_outputs()` pulls it low.
-  `outputs_enabled()` reads back the actual enable state.
-- `shift(bit)` samples SDI before each rising shift clock and returns
-  that sample. Keep COMMIT high throughout both 104-clock shifts.
-  The second shift checks the first shift's echo, including padding.
-  Only `commit()` pulses COMMIT low and back high. Return success after
-  the rising edge has completed. A queued DMA transfer is insufficient.
+- `disarm_debug()` drops the programming request and floats the debug
+  drivers. Keep them safe throughout startup. `debug_safe()` checks this.
+  A stale high request can reattach when storage clear releases.
+- `disable_outputs()` leaves GPIO22 high. `enable_outputs()` pulls it low.
+  `outputs_enabled()` reads the enable command back at the pin. The
+  [guard circuit](x035-clear.md#pins-and-guard-logic) delays storage clear relative
+  to the programming disconnect. The 594 drives its outputs low under clear.
+- `idle_commit()` sets raw COMMIT high. `commit_high()` reads that source.
+  `shift(bit)` samples SDI before each rising shift clock and returns the
+  sample. Keep the source high during shifts. `commit()` pulses it low
+  then high and returns success only once the latch edge has completed.
 - `now_us()` reads the free-running unsigned 32-bit microsecond counter.
   Measure from the completed power latch. A late poll cannot batch starts.
 
-Latch zero under disabled OE, then drive cumulative power frames in
-tile order. All other bits stay zero. On a failed echo, failed commit,
-unexpected OE release or loss of permission during startup, release OE
-and latch Fault. Investigate the failure, requalify the supply and start
-with a fresh instance and zero frame. Never resume a stale power mask.
-Running means all eight commands latched. Verify rail voltage separately
-before attaching debug or stimulus. Follow the
-[cut sequence](x035-usb.md#sources-during-a-cut) for planned shutdown.
+Once authorized, keep the supervisor disabled and raw COMMIT high for
+at least 10 µs. Shift 104 zeros. The gate holds COMMIT low and forces
+both 165s into parallel load. Ignore the preflush readback. Enable at
+GPIO22 so the gated COMMIT rises while storage clear still holds. Wait
+at least 10 µs for release. Shift a fresh zero frame twice, checking
+the entire second echo including padding, then deliberately pulse COMMIT.
+Repeat the two-pass verification and pulse for each cumulative power
+frame in tile order. Leave all other bits zero.
+
+On failed echo, failed pulse, pin fault or loss of permission after
+startup begins, disarm debug, disable and latch Fault. Investigate,
+requalify the supply and restart with a fresh instance. Running means
+all eight commands latched. Verify rail voltage before attaching debug
+or stimulus. Follow the [cut sequence](x035-usb.md#sources-during-a-cut)
+for planned shutdown.
 
 The host test drives this firmware against a serial register model.
 The [supervisor application](ci-bringup.md#supervisor-recovery) still
 needs a USB permission source, timer and physical scan transport. Confirm
-OE and the eight ON edges with a scope before trusting the board.
+GPIO22, storage clear, gated COMMIT and the eight ON edges on the bench.
 
 ## Reproduction
 
@@ -75,8 +86,16 @@ outside the fused total. The 425 mA comparison uses the low end of the
 
 | Scenario | Shared including LDO | Eight tiles |    Fused |   Margin |
 | -------- | -------------------: | ----------: | -------: | -------: |
-| Active   |              85.4 mA |    100.9 mA | 186.3 mA | 238.7 mA |
-| Heavy    |             127.6 mA |    192.7 mA | 320.2 mA | 104.8 mA |
+| Active   |              85.5 mA |    100.9 mA | 186.5 mA | 238.5 mA |
+| Heavy    |             127.7 mA |    192.7 mA | 320.4 mA | 104.6 mA |
+
+The protected build has 83 selectors, eleven HC594s, two HC165s and
+one each of the HCS08 and HCS14. Allow 10 µA per selector and 80 µA
+per scan or guard package as a static planning estimate. Include
+guard transitions in the scan activity reserve. This adds 0.15 mA over
+the earlier selector and 595 population. The recovery write allowance
+is 76.83 mA before modeling the green LED and inlet. Count 39.8 µF of
+shared 3V3 bypass, excluding the signal-path timing capacitor.
 
 Active uses 4.2 mA typical per MCU, flash read and 10 mA scan activity.
 Heavy assumes 10 mA per MCU, 30 mA for the RP2040, flash program, 30 mA
@@ -99,9 +118,14 @@ equivalent guard and bias load, with 20% extra capacitance. Include the
 | Heavy, 425 mA limit | Switch slew | Peak fused | Minimum 3V3 |
 | ------------------- | ----------: | ---------: | ----------: |
 | Staged              |   2.7 mV/µs |     349 mA |     3.266 V |
-| Staged              |   5.4 mV/µs |     382 mA |     3.263 V |
-| Simultaneous        |   2.7 mV/µs |     425 mA |     2.601 V |
-| Simultaneous        |   5.4 mV/µs |     425 mA |     1.809 V |
+| Staged              |   5.4 mV/µs |     383 mA |     3.263 V |
+| Simultaneous        |   2.7 mV/µs |     425 mA |     2.604 V |
+| Simultaneous        |   5.4 mV/µs |     425 mA |     1.815 V |
+
+At the faster staged slew, reducing the maximum transient step from
+2 to 0.5 µs changes the peak from 382.606 to 382.616 mA. This leaves
+42.4 mA to the modeled low limit. The transient uses aggregate loads
+and omits individual scan-edge current spikes.
 
 The simultaneous cases deliberately exercise limiting. Actual switch
 slew has no guaranteed maximum here. Check the rail at the loads during
@@ -126,12 +150,13 @@ Keep the separate junction-to-ambient reference out of this sum.
 
 - Nominal uses 10 W/m²K per face, 20 µm plating and FR4 at 0.30 W/mK.
   Apply 85% through the tab, 7% through the other output and 4% through
-  each remaining lead. Local cells of 0.25, 0.15 and 0.10 mm give
-  43.57, 42.29 and 42.20 K/W of board spreading.
+  each remaining lead. With 0.10 mm local cells, board spreading reaches
+  42.24 K/W.
 - Reduced cooling uses 6 W/m²K, 15 µm plating, FR4 at 0.25 W/mK
-  and all heat through the tab. Board spreading reaches 57.02 K/W.
+  and all heat through the tab. With 0.15 mm local cells,
+  board spreading reaches 57.09 K/W.
 
-On board `bc6118028e1a`, the heavy 25 °C case at 5.0 to 3.3 V gives
+On the 594 board `3b7ca5453e80`, the heavy 25 °C case at 5.0 to 3.3 V gives
 58 °C nominal junction temperature. At 40 °C and 5.25 to 3.2 V,
 0.69 W gives 79 °C nominal or 90 °C with reduced cooling. The
 limit case scales the active load distribution to 414 mA output.

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from dataclasses import asdict, dataclass
 from itertools import product
 
@@ -220,7 +221,7 @@ def main() -> None:
         f"guard={g},flush={f}": stale(guard=g, flush=f)
         for g, f in product((False, True), repeat=2)
     }
-    print(json.dumps(rows, indent=2))  # noqa: T201 - CLI report
+    sys.stdout.write(json.dumps(rows, indent=2) + "\n")
 
 
 if __name__ == "__main__":
