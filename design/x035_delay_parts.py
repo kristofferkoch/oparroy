@@ -44,6 +44,14 @@ _SITES = {
     "Dfault": _part("Device:LED", _LED, "KT-0603R", "C2286", "KT-0603R"),
 }
 _COMMON = (
+    _part(
+        "74xx:74HC165",
+        "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm",
+        "SN74HCS165DR",
+        "C2864745",
+        "SN74HCS165DR",
+    ),
+    _part("Device:R", _R4, "10k", "C25744", "0402WGF1002TCE"),
     _part("Device:R", _R4, "47", "C25118", "0402WGF470JTCE"),
     _part("Device:R", _R4, "100", "C25076", "0402WGF1000TCE"),
     _part("Device:R", _R4, "150", "C25082", "0402WGF1500TCE"),

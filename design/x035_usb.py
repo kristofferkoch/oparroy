@@ -24,6 +24,7 @@ _STATIC = {
     "SN74HCS14": 0.080,
     "SN74HCS08": 0.080,
     "74HC165": 0.080,
+    "SN74HCS165DR": 0.080,
     "74LVC2G17GW,125": 0.004,
     "TPS22919DCKR": 0.0008,
     "ADCS7476": 1.6,
@@ -61,6 +62,12 @@ def inventory(board: Circuit) -> Counter[str]:
     else:
         special.update({"74LVC1G3157": 84, "74HC595": 11})
         absent = {"74HC594", "SN74HCS14", "SN74HCS08"}
+    if "Zobs0_3" in board.parts:
+        absent.add("74HC165")
+        special["SN74HCS165DR"] = 2
+    else:
+        absent.add("SN74HCS165DR")
+        special["74HC165"] = 2
     if set(counts) != (set(_STATIC) - absent) | set(special) or any(
         counts[k] != n for k, n in special.items()
     ):

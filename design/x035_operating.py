@@ -122,7 +122,12 @@ def budget(board: Circuit, *, heavy: bool) -> Budget:
     add("T6/FI1/UAD", "ADC", 1.6)
     split("74LVC1G3157", 83, "selector static", 0.01)
     split("74HC594", 11, "scan static", 0.08)
-    split("74HC165", 2, "scan static", 0.08)
+    split(
+        "SN74HCS165DR" if "Zobs0_3" in board.parts else "74HC165",
+        2,
+        "scan static",
+        0.08,
+    )
     split("SN74HCS14", 1, "clear logic static", 0.08)
     split("SN74HCS08", 1, "clear logic static", 0.08)
     split("TPS22919DCKR", 8, "switch enabled", 0.02)

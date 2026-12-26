@@ -292,8 +292,8 @@ def quote(
     if delay:
         review.extend(
             [
-                "Hold U20/U21. HC165 inputs exceed slow-edge limits.",
-                "Review HCS165 clamps in docs/x035-electrical.md before ordering.",
+                "Check U20/U21 HCS165 and all 16 series resistors.",
+                "Review clamp current and discharge in docs/x035-electrical.md.",
                 "Request 100 um foil and merged U128 corners.",
                 "Confirm eight short plated slots. See docs/x035-dfm.md.",
             ]

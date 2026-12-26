@@ -195,6 +195,10 @@ def test_protected_population(kicad_libs: KiCadLibraries) -> None:
     assert orders["Ztime"].lcsc == "C1636"
     for bank in ("north", "middle", "south"):
         assert orders["Zd_source_" + bank].lcsc == "C25118"
+    for i in range(2):
+        assert orders[f"PLANE/OBS{i}/U1"].lcsc == "C2864745"
+        for pin in (3, 4, 5, 6, 11, 12, 13, 14):
+            assert orders[f"Zobs{i}_{pin}"].lcsc == "C25744"
     board.parts["SUP/AC/D6"].value = "BAT54S"
     with pytest.raises(ValueError, match="SUP/AC/D6"):
         x035_delay_parts.overrides(board, ac)

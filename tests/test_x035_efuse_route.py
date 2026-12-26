@@ -17,6 +17,7 @@ from boards.ci import (  # noqa: E402
     bypass,
     emc,
     scan_delay,
+    scan_order,
     x035_ac_layout,
     x035_ac_search,
     x035_delay_route,
@@ -200,6 +201,15 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
     if delayed:
         _check_decoupling(pcb, mapping)
         _check_leds(pcb)
+        scan_order.layout(pcb, mapping)
+        pad = pcb.FindFootprintByReference("R437").FindPadByNumber("2")
+        net = pad.GetNetCode()
+        try:
+            pad.SetNetCode(0)
+            with pytest.raises(ValueError, match="disconnected observe resistor"):
+                scan_order.layout(pcb, mapping)
+        finally:
+            pad.SetNetCode(net)
         _check_delay(path)
         # Include all trace segments on both sides of the short via pair.
         lead = [t for t in pcb.GetTracks() if t.GetNetname() == "Zd_rclr_src"]
