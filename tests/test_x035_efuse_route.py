@@ -13,6 +13,8 @@ import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import (  # noqa: E402
+    address_bypass,
+    bypass,
     emc,
     scan_delay,
     x035_ac_layout,
@@ -162,6 +164,26 @@ def _check_leds(pcb: pcbnew.BOARD) -> None:
         assert cathode.y > anode.y, led.GetReference()
 
 
+def _check_decoupling(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
+    refs = {v: k for k, v in mapping.items()}
+    osc = bypass.oscillator_screen(pcb, mapping)
+    assert not osc["nearby_pads"]
+    hits = osc["intrusions"]
+    assert isinstance(hits, list)
+    assert all(not row["near_pad_group_or_trace"] for row in hits)
+    loops = address_bypass.review(pcb, refs)
+    assert loops["supply_plane_0"] == pytest.approx(math.hypot(0.3, 1.5))
+    assert loops["supply_front_1"] == pytest.approx(math.hypot(0.6, 0.6))
+    pad = pcb.FindFootprintByReference(refs["Zd_bypass0"]).FindPadByNumber("1")
+    pos = pad.GetPosition()
+    try:
+        pad.SetPosition(pcbnew.VECTOR2I_MM(-10, -10))
+        with pytest.raises(ValueError, match="missing address bypass"):
+            address_bypass.review(pcb, refs)
+    finally:
+        pad.SetPosition(pos)
+
+
 def _check_board(path: Path, *, delayed: bool = False) -> None:
     header = Path(__file__).resolve().parents[1] / "firmware/supervisor/x035_scan.hpp"
     expected = header.read_bytes()
@@ -176,6 +198,7 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
     x035_ac_search.verify_pads(pcb, mapping, capture(KiCadLibraries.from_env()))
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
     if delayed:
+        _check_decoupling(pcb, mapping)
         _check_leds(pcb)
         _check_delay(path)
         # Include all trace segments on both sides of the short via pair.

@@ -205,3 +205,23 @@ def test_ac_buffers_use_their_own_rails() -> None:
     del refs["Zd_bypass1"]
     with pytest.raises(KeyError, match="Zd_bypass1"):
         bypass._buffers(refs)  # noqa: SLF001
+
+
+def test_saved_plane_must_cover_address_return_width() -> None:
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(4)
+    fill = pcbnew.SHAPE_POLY_SET()
+    fill.NewOutline()
+    mm = pcbnew.FromMM
+    for x, y in ((0, 0), (5, 0), (5, 1), (0, 1)):
+        fill.Append(mm(x), mm(y))
+
+    def check(y: float) -> float:
+        return bypass.address_bypass._corridor(  # noqa: SLF001
+            board, fill, pcbnew.In1_Cu, [(mm(1), mm(y)), (mm(4), mm(y))]
+        )
+
+    assert check(0.5) == pytest.approx(3)
+    # The centerline remains on ground when one edge leaves it.
+    with pytest.raises(ValueError, match="plane gap"):
+        check(0.9)

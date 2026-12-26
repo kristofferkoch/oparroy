@@ -913,7 +913,7 @@ current spreading, loop impedance and coupling separately.
 
 Run the command above on `build/delay/ac-efuse.kicad_pcb` after
 [replaying the candidate](x035-delay.md#reproduction). On board
-`33e881b6e65f`, KiCad 10.0.9 reports zero violations and zero opens
+`48676e8f74f2`, KiCad 10.0.9 reports zero violations and zero opens
 under the project rules. The physical review still exits 1.
 
 Of 34 loops, all 13 register pairs U17–U29 / C12–C24 pass the pin
@@ -922,22 +922,29 @@ via and at most 2.501 mm and 5.001 squares of track. Each capacitor
 ground reaches a via in 1 mm. The largest ground via separation is
 12.269 mm. The flash and 18 AC buffers also pass.
 
-The two address buffers need separate review. The
-[path search](../src/oparroy/dsl/layout_check.py) starts at pad centers.
-On both pairs the track endpoints sit 0.0375 mm off the IC pad centers
-and 0.020 mm off the capacitor centers. That accounts for eight missing
-escape measurements and both missing capacitor ground paths. Check
-these paths from copper inside the pads or center the endpoints before
-repeating the review. Keep the explicit supply check in place.
+The [centerline search](../src/oparroy/dsl/layout_check.py) misses
+eight escapes because the endpoints sit 0.0375 mm off the IC centers
+and 0.020 mm off the capacitor centers. Keep those flags visible.
+Use [address_paths_mm](../boards/ci/address_bypass.py) on the same
+hash to check the route from track endpoints inside each actual land.
+Require front tracks at least 0.15 mm wide, an escape within 2 mm to a
+via in the intended fill and an unbroken 0.4 mm wide path along each
+plane section. These geometry limits guard against routing regressions.
 
-- U138.5 and C182.1 terminate at different 3V3 vias at (122.2, 105.6)
-  and (122.5, 104.1) mm. Route a direct front connection or justify
-  the plane loop.
-- U139.5 reaches a bend at (85.5, 92.2) mm near the edge of C183.1.
-  KiCad's front copper shapes confirm that the 0.15 mm segment from
-  that bend to (86.1, 92.8) mm overlaps the land. Measure the path
-  through the pad or take the feed through its center. Use U139.2 for
-  the return even though U139.3 also connects to ground.
+| Pair | Pin 5 / cap 1 escapes (mm) | Supply between lands or vias | Pin 2 / cap 2 escapes (mm) | Ground between vias |
+| ---- | -------------------------- | ---------------------------- | -------------------------- | ------------------- |
+| U138 / C182 | 1.000 / 0.700 | 1.530 mm In2 | 1.090 / 0.700 | 7.002 mm In1 |
+| U139 / C183 | 1.614 / 0.700 | 0.849 mm front | 1.849 / 0.700 | 4.342 mm In1 |
+
+U139.5 reaches the edge of C183.1 directly. Its plane escapes are
+separate branches. Use U139.2 even though U139.3 also connects to GND.
+U138.5 and C182.1 use separate vias at (122.2, 105.6) and (122.5,
+104.1) mm. Retain that short continuous feed for prototype evaluation.
+The straight ground corridor clips a void. Route the measurement through
+(120.71, 103.55) mm on In1. These lengths exclude pad spreading and
+barrels. The screen cannot establish inductance or ripple. Check
+[simultaneous switching](x035-delay.md#clear-drive) before approving
+this exception to the front-feed rule.
 
 ## Oscillator proximity
 
