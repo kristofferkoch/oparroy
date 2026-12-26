@@ -1,9 +1,9 @@
 # Eight-tile power and temperature
 
-The current and startup estimates use the
-[protected 1 MHz delay candidate](x035-delay.md). The thermal study uses
-the earlier protected 594 board `3b7ca5453e80`. Repeat the thermal study
-on the selected delay PCB before release.
+The current, startup and thermal estimates use the
+[protected 1 MHz delay candidate](x035-delay.md). The filled board
+has SHA-256 `33e881b6e65fc0f23e00efa72f1a23e8055bdba016c0e5fbdd42ec4912f8df9f`.
+Repeat on the selected copper with the approved loads before release.
 
 Enable **one tile per 5 ms or slower** on the protected TPS22919 fixture.
 Wait for a configured source that permits 500 mA. These scenarios assume
@@ -170,16 +170,19 @@ Keep the separate junction-to-ambient reference out of this sum.
 - Nominal uses 10 W/m²K per face, 20 µm plating and FR4 at 0.30 W/mK.
   Apply 85% through the tab, 7% through the other output and 4% through
   each remaining lead. With 0.10 mm local cells, board spreading reaches
-  42.24 K/W.
+  42.31 K/W.
 - Reduced cooling uses 6 W/m²K, 15 µm plating, FR4 at 0.25 W/mK
   and all heat through the tab. With 0.15 mm local cells,
-  board spreading reaches 57.09 K/W.
+  board spreading reaches 57.20 K/W.
 
-On the 594 board `3b7ca5453e80`, the heavy 25 °C case at 5.0 to 3.3 V gives
+The heavy 25 °C case at 5.0 to 3.3 V gives
 58 °C nominal junction temperature. At 40 °C and 5.25 to 3.2 V,
-0.69 W gives 79 °C nominal or 90 °C with reduced cooling. The
+0.696 W gives 79.1 °C nominal or 90.4 °C with reduced cooling. The
 limit case scales the active load distribution to 414 mA output.
-The 5.49 V sensitivity assumes OVLO has not tripped. These estimates
+With reduced cooling at 55 °C ambient and 5.25 to 3.2 V, the
+heavy case reaches 105.4 °C and the limit case reaches 120.9 °C.
+That leaves just 4.1 °C to 125 °C in the limit case. Check the allowed
+ambient and sustained load together. The 5.49 V sensitivity assumes OVLO has not tripped. These estimates
 depend on solder, heat split, enclosure and airflow. Confirm the stackup and
 define acceptance limits before ordering. Measure populated temperatures and
 margin to 125 °C during first-article bring-up.
