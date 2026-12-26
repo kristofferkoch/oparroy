@@ -36,3 +36,11 @@ This logic device has no SDK.
 dimensions in mm. Pitch e = 0.65, lead width bp = 0.15–0.30,
 span HE = 1.8–2.4 and foot length Lp = 0.26–0.46.
 This drawing specifies the package outline only.
+
+## Address-buffer switching
+
+[Rev. 12](../74LVC2G17-C80500-v12.pdf), Table 8 and notes 1, 3,
+lists typical CPD = 16.3 pF per buffer at 25 °C, VCC = 3.3 V and
+full-rail input swing. Dynamic power equals VCC² times the sum of
+CPD × input frequency per switching input and CL × output frequency
+per output. No maximum CPD is listed.

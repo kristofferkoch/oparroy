@@ -55,10 +55,47 @@ class Budget:
         return self.shared_ma + sum(self.tiles_ma) + GROUND_MA
 
 
+def _delay_loads(board: Circuit) -> list[Load]:
+    """Add the fitted delay parts above the common scan activity allowance."""
+    if not any(ref.startswith("Zd_") for ref in board.parts):
+        return []
+    buffers = {"Zd_buf0", "Zd_buf1"}
+    powered = {
+        p.part.ref
+        for p in board.nets["3V3"].pins
+        if not p.part.dnp and p.part.value == "74LVC2G17GW,125"
+    }
+    stages = [*(f"AUX{i}" for i in range(3)), *(f"T{i}" for i in range(8)), "OBS1"]
+    caps = {f"Zd_cap_{s}" for s in stages}
+    fitted = {
+        ref
+        for ref, part in board.parts.items()
+        if ref.startswith("Zd_cap_") and not part.dnp and part.value == "82p"
+    }
+    if (
+        powered != buffers | {"SUP/AC/U1", "SUP/AC/U2"}
+        or fitted != caps
+        or not math.isclose(capacitance(board, "3V3"), 41.1e-6)
+    ):
+        raise ValueError("review delay population and bypass bank")
+
+    # I = C V f. Alternating bits charge each shunt every other shift.
+    shift_hz = 1e6
+    serial_ma = 82e-12 * 1.05 * 3.3 * shift_hz / 2 * 1000
+    loads = [Load(f"PLANE/{s}/U1", "serial delay charging", serial_ma) for s in stages]
+    # Table 8 CPD per switching input plus a trial 100 pF per output.
+    address_hz = shift_hz / (2 * 104)
+    channel_ma = (16.3 + 100) * 1e-12 * 3.3 * address_hz * 1000
+    for ref, channels in (("Zd_buf0", 2), ("Zd_buf1", 1)):
+        loads.append(Load(ref, "address buffer static", 0.004))
+        loads.append(Load(ref, "address switching", channels * channel_ma))
+    return loads
+
+
 def budget(board: Circuit, *, heavy: bool) -> Budget:
     """Apply the two documented activity scenarios to the protected population."""
     inventory(board)
-    d = []
+    d = _delay_loads(board)
 
     def add(ref: str, what: str, ma: float) -> None:
         if ref not in board.parts or board.parts[ref].dnp:

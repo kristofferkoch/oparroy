@@ -103,6 +103,29 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
             )
 
 
+def test_delay_supply(
+    kicad_libs: KiCadLibraries, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from design import x035_operating as op  # noqa: PLC0415
+    from design.ci_restart import capacitance  # noqa: PLC0415
+
+    board = x035_delay.capture(kicad_libs)
+    heavy = op.budget(board, heavy=True)
+    assert capacitance(board, "3V3") == pytest.approx(41.1e-6)
+    assert heavy.fused_ma == pytest.approx(322.101, abs=0.002)
+    assert op.budget(board, heavy=False).fused_ma == pytest.approx(188.19, abs=0.01)
+    staged = op.startup(board, heavy, op.Start(slew_mv_us=5.4))
+    assert staged["peak_a"] < op.LIMIT_MA / 1000
+    assert staged["floor_v"] >= 3.2  # noqa: PLR2004
+    together = op.startup(board, heavy, op.Start(spacing_ms=0))
+    assert together["floor_v"] < 3.2  # noqa: PLR2004
+    for ref in ("Zd_buf1", "Zd_cap_OBS1", "Zd_return1"):
+        with monkeypatch.context() as patch:
+            patch.setattr(board.parts[ref], "dnp", True)
+            with pytest.raises(ValueError, match="review delay"):
+                op.budget(board, heavy=True)
+
+
 def test_band_budget() -> None:
 
     rows = [
