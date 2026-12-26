@@ -918,7 +918,9 @@ in with CC sink pull-downs only (5.1 kΩ Rd ×2), no PD negotiation.
 The [CI supply screen](docs/ci-supply.md#dc-limits) leaves host current
 and regulator headroom open for the eight tiles, RP2040 and scan plane.
 The [X035 supply](docs/ci-supply.md#x035-dc-budget) uses TI TLV1117LV33DCYR
-(LCSC C15578, SOT-223). Connect VBUS directly to its input.
+(LCSC C15578, SOT-223). Feed its input through the
+[latch-off eFuse](docs/x035-efuse.md). Unplug USB to clear a thermal
+latch. Green indicates supervisor power and red follows the fault output.
 On the X035 CI board, use [TPS22919 switches](design/x035_tps.py)
 with active-high `POWER_ON` bits and 10 kΩ pull-downs. Disabled scan
 outputs and a committed zero word both request all eight tiles off.
