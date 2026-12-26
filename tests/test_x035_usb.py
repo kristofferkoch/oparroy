@@ -1,5 +1,7 @@
 """Check active-high candidate wiring, current accounting and inrush controls."""
 
+from __future__ import annotations
+
 from itertools import permutations
 from typing import TYPE_CHECKING
 
@@ -171,7 +173,10 @@ def test_override_steps(tile: int) -> None:
         with pytest.raises(ValueError, match="isolate"):
             check_override_step(power, off, power_good=good)
     else:
-        check_override_step(power, off, power_good=good)
+        for quiet in (0, 5.99, float("inf"), float("nan")):
+            with pytest.raises(ValueError, match="PWM"):
+                check_override_step(power, off, power_good=good, pwm_quiet_ms=quiet)
+        check_override_step(power, off, power_good=good, pwm_quiet_ms=6)
     for stale in (power, active, {override}):
         with pytest.raises(ValueError, match="all-zero"):
             check_override_step(None, stale, power_good=good)

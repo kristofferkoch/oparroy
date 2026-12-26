@@ -247,3 +247,49 @@ def test_prototype_interfaces(kicad_libs: KiCadLibraries) -> None:
     nominal = simulate(deck(board, "plug"))
     assert nominal["peak_a"] == pytest.approx(0.0904, abs=0.001)
     assert simulate(deck(board, "fast_attach"))["peak_a"] == pytest.approx(0.5)
+
+
+def test_cut_paths(kicad_libs: KiCadLibraries, monkeypatch: pytest.MonkeyPatch) -> None:
+    from design.ci_restart import capacitance  # noqa: PLC0415
+    from design.x035_pot_cut import banks  # noqa: PLC0415
+    from design.x035_watchdog_cut import network  # noqa: PLC0415
+
+    board = x035_delay.capture(kicad_libs)
+    assert banks(board) == pytest.approx(
+        dict.fromkeys(("T1", "T3", "T5", "T7"), 10.3e-6)
+    )
+    assert network(board).defeat_ohm == pytest.approx(470)
+    for tile in range(8):
+        rail = f"T{tile}/3V3N"
+        assert capacitance(board, rail) == pytest.approx(10.3e-6)
+        switch = board.parts[f"Xswitch{tile}"]
+        assert switch.value == "TPS22919DCKR"
+        assert not switch.dnp
+        out = "T6/F8_sns" if tile == 6 else rail  # noqa: PLR2004
+        assert all(switch.pin(pin).net is board.nets[out] for pin in (5, 6))
+    for ref, nets in (
+        ("SWKA", (None, "GND", "T0/ka#b", "T0/ka#a", "3V3", "T0/KA_CUT")),
+        ("SWWD", ("T0/B5_leg", "GND", None, "T0/sel", "3V3", "T0/WD_DEFEAT")),
+    ):
+        mux = board.parts[f"T0/FI1/{ref}"]
+        assert mux.value == "74LVC1G3157"
+        assert not mux.dnp
+        for pin, name in enumerate(nets, 1):
+            assert mux.pin(pin).net is (board.nets[name] if name else None)
+    shunt = board.parts["T6/FI1/RSH"]
+    assert shunt.value == "R082"
+    assert not shunt.dnp
+    assert shunt.pin(1).net is board.nets["T6/F8_sns"]
+    assert shunt.pin(2).net is board.nets["T6/3V3N"]
+    for net in ("T0/opa_p", "T0/opa_p_b", "SEG1_A"):
+        assert all(pin.part.ref != "SUP/U1" for pin in board.nets[net].pins)
+    assert {pin.part.ref for pin in board.nets["T6/F8_cs"].pins} == {
+        "SUP/U1",
+        "T6/FI1/UAD",
+        "T6/FI1/RCS",
+    }
+    assert board.parts["T6/FI1/UAD"].pin(1).net is board.nets["3V3"]
+    # Loss of the switched feed invalidates the watchdog calculation.
+    monkeypatch.setattr(board.parts["T0/FI1/RWD"], "dnp", True)
+    with pytest.raises(ValueError, match="RWD"):
+        network(board)

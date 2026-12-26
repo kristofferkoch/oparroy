@@ -1,6 +1,8 @@
 # Protected prototype electrical limits
 
-Use these engineering screens on the 47 Ω [delay board](x035-delay.md).
+Use these engineering screens on the 47 Ω [delay board](x035-delay.md)
+with Schmitt inputs, PCB SHA256
+`d0fc718aa79ac27df3ef5cc1e81d02845bb910c2ce70454bba72743128db500a`.
 All 1,095 mapped footprints match the DSL for connected pads, values and
 DNP flags. Run `python -m pytest tests/test_x035_delay.py` for the capture,
 USB ramp and debug checks. Keep the fixture attended, open on the bench
@@ -22,7 +24,11 @@ isolation at both pads. Keep R1 fitted. On this board U140.8 drives R327
 through the grant logic. Never apply the earlier board's reference numbers.
 Require a fresh [attach](ci-program.md#attach-sequence) after reset.
 
-Leave GPIO1 released and ADC conversions disabled for initial tests.
+**Keep the ADC idle for the attended build.** U115.1 takes unswitched
+3V3 even while T6 is off. Its CS net contains only U39.3, U115.6
+and R275.1. Leave GPIO1 released, keep GPIO2 (SCLK) quiet and
+GPIO0 (SDATA) input-only. This removes any need for a guaranteed
+driven low during initial operation.
 Monitor current externally. R275 is 4.7 kΩ to 3V3. With ±5% allowance
 and 2 µA leakage, 3.4 V / 4.465 kΩ + 2 µA gives 0.764 mA sink,
 below 4 mA. With a 50 kΩ reset pull-down, 4.935 kΩ and 2 µA opposing,
@@ -74,6 +80,47 @@ verify ≤100 mV without rebound until restart. Withhold restart on a
 stall. Confirm individual pad limits throughout decay. Neither elapsed
 time nor a scan bit proves discharge. Exclude automatic retries, live
 traffic during cuts and abrupt cut injection from initial operation.
+
+### Attended cut procedure
+
+The [AC capture](x035-ac-board.md#board-boundary) removes the direct
+supervisor taps from T0/opa_p, T0/opa_p_b and SEG1_A. R120 (470 Ω)
+takes its feed from switched T0/3V3N. U58 itself remains on 3V3.
+The older [boundary checker](../design/ci_boundary.py) assumes the
+opposite power polarity and different taps. Use the
+[active-high checker](../design/x035_tps.py) for proposed commands.
+It checks the reported intervals offline. It cannot enforce a delay
+on hardware or detect a false duration.
+
+1. For isolated T0 operation unplug the external hop, stop both
+   transmitters, open both T0 breaks and keep every shunt released.
+   Verify actual isolation before stimulus. Reset can close the breaks.
+   Keep the programmer disarmed. Do not inject a live fault.
+2. Release WD_DEFEAT (bit 53), assert KA_CUT (bit 64) and keep
+   POWER_ON (bit 79) high. Wait at least 3 ms after both the last
+   keep-alive edge and release of defeat. Scope U50.22 at C56
+   against TP8 throughout decay. Stop if the pin exceeds its rail by
+   0.30 V. Keep KA_CUT asserted while clearing POWER_ON.
+3. For T1, T3, T5 or T7 disconnect the pot override and hold its PWM
+   low continuously for 6 ms before clearing that tile's enable.
+   Restart the interval if either condition breaks. Keep these drives
+   idle until power has been independently requalified.
+4. Start the 20 ms discharge check at actual switch shutdown.
+   Monitor both TP8 and the guard at D21.1 on T0. On T6 monitor
+   both sides of R277 including TP74. Keep VIN valid. A low rail can
+   coexist with [1.93 V on the guard](x035-ac-cut.md#guard-and-rail).
+   If the guard stays charged or a neighbour drives, isolate the
+   source and investigate before restarting.
+
+The capture has 10.3 µF directly on each switched rail. The 12.6 µF
+stress case adds 0.2 µF for the guard and bias before applying +20%.
+At 20 ms write `f = exp(−0.020/RC)`. The maximum constant backfeed
+for the 100 mV target is `(0.100 − 3.4f) / (R × (1 − f))`.
+Including the 82 mΩ shunt gives **376.7 µA** at 250 Ω and **277.5 µA**
+at 300 Ω. The 321 µA stress case leaves only 55.7 µA at the first
+point and fails at the second. Neither QOD resistance nor actual total
+injection has a guaranteed bound here. Require the voltage measurement
+even when the quiet intervals and calculated margin pass.
 
 ## Observe registers
 

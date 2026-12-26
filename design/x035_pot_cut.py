@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Literal
 from boards.ci.x035_integrated_route import placement
 from design.ci_restart import capacitance, measure
 from design.x035_power_trial import FIXED
+from design.x035_tps import PWM_QUIET_MS
 from oparroy.dsl import KiCadLibraries
 
 if TYPE_CHECKING:
@@ -20,7 +21,7 @@ _HIGH = 3.4
 _FILTER_R = 10_500
 _FILTER_C = 120e-9
 _LOW = 0.1 + 5e-6 * _FILTER_R
-DRAIN_S = 0.006
+DRAIN_S = PWM_QUIET_MS / 1000
 _PAD_HEADROOM = 0.3
 
 
