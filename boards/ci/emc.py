@@ -5,10 +5,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import sys
 from collections import defaultdict
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, NotRequired, TypedDict
 
 from boards.ci.return_path import plane_crossings
 from boards.ci.return_transfer import transfer_distances
@@ -83,6 +84,7 @@ class ReturnReport(TypedDict):
     transfer_limit_mm: float
     transfers: list[dict[str, object]]
     violations: int
+    plane_model: NotRequired[dict[str, object]]
 
 
 def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
@@ -121,10 +123,24 @@ def _contact_nets(board: pcbnew.BOARD, *, receive: bool = False) -> set[str]:
     return nets
 
 
+def _check_limit(*, cables_only: bool, limit: float | None) -> None:
+    if limit is not None and (
+        not cables_only or not math.isfinite(limit) or limit <= 0
+    ):
+        raise ValueError(
+            "--max-return-ohm requires --cables-only and a positive finite limit"
+        )
+
+
 def screen_x035(
-    board: pcbnew.BOARD, *, contacts_only: bool = False, cables_only: bool = False
+    board: pcbnew.BOARD,
+    *,
+    contacts_only: bool = False,
+    cables_only: bool = False,
+    max_return_ohm: float | None = None,
 ) -> ReturnReport:
     """Include branch clocks and debug links, even when an endpoint is missing."""
+    _check_limit(cables_only=cables_only, limit=max_return_ohm)
     nets = set(X035_SCAN_NETS | SUPERVISOR_NETS | ADC_NETS)
     branches = {
         f"{net}_{end}" for net in ("srclk", "commit") for end in ("src", 1, 2, 3, 4)
@@ -188,7 +204,12 @@ def screen_x035(
         nets = _contact_nets(board)
         if cables_only:
             nets.update(_contact_nets(board, receive=True))
-    return _screen(board, nets, capacitors)
+    report = _screen(board, nets, capacitors)
+    if cables_only:
+        from boards.ci.cable_returns import evaluate  # noqa: PLC0415
+
+        evaluate(board, report, max_return_ohm)
+    return report
 
 
 def _screen(board: pcbnew.BOARD, nets: set[str], capacitors: set[str]) -> ReturnReport:
@@ -228,13 +249,23 @@ def main() -> int:
         action="store_true",
         help="screen resistor outputs separately",
     )
+    parser.add_argument(
+        "--max-return-ohm",
+        type=float,
+        help="gate modeled cable pairs on worst sampled impedance",
+    )
     args = parser.parse_args()
+    try:
+        _check_limit(cables_only=args.cables_only, limit=args.max_return_ohm)
+    except ValueError as exc:
+        parser.error(str(exc))
     path = args.x035
     raw = path.read_bytes()
     report = screen_x035(
         pcbnew.LoadBoard(str(path)),
         contacts_only=args.contacts_only,
         cables_only=args.cables_only,
+        max_return_ohm=args.max_return_ohm,
     )
     if path.read_bytes() != raw:
         raise ValueError("board changed during return review")

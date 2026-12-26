@@ -65,6 +65,10 @@ def _check_cables(pcb: pcbnew.BOARD) -> None:
     assert len(report["nets"]) == 34  # noqa: PLR2004
     assert not report["incomplete"]
     assert not report["plane_crossings"]
+    model = report["plane_model"]
+    assert not model["unscored_indices"]
+    assert model["pairs"]
+    assert model["distance_flags"] == report["violations"]
     # Keep the reduction in reference changes without accepting long detours.
     for net, changes, remote, back_mm, total_mm in (
         ("SEG4_A", 3, 3, 4, 144),
