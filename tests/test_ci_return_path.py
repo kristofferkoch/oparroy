@@ -208,3 +208,32 @@ def test_unsplit_tee_at_via(*, diagonal: bool) -> None:
     assert not plane_crossings(board, {"CLK"})
     branch.SetStart(pcbnew.VECTOR2I_MM(2.1, y + 0.2))
     assert len(plane_crossings(board, {"CLK"})) == 1
+
+
+@pytest.mark.parametrize("positions", [(5,), (4.65, 5.35), (5.35, 4.65)])
+def test_vias_inside_unsplit_tracks(positions: tuple[float, ...]) -> None:
+    board = _board()
+    _run(board, pcbnew.F_Cu)
+    _run(board, pcbnew.B_Cu)
+    holes = pcbnew.SHAPE_POLY_SET()
+    for x in positions:
+        via = pcbnew.PCB_VIA(board)
+        via.SetPosition(pcbnew.VECTOR2I_MM(x, 5))
+        via.SetWidth(pcbnew.FromMM(0.6))
+        via.SetDrill(pcbnew.FromMM(0.3))
+        via.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+        via.SetNet(board.FindNet("CLK"))
+        board.Add(via)
+        holes.BooleanAdd(_box(x, 5, 0.34))
+    branch = pcbnew.PCB_TRACK(board)
+    branch.SetLayer(pcbnew.F_Cu)
+    branch.SetNet(board.FindNet("CLK"))
+    branch.SetWidth(pcbnew.FromMM(0.15))
+    branch.SetStart(pcbnew.VECTOR2I_MM(5, 5))
+    branch.SetEnd(pcbnew.VECTOR2I_MM(7, 7))
+    board.Add(branch)
+    _plane(board, pcbnew.In2_Cu, "3V3", holes)
+    holes.BooleanAdd(_box(7, 5, 0.05))
+    _plane(board, pcbnew.In1_Cu, "GND", holes)
+    (issue,) = plane_crossings(board, {"CLK"})
+    assert issue["x_mm"] == pytest.approx(7, abs=0.06)

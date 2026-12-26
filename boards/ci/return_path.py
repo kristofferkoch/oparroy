@@ -13,7 +13,7 @@ _PLANES = {
     pcbnew.B_Cu: ("3V3", pcbnew.In2_Cu),
 }
 type _Point = tuple[str, int, int]
-type _Masks = dict[tuple[int, _Point], pcbnew.PCB_VIA]
+type _Masks = dict[tuple[int, _Point], list[pcbnew.PCB_VIA]]
 _ANTIPAD = pcbnew.FromMM(0.2)
 
 
@@ -75,6 +75,37 @@ def _gaps(board: pcbnew.BOARD, net: str, layer: int) -> _Gaps | None:
     return _Gaps(gaps, fill.OutlineCount())
 
 
+def _split_at_vias(tracks: list[pcbnew.PCB_TRACK]) -> list[pcbnew.PCB_TRACK]:
+    """Expose exact same-net via centres on straight runs without editing copper."""
+    centres: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    for via in tracks:
+        if isinstance(via, pcbnew.PCB_VIA):
+            pos = via.GetPosition()
+            centres[via.GetNetname()].add((pos.x, pos.y))
+    result = []
+    for track in tracks:
+        if isinstance(track, (pcbnew.PCB_VIA, pcbnew.PCB_ARC)):
+            result.append(track)
+            continue
+        a, b = track.GetStart(), track.GetEnd()
+        lo, hi = sorted(((a.x, a.y), (b.x, b.y)))
+        dx, dy = hi[0] - lo[0], hi[1] - lo[1]
+        inside = sorted(
+            pt
+            for pt in centres[track.GetNetname()]
+            if lo < pt < hi and (pt[0] - lo[0]) * dy == (pt[1] - lo[1]) * dx
+        )
+        if not inside:
+            result.append(track)
+            continue
+        for start, end in pairwise([lo, *inside, hi]):
+            piece = track.Duplicate()
+            piece.SetStart(pcbnew.VECTOR2I(*start))
+            piece.SetEnd(pcbnew.VECTOR2I(*end))
+            result.append(piece)
+    return result
+
+
 def _transitions(tracks: list[pcbnew.PCB_TRACK]) -> dict[_Point, pcbnew.PCB_VIA]:
     """Require same-net tracks terminating on both sides of a through via."""
     ends: dict[_Point, set[int]] = {}
@@ -132,12 +163,14 @@ def _escape_masks(tracks: list[pcbnew.PCB_TRACK]) -> _Masks:
     for key, via in _transitions(tracks).items():
         for layer in _PLANES:
             radius = via.GetWidth(layer) // 2 + _ANTIPAD
+            visited = set()
             pending = [key]
             while pending:
                 point = pending.pop()
-                if (layer, point) in masks:
+                if point in visited:
                     continue
-                masks[layer, point] = via
+                visited.add(point)
+                masks.setdefault((layer, point), []).append(via)
                 pending.extend(
                     other
                     for other in links.get((layer, point), [])
@@ -161,8 +194,8 @@ def _crossing(
         return None
     masks = pcbnew.SHAPE_POLY_SET()
     for end in (track.GetStart(), track.GetEnd()):
-        via = transitions.get((track.GetLayer(), (track.GetNetname(), end.x, end.y)))
-        if via is not None:
+        key = (track.GetLayer(), (track.GetNetname(), end.x, end.y))
+        for via in transitions.get(key, []):
             # CI uses 0.15 mm clearance. Bound the exception to the via
             # annulus plus 0.20 mm, including polygon rounding.
             via.TransformShapeToPolygon(
@@ -269,6 +302,7 @@ def plane_crossings(
 ) -> list[dict[str, object]]:
     """Report one witness per affected signal track or arc on a filled CI board."""
     tracks = [t for t in board.GetTracks() if t.GetNetname() in nets]
+    tracks = _split_at_vias(tracks)
     transitions = _escape_masks(tracks)
     gaps = {side: _gaps(board, *ref) for side, ref in _PLANES.items()}
     front = _gaps(board, "GND", pcbnew.F_Cu)
