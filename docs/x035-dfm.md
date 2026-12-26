@@ -80,3 +80,84 @@ The scratch patch has one at (193.8, 106.6). Accept these cosmetic
 interruptions only for a prototype if the printed field remains usable.
 To clear the vias without moving copper, trim the serial field to
 y 98.7–102.5 and end the scratch patch at x 193.2. Replot after edits.
+
+## Five-board prototype handoff
+
+Use one unpanelized 240 × 180 mm board design, five copies, four layers,
+1.6 mm FR4, green mask, ENIG, top assembly. Confirm the proposed standard
+stackup against the design. The [Economic table](https://jlcpcb.com/capabilities/pcb-assembly-capabilities)
+allows this outline, 0402 and 0.40 mm pitch. The RP2040 is at that pitch
+limit. Rails and fiducials are optional on that tier. Revisit both if the
+order moves to Standard. Keep any breakaway tabs clear of the USB mouth.
+
+The reviewed set has 977 placements on 75 BOM lines, six hand-fit parts
+and 112 exclusions. The front and rear plots contain 3009 and zero paste
+flashes respectively. Gerber layer bounds put copper at least 0.50 mm
+inside the four straight edges. The plated drill file contains 2673
+operations including 12 slots. The separate NPTH file has eight holes.
+Check the file attributes and drill registration in the fab preview.
+
+### Assembly preview
+
+View from above, USB left. Use physical pad positions as the reference
+when a supplier's library rotation differs from KiCad's. Coordinates below
+are millimetres from the top left, positive Y down. The CPL negates Y.
+
+| Site | CPL angle | Pad |       X |       Y |
+| ---- | --------: | --- | ------: | ------: |
+| J2   |      270° | A1  |   7.285 | 104.800 |
+| U20  |      270° | 1   | 136.445 |  67.525 |
+| U21  |       90° | 1   | 127.555 | 112.475 |
+| U30  |        0° | 1   |  18.850 | 100.700 |
+| U39  |      270° | 1   |  64.600 |  89.063 |
+| U40  |      315° | 1   |  72.260 |  83.356 |
+| U128 |        0° | 1   |  13.100 |  95.800 |
+
+J2's drawing datum at local Y = 3.50 lands on X = 0. Its shell front
+at 3.675 projects 0.175 mm beyond the nominal edge. The regular
+[routing tolerance](https://jlcpcb.com/capabilities/pcb-capabilities)
+of ±0.20 mm can leave that lip recessed 0.025 mm before placement error.
+Verify seating with the intended plug. Confirm shell soldering separately.
+U20 and U21 face opposite ways. All 34 LED cathodes face down. Check U40's
+diagonal placement and the pin 1 marks on all eight tile MCUs.
+
+### Release conditions
+
+- Obtain written acceptance of the eight short plated slots at the
+  [ALPS limits](ci-quote.md#x035-potentiometer-slots). Reject automatic
+  rounding or elongation without a new fit review.
+- Confirm the R277 split termination and U128 stencil details above.
+  Request 100 µm foil and inspect the actual paste proof. Verify LED
+  polarity marks and legibility after clipping. The white field vias
+  are acceptable for an attended build with the writing limits above.
+- Check all stock, attrition and fees in the cart. The local comparison
+  lacks stock for 26 codes. Five boards need 55 C91727, ten C2864745,
+  five C2866133, five C2868022 and five C3662793 before attrition.
+  Preserve the Schmitt parts, 0.1% divider parts and timing dielectrics.
+  Hand-fit ten C22385222 headers and twenty C209770 pots across the lot.
+- Archive the supplier preview and approved substitutions with this
+  exact plot, BOM and placement set. A change of copper or population
+  requires repeating the affected checks.
+
+### Additional fabrication checks
+
+On a copy of the filled board and project with its footprint libraries,
+set solder mask to copper clearance to 0.09 mm. Put the following
+[capability checks](https://jlcpcb.com/capabilities/pcb-capabilities)
+in the same-stem KiCad custom rules file and run the
+[board DRC](x035-delay.md#reproduction) again.
+
+```text
+(version 1)
+(rule "SMD gap"
+ (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Pad_Type == 'SMD' && B.Pad_Type == 'SMD'")
+ (constraint clearance (min 0.15mm)))
+(rule "PTH hole"
+ (condition "A.Type == 'Pad' && A.Pad_Type == 'Through-hole'")
+ (constraint hole_clearance (min 0.30mm)))
+```
+
+KiCad 10.0.9 reported zero violations and zero opens. As a negative
+control, changing the SMD, hole and mask checks to 0.23, 0.65 and
+0.25 mm produced 95, 29 and 199 violations respectively. The slot
+length review remains separate.

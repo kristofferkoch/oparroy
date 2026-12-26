@@ -96,16 +96,16 @@ on hardware or detect a false duration.
    transmitters, open both T0 breaks and keep every shunt released.
    Verify actual isolation before stimulus. Reset can close the breaks.
    Keep the programmer disarmed. Do not inject a live fault.
-2. Release WD_DEFEAT (bit 53), assert KA_CUT (bit 64) and keep
+1. Release WD_DEFEAT (bit 53), assert KA_CUT (bit 64) and keep
    POWER_ON (bit 79) high. Wait at least 3 ms after both the last
    keep-alive edge and release of defeat. Scope U50.22 at C56
    against TP8 throughout decay. Stop if the pin exceeds its rail by
    0.30 V. Keep KA_CUT asserted while clearing POWER_ON.
-3. For T1, T3, T5 or T7 disconnect the pot override and hold its PWM
+1. For T1, T3, T5 or T7 disconnect the pot override and hold its PWM
    low continuously for 6 ms before clearing that tile's enable.
    Restart the interval if either condition breaks. Keep these drives
    idle until power has been independently requalified.
-4. Start the 20 ms discharge check at actual switch shutdown.
+1. Start the 20 ms discharge check at actual switch shutdown.
    Monitor both TP8 and the guard at D21.1 on T0. On T6 monitor
    both sides of R277 including TP74. Keep VIN valid. A low rail can
    coexist with [1.93 V on the guard](x035-ac-cut.md#guard-and-rail).

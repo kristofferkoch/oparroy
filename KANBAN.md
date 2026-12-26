@@ -169,8 +169,8 @@ Reapply every release check to the X035 capture before selecting a layout.
   clear behavior during isolated-tile bring-up.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
-  Start with the [protected quote](docs/ci-quote.md#protected-1-mhz-x035-quote)
-  and [assembly review](docs/x035-dfm.md). Confirm 100 µm foil, U128
+  Use the [five-board handoff](docs/x035-dfm.md#five-board-prototype-handoff).
+  Confirm 100 µm foil, U128
   apertures, live inventory including HCS14, SW9 and probe fixture fit.
   Verify stock for the [observe pair](docs/x035-electrical.md#observe-registers)
   before committing the BOM. Reprice all 977 placements. Verify the
@@ -380,12 +380,11 @@ Reapply every release check to the X035 capture before selecting a layout.
   bring-up. Keep the AMS1117 analysis on the V003 control.
   **Blocked by:** T36, T45 · **Unblocks:** T10c
 - **T66 — Protect the cut boundary tile from stimulus.** Check
-  [tap paths](docs/instrumented-ci.md#5-boundary-node--taps-and-watchdog-defeat)
-  through cut, decay and restart. Replace the 7 mA and 12 mA
-  assumptions in the crossing declarations with verified limits.
-  Bound per-pin and aggregate injection with live ring and defeat.
-  Isolate drives or enforce the [command sequence](design/ci_boundary.py)
-  in firmware. Test conflicting commands with protection disabled and restored.
+  the [protected cut sequence](docs/x035-electrical.md#attended-cut-procedure)
+  on an isolated tile. The earlier supervisor taps are absent. Verify
+  guard discharge, PB7 margin and aggregate injection. Enforce the
+  [active-high sequence](design/x035_tps.py) in firmware before automated
+  cuts. Keep live ring and fault stimulus disabled pending qualification.
   **Blocked by:** — · **Unblocks:** T10c
 - **T68 — Check all 16 observe inputs.** *Shape: verification.*
   Verify the [Schmitt inputs](docs/x035-electrical.md#observe-registers)
