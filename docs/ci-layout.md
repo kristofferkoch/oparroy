@@ -23,8 +23,10 @@ bus labels live on Dwgs.User.
 
 On `382ed5c3b4a1` the [quote](ci-quote.md#integrated-x035-quote) has 948
 visible footprint fields. The front plot uses 0.15, 0.16, 0.20 and
-0.28 mm strokes. The rear has no printed legend.
-Check the [supplier's legend rules](https://jlcpcb.com/capabilities/Capabilities)
+0.28 mm strokes. The rear has no printed legend. These counts belong to the
+integrated comparison; recheck the [current delay candidate](x035-delay.md)
+before ordering. Check the
+[supplier's legend rules](https://jlcpcb.com/capabilities/Capabilities)
 against the final plots. Inspect polarity and pin one in the assembly
 preview, especially U39 at the 1/56 corner.
 

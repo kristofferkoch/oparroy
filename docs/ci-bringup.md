@@ -1,12 +1,17 @@
 # CI release review and first power
 
-**Hold fabrication.** Use the [protected capture](../design/x035_efuse.py)
-for power sequencing and the [programmable board](ci-program.md)
-for the debug paths. The routed PMOS boards use opposite power polarity.
-The [discrete control](x035-discrete.md#reproduction) with board hash
+**Hold fabrication.** Use the [protected 1 MHz capture](../design/x035_delay.py)
+and its [routed delay candidate](x035-delay.md) for power sequencing and scan
+review. Use the [programmable board](ci-program.md) for the debug paths. The
+routed PMOS boards use opposite power polarity. The
+[discrete control](x035-discrete.md#reproduction) with board hash
 beginning `a21231c5bcb8` lacks SW9 and the onboard programmer.
 Recheck designators, coordinates and programming paths on every spin.
 No bench result is implied. Track work in the [queue](../KANBAN.md).
+
+The delay candidate is the release baseline. Keep the earlier 595 and undamped
+594 boards as comparisons. Complete the design reviews below before ordering;
+measurements that need a populated board belong to first-article bring-up.
 
 ## Decisions before ordering
 
@@ -27,16 +32,20 @@ No bench result is implied. Track work in the [queue](../KANBAN.md).
   The [AC fixture](x035-ac-board.md#board-boundary) omits traffic bypass.
   Settle fault coverage before ordering.
 - **How do we recover from scan faults?** Check the
-  [guarded scan](x035-clear.md) with both damped trees. Close
-  same-edge hold, COMMIT, clear and slow sense input margins on final copper. Keep a means
-  to force U39 reset and independently isolate debug without a working scan.
+  [guarded 1 MHz scan](x035-delay.md) with serial delays and receiver damping.
+  Close same-edge hold, COMMIT, clear and slow sense input margins on final
+  copper. Define probe points and acceptance limits before ordering, then
+  measure them on the first article. Keep a means to force U39 reset and
+  independently isolate debug without a working scan.
 
-Before signing off, close the [rail budget](ci-supply.md#x035-dc-budget),
-U30 thermal and stability checks, oscillator review, AC link stress,
-supply cuts and [assembly review](ci-layout.md#final-pcb-markings).
-Rebuild with the selected DSL. Check return paths, pad parity, DRC,
-BOM, placements, mask, drill slots, connector fit and fixture drawings
-against one board hash. Archive the matching scan header, parts and plots.
+Before signing off, close the [rail budget](ci-supply.md#x035-dc-budget) and
+final-candidate U30 thermal model. Define regulator stability and load-step
+acceptance limits. Review the oscillator, AC link stress, supply-cut sequencing
+and [assembly outputs](ci-layout.md#final-pcb-markings). Rebuild with the
+selected DSL. Check return paths, pad parity, DRC, BOM, placements, mask, drill
+slots, connector fit and fixture drawings against one board hash. Archive the
+matching scan header, parts and plots. Measure populated temperatures,
+regulator stability and supply cuts during first-article bring-up.
 
 ## Before power
 

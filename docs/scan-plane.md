@@ -1,5 +1,10 @@
 # Scan control/observe plane — design
 
+The 595 timing and reset studies below describe the legacy control. Use the
+[protected 1 MHz delay candidate](x035-delay.md) for current scan release
+evidence. Its HC594 storage-clear behavior is in
+[the guarded scan review](x035-clear.md).
+
 ## X035 centre band
 
 For the [discrete route](x035-discrete.md#reproduction), use the adjacent

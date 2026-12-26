@@ -1,5 +1,10 @@
 # X035 scan storage clear
 
+The guard and startup architecture carry into the
+[protected 1 MHz delay candidate](x035-delay.md). The routed waveform counts
+below describe the intermediate 594 board `3b7ca5453e80`; use the delay
+candidate's 888-case study for current serial, clock and clear timing evidence.
+
 The [protected capture](../design/x035_efuse.py) replaces eleven 595s
 with [TI SN74HC594DR](../datasheets/SN74HC594/notes/facts.md).
 Disabling scan drives the stored controls low after a short delay.
