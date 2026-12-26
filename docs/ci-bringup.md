@@ -1,6 +1,6 @@
 # CI release review and first power
 
-**Hold fabrication.** Use the [active-high capture](../design/x035_tps.py)
+**Hold fabrication.** Use the [protected capture](../design/x035_efuse.py)
 for power sequencing and the [programmable board](ci-program.md)
 for the debug paths. The routed PMOS boards use opposite power polarity.
 The [discrete control](x035-discrete.md#reproduction) with board hash
@@ -15,7 +15,7 @@ No bench result is implied. Track work in the [queue](../KANBAN.md).
   enabling the programmer. Keep TP1–TP3 sense-only with the links fitted.
   The [V003 assignments](../firmware/supervisor/pins.hpp) do not apply.
 - **Can the host support startup?** Qualify
-  [direct VBUS](x035-usb.md#plug-in-current) with all tiles off.
+  [the protected inlet](x035-efuse.md) with all tiles off.
   Check the [switch defaults](../DESIGN.md#6-test-board) during plug-in,
   RUN reset, USB recovery and stale COMMIT. Measure discharge and
   backfeed before relying on power cycling for recovery.
