@@ -119,9 +119,18 @@ private:
         return bus.commit() && ready(bus);
     }
 
+    // shift completes one physical rising edge synchronously. delay_us must
+    // wait at least the requested interval, even across a timer tick.
+    // Include the final bit so a new frame or latch cannot follow too soon.
+    template <typename Bus> static bool shift(Bus& bus, bool bit) {
+        const bool sample = bus.shift(bit);
+        bus.delay_us(1U); // SRCLK <= 1 MHz with the 1k / 82 pF serial networks.
+        return sample;
+    }
+
     template <typename Bus> void shift_frame(Bus& bus) const {
         for (bool bit : frame) {
-            static_cast<void>(bus.shift(bit));
+            static_cast<void>(shift(bus, bit));
         }
     }
 
@@ -130,7 +139,7 @@ private:
         // pass reads the entire first frame, including padding and spares.
         shift_frame(bus);
         for (bool bit : frame) {
-            if (bus.shift(bit) != bit) {
+            if (shift(bus, bit) != bit) {
                 return false;
             }
         }
