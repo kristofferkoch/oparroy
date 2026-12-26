@@ -65,6 +65,8 @@ def capture(libs: KiCadLibraries) -> Circuit:
             Capacitor("100n", a="3V3", b="GND", footprint=C),
             note="X7R 10 V return transfer",
         )
+    board.cut_net("rclr_n", [board.parts["Xinhibit"].pin(8)], name="Zd_rclr_src")
+    _r(board, "Zd_rclr_src", "100", "Zd_rclr_src", "rclr_n")
     return board
 
 

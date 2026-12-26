@@ -125,6 +125,12 @@ def _check_delay(path: Path) -> None:
         "a2": 3,
     }.items():
         assert len(nets[key].loads) == count
+    clear = nets["rclr_n"]
+    # The fast, strong source case previously drew 91.6 mA. Use TI's
+    # continuous rating as a conservative screen, not a pulse rating.
+    fast = scan_delay.trial(clear, "rclr_n", 2)
+    assert fast["peak_ma"] < 35  # noqa: PLR2004
+    assert not fast["flagged"]
     links = [network for network in nets.values() if network.cap]
     assert len(links) == len(x035_delay.STAGES) + 1
     for link in links:
@@ -158,6 +164,10 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
     if delayed:
         _check_delay(path)
+        # Include all trace segments on both sides of the short via pair.
+        lead = [t for t in pcb.GetTracks() if t.GetNetname() == "Zd_rclr_src"]
+        assert lead
+        assert sum(t.GetLength() for t in lead) <= pcbnew.FromMM(3)
     _check_guard(pcb, parts)
     _check_launches(pcb, mapping)
     _check_cables(pcb)
@@ -200,6 +210,8 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
         "RED_K",
         "GREEN_A",
     } <= set(report["nets"])
+    if delayed:
+        assert "Zd_rclr_src" in report["nets"]
     assert not report["incomplete"]
     assert not report["plane_crossings"]
     _check_remote(report["transfers"])
