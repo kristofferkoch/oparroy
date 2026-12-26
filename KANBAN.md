@@ -97,7 +97,8 @@ V003 board.
   Use the [fitted orders](design/x035_ac_parts.py). Verify loaded U2 slew
   and D5/D6 junction charge against the [GW replay](docs/x035-ac-ibis.md).
   Obtain Nexperia guidance on repetitive switching peaks for both outputs.
-  Confirm land patterns, pulse ratings, D10 inrush, RN1
+  Check the [fitted parts](docs/x035-ac.md#fitted-component-review) on hardware.
+  Confirm land patterns, pulse ratings, [D10 inrush](docs/x035-ac-screen.md#cold-guard-precharge), RN1
   element order, U1/U2 thresholds, powered-off paths, steering polarity,
   TVS capacitance and residual voltage. Extract vendor limits and model
   uncertainty. Compare the two package reductions separately.

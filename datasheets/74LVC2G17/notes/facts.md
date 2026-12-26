@@ -29,3 +29,10 @@ Rev 12 §11 Table 7 lists 4 µA maximum ICC at 5.5 V with rail inputs
 and zero output load. ΔICC reaches 500 µA at VI = VCC − 0.6 V under
 the table conditions. Neither row bounds arbitrary midrail bias.
 This logic device has no SDK.
+
+## GW lead geometry
+
+[Rev. 12](../74LVC2G17-C80500-v12.pdf), Fig. 10, SOT363-2,
+dimensions in mm. Pitch e = 0.65, lead width bp = 0.15–0.30,
+span HE = 1.8–2.4 and foot length Lp = 0.26–0.46.
+This drawing specifies the package outline only.
