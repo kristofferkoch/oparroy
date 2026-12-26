@@ -86,6 +86,8 @@ def _check_cables(pcb: pcbnew.BOARD) -> None:
 
 
 def _check_board(path: Path) -> None:
+    header = Path(__file__).resolve().parents[1] / "firmware/supervisor/x035_scan.hpp"
+    assert path.with_name("x035_scan.hpp").read_bytes() == header.read_bytes()
     pcb = pcbnew.LoadBoard(str(path))
     mapping = json.loads(path.with_suffix(".json").read_text())
     x035_ac_search.verify_pads(

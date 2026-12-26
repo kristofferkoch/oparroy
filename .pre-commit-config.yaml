@@ -24,6 +24,8 @@ repos:
     - id: clang-format
       name: clang-format
       entry: clang-format -i
+      # Kept byte-identical to the board generator by test_efuse_route.
+      exclude: ^firmware/supervisor/x035_scan\.hpp$
       language: system
       types_or: [c++, c]
 
