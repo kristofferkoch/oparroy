@@ -191,3 +191,17 @@ def test_ac_buffers_use_their_own_rails() -> None:
         assert part.rule.target_pin == "5"
         assert part.rule.capacitor == f"C{index + 1}"
         assert part.rule.max_supply_vias == 0
+
+    refs.update(
+        Zd_guard="R1", Zd_buf0="U19", Zd_buf1="U20", Zd_bypass0="C21", Zd_bypass1="C22"
+    )
+    delayed = bypass._buffers(refs)  # noqa: SLF001
+    assert delayed[: len(parts)] == parts
+    assert [
+        (part.ref, part.supply, part.ground, part.rule.capacitor, part.rule.supply_net)
+        for part in delayed[len(parts) :]
+        if part.rule
+    ] == [("U19", "5", "2", "C21", "3V3"), ("U20", "5", "2", "C22", "3V3")]
+    del refs["Zd_bypass1"]
+    with pytest.raises(KeyError, match="Zd_bypass1"):
+        bypass._buffers(refs)  # noqa: SLF001

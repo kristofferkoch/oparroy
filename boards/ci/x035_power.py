@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from boards.ci import x035_thermal as thermal
-from design import x035_ac, x035_efuse
+from design import x035_ac, x035_delay, x035_efuse
 from design import x035_operating as op
 from oparroy.dsl import KiCadLibraries
 
@@ -116,11 +116,14 @@ def main() -> None:
     parser.add_argument(
         "--sweep", action="store_true", help="also vary mesh, airflow and via plating"
     )
+    parser.add_argument(
+        "--delay", action="store_true", help="use the protected 1 MHz delay capture"
+    )
     args = parser.parse_args()
     path, folder = args.board, args.output
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     libs = KiCadLibraries.from_env()
-    board = x035_efuse.capture(libs)
+    board = (x035_delay if args.delay else x035_efuse).capture(libs)
     geo, centers = _layout(path, board)
     folder.mkdir(parents=True, exist_ok=False)
     budgets = {

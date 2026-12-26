@@ -294,6 +294,13 @@ class Screen:
     mark_min: float
     spread_ns: float
     calibration_ns: float
+    fixed_threshold_ns: float
+    shift_100mv_ns: float
+
+    @property
+    def capture_reserve_ns(self) -> float:
+        """Two ticks less one for quantization, independent thresholds, fast clock."""
+        return 1e3 / (48 * 1.022) - self.calibration_ns
 
     @property
     def exceeds_output_rating(self) -> bool:
@@ -328,11 +335,56 @@ def transition(
     return crossings[0], crossings[1]
 
 
-def _edges(rows: list[list[float]], channel: int) -> dict[int, tuple[float, float]]:
+type _Samples = list[tuple[float, float]]
+_STEP_MV = 10
+_WIDTH_MV = 900
+
+
+def _falling_times(samples: _Samples) -> list[float]:
+    # Signed voltages rise as the physical input falls. Keep first crossings
+    # even when a reversal stays inside the hysteresis window.
+    times = []
+    then, prev = samples[0]
+    for t, v in samples[1:]:
+        while len(times) * _STEP_MV <= _WIDTH_MV:
+            level = (-1500 + len(times) * _STEP_MV) / 1000
+            if not prev < level <= v:
+                break
+            times.append(then + (t - then) * (level - prev) / (v - prev))
+        then, prev = t, v
+    if len(times) * _STEP_MV <= _WIDTH_MV:
+        raise ValueError("missing falling threshold")
+    return times
+
+
+def calibration_bound(first: _Samples, last: _Samples, *, shift_mv: int) -> float:
+    """Bound interval error in ns for signed falling edges and a threshold shift."""
+    if not 0 <= shift_mv <= _WIDTH_MV:
+        raise ValueError("invalid threshold shift")
+    a, b = _falling_times(first), _falling_times(last)
+    # For each bin compare its earliest crossing with the latest possible
+    # crossing on the other edge. Round shifts outward in both directions.
+    span = 1 + math.ceil(shift_mv / _STEP_MV)
+    return max(
+        y[min(i + span, len(y) - 1)] - t
+        for x, y in ((a, b), (b, a))
+        for i, t in enumerate(x[:-1])
+    )
+
+
+@dataclass(frozen=True)
+class _Link:
+    edges: dict[int, tuple[float, float]]
+    first: _Samples
+    last: _Samples
+
+
+def _edges(rows: list[list[float]], channel: int) -> _Link:
     # Discard one training byte for baseline recovery. Check the next seven,
     # the entire extended mark, sync and the payload character.
     bits = [i for i in range(10, len(_BITS)) if _BITS[i] != _BITS[i - 1]]
     edges = {}
+    training = {}
     pos = 0
     for i, bit in enumerate(bits):
         start = _START_NS + 1000 * bit
@@ -347,7 +399,9 @@ def _edges(rows: list[list[float]], channel: int) -> dict[int, tuple[float, floa
             pos += 1
         pos -= 1
         edges[bit] = transition(samples, high=high)
-    return edges
+        if bit in (14, 78):
+            training[bit] = samples
+    return _Link(edges, training[14], training[78])
 
 
 def score(rows: list[list[float]]) -> Screen:
@@ -360,7 +414,15 @@ def score(rows: list[list[float]]) -> Screen:
         raise ValueError("outside buffer operating range")
     if max(rows[0][1:3]) > 0.6:  # noqa: PLR2004
         raise ValueError("idle may retain high")
-    edges = [_edges(rows, channel) for channel in (1, 2)]
+    links = [_edges(rows, channel) for channel in (1, 2)]
+    edges = [link.edges for link in links]
+
+    def correlated(shift_mv: int) -> float:
+        return max(
+            calibration_bound(link.first, link.last, shift_mv=shift_mv)
+            for link in links
+        )
+
     delays = [delay for link in edges for pair in link.values() for delay in pair]
     drift = max(abs(a - b) for link in edges for a in link[14] for b in link[78])
     mark = min(min(row[1:3]) for row in rows if 80500 <= row[0] < 89000)  # noqa: PLR2004
@@ -375,6 +437,8 @@ def score(rows: list[list[float]]) -> Screen:
         mark,
         max(delays) - min(delays),
         drift,
+        correlated(0),
+        correlated(100),
     )
 
 
@@ -396,7 +460,9 @@ if __name__ == "__main__":
     for case in trials:
         result = score(run(board, case))
         warning = " OVER IO" if result.exceeds_output_rating else ""
-        sys.stdout.write(f"{case} {result}{warning}\n")
+        sys.stdout.write(
+            f"{case} {result}{warning} reserve {result.capture_reserve_ns:.2f} ns\n"
+        )
     for length in (0.1, 3):
         trace = run(board, Trial(length, length, supply=3.3))
         gates = [v for row in trace for v in row[1:3]]

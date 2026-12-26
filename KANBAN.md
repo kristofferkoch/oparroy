@@ -189,16 +189,16 @@ Reapply every release check to the X035 capture before selecting a layout.
 - **T60 — Close protected tile-power sequencing.** *Shape: simulation.*
   Start with the [eight-tile operating study](docs/x035-operating.md). Its
   staged 5 ms starts keep the heavy modeled rail at 3.263–3.266 V; simultaneous
-  starts remain the failing adverse control. Reconcile the final delay-board
-  loads and switch-slew assumptions. Review USB authorization, default-off
+  starts remain the failing adverse control. Bound the modeled delay-board
+  loads and switch slew against fitted parts. Review USB authorization, default-off
   startup, zero COMMIT, storage clear and stale requests. Define rail recovery,
   discharge and backfeed acceptance limits and scope triggers. Measure plug-in,
   restart, brownout and recovery on the assembled board.
   **Blocked by:** — · **Unblocks:** T10c
 - **T36 — Close the delay-board rail-current budget.** *Shape: implementation.*
   Start with the [protected operating budget](docs/x035-operating.md#current):
-  186.5 mA active and 320.4 mA heavy against the 425 mA low-limit comparison.
-  Add the delay candidate's buffers and final population. Replace planning
+  188.2 mA active and 322.1 mA heavy against the 425 mA low-limit comparison.
+  Check address-tree loading and scan activity. Replace planning
   estimates with supported bounds for each 3V3 port and state, including scan,
   programming, link activity, startup and permitted faults. Establish source
   and host limits before and after enumeration, bound cable and PCB drop, and
@@ -368,8 +368,9 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** T57, T58, T61, T80 · **Unblocks:** T56, T10c
 - **T56 — Close delay-board regulator thermal and stability margins.**
   *Shape: design review.* The [filled-copper study](docs/x035-operating.md#steady-thermal-model)
-  estimates 79 °C nominal and 90 °C reduced-cooling junction temperature for
-  the documented heavy 40 °C case on the 594 comparison board. Repeat it on
+  estimates 79.1 °C nominal and 90.4 °C reduced-cooling junction temperature for
+  the heavy 40 °C case on the delay candidate. The 55 °C limit case
+  leaves 4.1 °C with reduced cooling. Repeat it on
   the selected delay PCB with the approved rail budget. Confirm stackup,
   ambient, cooling, effective capacitance and input headroom. Demonstrate
   estimated margin below 125 °C and define load-step acceptance limits before
