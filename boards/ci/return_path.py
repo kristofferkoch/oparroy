@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import combinations, pairwise
 
 import pcbnew
 
@@ -92,17 +93,41 @@ def _transitions(tracks: list[pcbnew.PCB_TRACK]) -> dict[_Point, pcbnew.PCB_VIA]
     }
 
 
-def _escape_masks(tracks: list[pcbnew.PCB_TRACK]) -> _Masks:
-    """Follow connected straight escape segments inside the same antipad."""
-    links: dict[tuple[int, _Point], list[_Point]] = {}
+def _escape_links(
+    tracks: list[pcbnew.PCB_TRACK],
+) -> dict[tuple[int, _Point], list[_Point]]:
+    """Split straight centerlines virtually at exact same-layer, same-net tees."""
+    groups: dict[tuple[int, str], list[tuple[_Point, _Point]]] = defaultdict(list)
     for track in tracks:
         if isinstance(track, (pcbnew.PCB_VIA, pcbnew.PCB_ARC)):
             continue
         start, end = track.GetStart(), track.GetEnd()
-        a = track.GetNetname(), start.x, start.y
-        b = track.GetNetname(), end.x, end.y
-        links.setdefault((track.GetLayer(), a), []).append(b)
-        links.setdefault((track.GetLayer(), b), []).append(a)
+        net = track.GetNetname()
+        groups[track.GetLayer(), net].append(
+            ((net, start.x, start.y), (net, end.x, end.y))
+        )
+
+    links: dict[tuple[int, _Point], list[_Point]] = defaultdict(list)
+    for (layer, _), segments in groups.items():
+        ends = {point for pair in segments for point in pair}
+        for a, b in segments:
+            lo, hi = sorted((a, b))
+            dx, dy = hi[1] - lo[1], hi[2] - lo[2]
+            # Lexicographic order is monotone along a line, including verticals.
+            chain = sorted(
+                pt
+                for pt in ends
+                if lo <= pt <= hi and (pt[1] - lo[1]) * dy == (pt[2] - lo[2]) * dx
+            )
+            for start_pt, end_pt in pairwise(chain):
+                links[layer, start_pt].append(end_pt)
+                links[layer, end_pt].append(start_pt)
+    return links
+
+
+def _escape_masks(tracks: list[pcbnew.PCB_TRACK]) -> _Masks:
+    """Follow connected straight escape segments inside the same antipad."""
+    links = _escape_links(tracks)
     masks: _Masks = {}
     for key, via in _transitions(tracks).items():
         for layer in _PLANES:

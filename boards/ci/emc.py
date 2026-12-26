@@ -97,30 +97,33 @@ def screen(board: pcbnew.BOARD, rules: LayoutRules) -> ReturnReport:
     return _screen(board, nets, capacitors)
 
 
-def _launch_nets() -> set[str]:
+def _local_nets(prefix: str) -> set[str]:
     return {
-        f"{unit}/AC/drive_{side}"
+        f"{unit}/AC/{prefix}_{side}"
         for unit in ("SUP", *(f"T{i}" for i in range(8)))
         for side in "ab"
     }
 
 
-def _contact_nets(board: pcbnew.BOARD) -> set[str]:
-    """Follow the 150 ohm launches up to each cable or break switch."""
-    launches = _launch_nets()
+def _contact_nets(board: pcbnew.BOARD, *, receive: bool = False) -> set[str]:
+    """Follow the series resistors to cable contacts on either side of breaks."""
+    sources = _local_nets("plate" if receive else "drive")
+    value, local, contact = ("470", "2", "1") if receive else ("150", "1", "2")
     contacts = {}
     for fp in board.GetFootprints():
-        if fp.GetValue() == "150":
-            source = fp.FindPadByNumber("1").GetNetname()
-            if source in launches:
-                contacts[source] = fp.FindPadByNumber("2").GetNetname()
+        if fp.GetValue() == value:
+            source = fp.FindPadByNumber(local).GetNetname()
+            if source in sources:
+                contacts[source] = fp.FindPadByNumber(contact).GetNetname()
     nets = set(contacts.values())
-    if len(nets) != len(launches) or "" in nets:
+    if len(nets) != len(sources) or "" in nets:
         raise ValueError("missing or shared AC contacts")
     return nets
 
 
-def screen_x035(board: pcbnew.BOARD, *, contacts_only: bool = False) -> ReturnReport:
+def screen_x035(
+    board: pcbnew.BOARD, *, contacts_only: bool = False, cables_only: bool = False
+) -> ReturnReport:
     """Include branch clocks and debug links, even when an endpoint is missing."""
     nets = set(X035_SCAN_NETS | SUPERVISOR_NETS | ADC_NETS)
     branches = {
@@ -135,7 +138,7 @@ def screen_x035(board: pcbnew.BOARD, *, contacts_only: bool = False) -> ReturnRe
             name for i in range(8) for name in (f"T{i}/RESET_ASSERT", f"T{i}_reset")
         )
     if board.FindNet("FUSED_5V"):
-        nets.update(_launch_nets())
+        nets.update(_local_nets("drive"))
         nets.update(
             {
                 "EN_IN",
@@ -181,7 +184,11 @@ def screen_x035(board: pcbnew.BOARD, *, contacts_only: bool = False) -> ReturnRe
         and fp.GetValue() == "100n"
         and not fp.IsDNP()
     }
-    return _screen(board, _contact_nets(board) if contacts_only else nets, capacitors)
+    if contacts_only or cables_only:
+        nets = _contact_nets(board)
+        if cables_only:
+            nets.update(_contact_nets(board, receive=True))
+    return _screen(board, nets, capacitors)
 
 
 def _screen(board: pcbnew.BOARD, nets: set[str], capacitors: set[str]) -> ReturnReport:
@@ -210,7 +217,13 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--x035", type=Path, required=True, metavar="BOARD")
-    parser.add_argument(
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--cables-only",
+        action="store_true",
+        help="screen both transmit and receive contacts, including break switches",
+    )
+    scope.add_argument(
         "--contacts-only",
         action="store_true",
         help="screen resistor outputs separately",
@@ -218,7 +231,11 @@ def main() -> int:
     args = parser.parse_args()
     path = args.x035
     raw = path.read_bytes()
-    report = screen_x035(pcbnew.LoadBoard(str(path)), contacts_only=args.contacts_only)
+    report = screen_x035(
+        pcbnew.LoadBoard(str(path)),
+        contacts_only=args.contacts_only,
+        cables_only=args.cables_only,
+    )
     if path.read_bytes() != raw:
         raise ValueError("board changed during return review")
     result = {"board_sha256": hashlib.sha256(raw).hexdigest(), **report}
