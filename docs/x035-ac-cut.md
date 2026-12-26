@@ -25,15 +25,15 @@ model [active discharge](x035-switch.md) at 24 Ω. Start cold with
 both inputs static high. For the hot case disconnect the supply at
 2 µs and turn on discharge while traffic continues.
 
-| Case | Guard at end | Rail at end | Minimum U1 gate |
-| --- | ---: | ---: | ---: |
-| Static high | 0 V | 0 V | 0 V |
-| One lane switching | 1.470 V | <1 µV | −0.332 V |
-| Both switching | 1.929 V | <1 µV | −0.335 V |
-| Both with 20 pF probes | 1.922 V | <1 µV | −0.331 V |
-| Hot cut | 1.960 V | 303 mV | −0.243 V |
-| D10 shorted | 43 mV | 43 mV | −0.340 V |
-| D10 shorted, 250 Ω discharge, 1 ms | 151 mV | 151 mV | −0.340 V |
+| Case                               | Guard at end | Rail at end | Minimum U1 gate |
+| ---------------------------------- | -----------: | ----------: | --------------: |
+| Static high                        |          0 V |         0 V |             0 V |
+| One lane switching                 |      1.470 V |      \<1 µV |        −0.332 V |
+| Both switching                     |      1.929 V |      \<1 µV |        −0.335 V |
+| Both with 20 pF probes             |      1.922 V |      \<1 µV |        −0.331 V |
+| Hot cut                            |      1.960 V |      303 mV |        −0.243 V |
+| D10 shorted                        |        43 mV |       43 mV |        −0.340 V |
+| D10 shorted, 250 Ω discharge, 1 ms |       151 mV |      151 mV |        −0.340 V |
 
 The coupling capacitors block steady DC but repeated edges pump the
 shared guard through D7 and D8. D10 normally blocks that path into VDD.
@@ -56,11 +56,11 @@ resistance. Start each case at its own DC operating point. This
 sensitivity test extends the [older contact study](x035-contacts.md)
 to the AC circuit. It omits contact bounce and the second feed.
 
-| Return | Ground above source | Rail above local ground | Minimum U1 gate |
-| --- | ---: | ---: | ---: |
-| 0.642 Ω | 0.007 V | 3.386 V | 0.194 V |
-| 100 Ω | 0.817 V | 2.577 V | −0.144 V |
-| 1 GΩ | 3.398 V | 0.001 V | −0.332 V |
+| Return  | Ground above source | Rail above local ground | Minimum U1 gate |
+| ------- | ------------------: | ----------------------: | --------------: |
+| 0.642 Ω |             0.007 V |                 3.386 V |         0.194 V |
+| 100 Ω   |             0.817 V |                 2.577 V |        −0.144 V |
+| 1 GΩ    |             3.398 V |                 0.001 V |        −0.332 V |
 
 The negative excursions fall outside the [recommended input range](../datasheets/74LVC2G17/notes/facts.md).
 They give no damage prediction. The model omits internal clamps,

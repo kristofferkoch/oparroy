@@ -82,12 +82,12 @@ does not predict a missed capture.
 
 | Cable | Probe pF/contact | Independent ns | Reserve ns | Fixed threshold ns | ≤100 mV shift ns |
 | ----- | ---------------: | -------------: | ---------: | -----------------: | ---------------: |
-| 2 cm  | 0                | 20.60          | −0.22      | 0.79               | 4.19             |
-| 5 cm  | 0                | 20.64          | −0.26      | 0.78               | 4.19             |
-| 10 cm | 0                | 20.72          | −0.34      | 0.78               | 4.22             |
-| 3 m   | 0                | 32.94          | −12.55     | 1.36               | 6.49             |
-| 3 m   | 20               | 39.51          | −19.13     | 2.12               | 8.06             |
-| 3 m   | 50               | 48.04          | −27.65     | 4.06               | 13.14            |
+| 2 cm  |                0 |          20.60 |      −0.22 |               0.79 |             4.19 |
+| 5 cm  |                0 |          20.64 |      −0.26 |               0.78 |             4.19 |
+| 10 cm |                0 |          20.72 |      −0.34 |               0.78 |             4.22 |
+| 3 m   |                0 |          32.94 |     −12.55 |               1.36 |             6.49 |
+| 3 m   |               20 |          39.51 |     −19.13 |               2.12 |             8.06 |
+| 3 m   |               50 |          48.04 |     −27.65 |               4.06 |            13.14 |
 
 This ngspice 47 replay uses equal cable lengths. Its interval bounds
 differ by up to 0.18 ns from the fixture runs below. The last two columns
