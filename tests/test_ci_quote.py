@@ -13,10 +13,13 @@ pytest.importorskip("pcbnew")
 
 import pcbnew
 
+from design import x035_ac, x035_ac_parts, x035_delay, x035_delay_parts
 from design.ci_quote import BOARD, _assembly, _plots, quote, source_for
+from oparroy.dsl import KiCadLibraries
 
 _PLACEMENTS = 546
 _LINES = 39
+_LAUNCH_DIODES = 18
 _FAB_FILES = 13
 
 
@@ -179,3 +182,19 @@ def _check_split_flashes(plot: bytes) -> None:
     for x in (83175000, 84825000):
         for y in (145725000, 146275000):
             assert f"X{x}Y-{y}D03*".encode() in plot
+
+
+def test_protected_population(kicad_libs: KiCadLibraries) -> None:
+    board = x035_delay.capture(kicad_libs)
+    ac = x035_ac_parts.fitted(x035_ac.capture(kicad_libs))
+    orders = x035_delay_parts.overrides(board, ac)
+    assert sum(p.lcsc == "C77298" for p in orders.values()) == _LAUNCH_DIODES
+    assert orders["SUP/AC/D5"].value == "BAS70-04"
+    assert orders["SUP/AC/D7"].value == "BAT54S"
+    assert orders["RovLo"].lcsc == "C2076118"
+    assert orders["Ztime"].lcsc == "C1636"
+    for bank in ("north", "middle", "south"):
+        assert orders["Zd_source_" + bank].lcsc == "C25118"
+    board.parts["SUP/AC/D6"].value = "BAT54S"
+    with pytest.raises(ValueError, match="SUP/AC/D6"):
+        x035_delay_parts.overrides(board, ac)
