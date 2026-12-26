@@ -1,6 +1,6 @@
 # CI release review and first power
 
-**Hold fabrication.** Use the [protected 1 MHz capture](../design/x035_delay.py)
+**Hold fabrication pending order review.** Use the [protected 1 MHz capture](../design/x035_delay.py)
 and its [routed delay candidate](x035-delay.md) for power sequencing and scan
 review. Use the [programmable board](ci-program.md) for the debug paths. The
 routed PMOS boards use opposite power polarity. The
@@ -15,6 +15,20 @@ measurements that need a populated board belong to first-article bring-up.
 
 Use the [electrical review](x035-electrical.md) for the protected 47 Ω
 assembly, including the current debug links and off-rail checks.
+
+## Schmitt prototype disposition
+
+For board `d0fc718aa79a`, retain the copper for an attended, isolated
+first article. The [assembly handoff](x035-dfm.md#five-board-prototype-handoff)
+lists the remaining supplier decisions. Review the cart and previews before
+authorizing fabrication. Keep the hand-fit items separate.
+
+Use [controlled startup](x035-operating.md#attended-prototype-decision)
+and the [cut procedure](x035-electrical.md#attended-cut-procedure).
+Check one tile first. Keep the ADC idle and exclude live fault injection.
+Verify [return paths and oscillator startup](ci-layout.md#protected-delay-board)
+under load before increasing traffic. Retain the SEG7 links for ordinary
+operation. Leave AC tuning and traffic bypass experiments for the bench.
 
 ## Decisions before ordering
 
