@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+from itertools import product
 from typing import TYPE_CHECKING
 
 import pytest
 
 pytest.importorskip("pcbnew")
 from design.ci_restart import capacitance
+from design.x035_clear_sim import logic
 from design.x035_efuse import capture
 from design.x035_efuse_sim import deck, simulate
 from oparroy.dsl import KiCadLibraries, annotate, raise_on_errors, solve
@@ -59,7 +61,7 @@ def test_inlet(board: Circuit, kicad_libs: KiCadLibraries) -> None:
     assert board.parts["PWR/U1"].pin(3).net is board.nets["FUSED_5V"]
     assert capacitance(board, "5V") == pytest.approx(1e-6)
     assert capacitance(board, "FUSED_5V") == pytest.approx(10e-6)
-    assert capacitance(board, "3V3") == pytest.approx(39.3e-6)
+    assert capacitance(board, "3V3") == pytest.approx(39.8e-6)
     assert board.parts["Dpower"].pin(1).net is board.nets["GND"]
     assert board.parts["Dfault"].pin(1).net is board.nets["RED_K"]
 
@@ -129,14 +131,26 @@ def test_weak_source_drops_before_latch(board: Circuit) -> None:
     assert row["before_unplug_v"] > 3.2
 
 
+def test_clear_logic_load(board: Circuit, monkeypatch: pytest.MonkeyPatch) -> None:
+    from design.x035_usb import budget, inventory  # noqa: PLC0415
+
+    counts = inventory(board)
+    assert counts["74HC594"] == 11
+    assert counts["74LVC1G3157"] == 83
+    assert sum(budget(counts, "write").values()) == pytest.approx(76.827, abs=0.001)
+    monkeypatch.setattr(board.parts["Zguard"], "dnp", True)
+    with pytest.raises(ValueError, match="inventory"):
+        inventory(board)
+
+
 def test_operating_budget_and_staging(board: Circuit) -> None:
     from design import x035_operating as op  # noqa: PLC0415
 
     active = op.budget(board, heavy=False)
     heavy = op.budget(board, heavy=True)
     assert len(active.tiles_ma) == 8
-    assert active.fused_ma == pytest.approx(186.32, abs=0.01)
-    assert heavy.fused_ma == pytest.approx(320.23, abs=0.01)
+    assert active.fused_ma == pytest.approx(186.47, abs=0.01)
+    assert heavy.fused_ma == pytest.approx(320.38, abs=0.01)
     assert heavy.fused_ma < op.LIMIT_MA
     assert min(heavy.tiles_ma) > max(active.tiles_ma)
     assert op.SPACING_MS == 5
@@ -149,3 +163,59 @@ def test_operating_budget_and_staging(board: Circuit) -> None:
     assert together["floor_v"] < 3.2
     assert together["peak_a"] == pytest.approx(0.425, abs=0.001)
     assert together["flag_v"] > 2
+
+
+def test_storage_clear(board: Circuit) -> None:
+    """Check physical gate pin numbers independently of the behavioral model."""
+
+    def nets(ref: str) -> dict[int, str]:
+        return {
+            int(pin.number): pin.net.name for pin in board.parts[ref].pins if pin.net
+        }
+
+    inv, gate = nets("Xinhibit"), nets("Zguard")
+    assert inv[7] == gate[7] == "GND"
+    assert inv[14] == gate[14] == "3V3"
+    assert inv[9] == "clear_delay"
+    assert inv[8] == "rclr_n"
+    assert inv[10] == "disable_buf"
+    assert gate[6] == nets("Y5")[1] == "commit_src"
+    assert nets("SUP/U1")[32] == "commit_raw"
+    assert nets("SUP/U1")[34] == "oe_n"
+    assert nets("SUP/U1")[13] == "prog_request"
+    assert set(nets("PLANE/R_OE").values()) == {"oe_n", "3V3"}
+    assert set(nets("Xidle").values()) == {"prog_request", "GND"}
+    assert nets("TPwatchOE")[1] == "rclr_n"
+    for ref, value, a, b in (
+        ("Ztime", "1n", "clear_delay", "GND"),
+        ("Zdelay", "1k", "disable_buf", "clear_delay"),
+        ("Xenable", "100", "prog_grant", "sdi_enable"),
+        ("Zdec", "100n", "3V3", "GND"),
+        ("Xbypass", "100n", "3V3", "GND"),
+    ):
+        assert board.parts[ref].value == value
+        assert nets(ref) == {1: a, 2: b}
+    stages = [nets(ref) for ref, part in board.parts.items() if part.value == "74HC594"]
+    assert len(stages) == 11
+    for stage in stages:
+        assert stage[13] == "rclr_n"
+        assert stage[10] == stage[16] == "3V3"
+        assert stage[12].startswith("commit_")
+    for disable, delay, req, raw in product((False, True), repeat=4):
+        v = {
+            "oe_n": disable,
+            "clear_delay": delay,
+            "prog_request": req,
+            "commit_raw": raw,
+        }
+        for a, y in ((1, 2), (3, 4), (9, 8), (13, 12), (11, 10)):
+            v[inv[y]] = not v[inv[a]]
+        v[gate[3]] = v[gate[1]] and v[gate[2]]
+        v[inv[6]] = not v[inv[5]]
+        for a, b, y in ((4, 5, 6), (12, 13, 11), (9, 10, 8)):
+            v[gate[y]] = v[gate[a]] and v[gate[b]]
+        assert v["disable_buf"] == disable
+        assert v["rclr_n"] != delay
+        assert (v["commit_src"], v["prog_grant"]) == logic(
+            permit=not disable, released=not delay, request=req, raw=raw
+        )
