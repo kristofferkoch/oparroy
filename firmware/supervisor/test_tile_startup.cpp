@@ -1,9 +1,12 @@
+#include "../lib/array.hpp"
 #include "../lib/test.hpp"
 #include "tile_startup.hpp"
 
+#include <cstdint>
+
 namespace {
 using supervisor::StartupStatus;
-struct Scan {
+struct ScanState {
     lib::Array<bool, 104> bits{};
     lib::Array<uint32_t, 9> edges{};
     unsigned cursor{};
@@ -14,10 +17,13 @@ struct Scan {
     bool corrupt{};
     bool reject{};
     bool unplug{};
-    bool usb_authorized() const {
+};
+
+struct Scan : ScanState {
+    [[nodiscard]] bool usb_authorized() const {
         return authorized;
     }
-    bool outputs_enabled() const {
+    [[nodiscard]] bool outputs_enabled() const {
         return enabled;
     }
     void disable_outputs() {
@@ -26,7 +32,7 @@ struct Scan {
     void enable_outputs() {
         enabled = true;
     }
-    uint32_t now_us() const {
+    [[nodiscard]] uint32_t now_us() const {
         return timer;
     }
     bool shift(bool bit) {
@@ -58,6 +64,19 @@ struct Scan {
         return true;
     }
 };
+
+void check_intervals(supervisor::TileStartup& startup, Scan& bus) {
+    for (unsigned i = 2; i <= 8; ++i) {
+        bus.timer += 4999U;
+        EXPECT(startup.poll(bus) == StartupStatus::Starting);
+        EXPECT(bus.commits == i);
+        bus.timer += (i == 4 ? 50000U : 1U);
+        const auto expected = i == 8 ? StartupStatus::Running : StartupStatus::Starting;
+        EXPECT(startup.poll(bus) == expected);
+        EXPECT(bus.commits == i + 1);
+        EXPECT(bus.edges[i] - bus.edges[i - 1] >= 5000U);
+    }
+}
 } // namespace
 
 TEST_CASE(startup_spaces_real_edges_across_wrap_and_missed_polls) {
@@ -70,16 +89,7 @@ TEST_CASE(startup_spaces_real_edges_across_wrap_and_missed_polls) {
     bus.timer = 0xfffff800U;
     EXPECT(startup.poll(bus) == StartupStatus::Starting);
     EXPECT(bus.commits == 2);
-    for (unsigned i = 2; i <= 8; ++i) {
-        bus.timer += 4999U;
-        EXPECT(startup.poll(bus) == StartupStatus::Starting);
-        EXPECT(bus.commits == i);
-        bus.timer += (i == 4 ? 50000U : 1U);
-        const auto expected = i == 8 ? StartupStatus::Running : StartupStatus::Starting;
-        EXPECT(startup.poll(bus) == expected);
-        EXPECT(bus.commits == i + 1);
-        EXPECT(bus.edges[i] - bus.edges[i - 1] >= 5000U);
-    }
+    check_intervals(startup, bus);
     EXPECT(startup.poll(bus) == StartupStatus::Running);
     EXPECT(bus.commits == 9);
     bus.authorized = false;
