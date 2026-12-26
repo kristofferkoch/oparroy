@@ -5,14 +5,65 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 pcbnew = pytest.importorskip("pcbnew")
-from boards.ci import emc, x035_ac_search, x035_efuse_route  # noqa: E402
+from boards.ci import (  # noqa: E402
+    emc,
+    x035_ac_layout,
+    x035_ac_search,
+    x035_efuse_route,
+)
 from design import x035_efuse  # noqa: E402
 from oparroy.dsl import KiCadLibraries  # noqa: E402
+
+
+def test_launch_limits() -> None:
+    good = x035_ac_layout.Launch(
+        "T0/AC/drive_a",
+        (),
+        clamp_after=True,
+        span_mm=3,
+        track_mm=5,
+        vias=0,
+        front_only=True,
+    )
+    assert not good.violations(2)
+    for bad in (
+        replace(good, local_pads=("T0/TPA3.1",)),
+        replace(good, clamp_after=False),
+        replace(good, span_mm=3.001),
+        replace(good, track_mm=5.001),
+        replace(good, track_mm=0),
+        replace(good, vias=1),
+        replace(good, front_only=False),
+    ):
+        assert bad.violations(2), bad
+    for load in (None, 0, -1, 2.001, float("nan"), True):
+        assert good.violations(load), load
+
+
+def _check_launches(pcb: pcbnew.BOARD, mapping: dict[str, str]) -> None:
+    launches = x035_ac_layout.measure(pcb, mapping)
+    assert len(launches) == 18  # noqa: PLR2004
+    for row in launches:
+        # Bound the routed control until the resistor-first ECO replaces it.
+        root, side = row.net.rsplit("/", 1)
+        a = side == "drive_a"
+        old_pad = f"{root}/D{6 if a else 5}.3"
+        assert row.local_pads == (old_pad,), row
+        assert not row.clamp_after, row
+        assert row.span_mm <= (5.42 if a else 3.45), row
+        assert 0 < row.track_mm <= (12.61 if a else 13.60), row
+        if row.net == "SUP/AC/drive_a":
+            assert row.vias <= 3, row  # noqa: PLR2004
+        else:
+            assert row.front_only, row
+            assert not row.vias, row
+        assert row.violations(2), row
 
 
 def _check_board(path: Path) -> None:
@@ -22,6 +73,7 @@ def _check_board(path: Path) -> None:
         pcb, mapping, x035_efuse.capture(KiCadLibraries.from_env())
     )
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
+    _check_launches(pcb, mapping)
     labels = {
         item.GetText(): item.GetPosition()
         for item in pcb.GetDrawings()

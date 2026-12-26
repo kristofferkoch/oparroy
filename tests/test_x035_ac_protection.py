@@ -34,3 +34,11 @@ def test_resistor_isolation(kicad_libs: KiCadLibraries) -> None:
         after, protected = fault(board, moved, positive=positive)
         assert after > before
         assert abs(protected) < abs(pin)
+
+
+def test_bas70_layout_budget(kicad_libs: KiCadLibraries) -> None:
+    board = capture(kicad_libs)
+    candidate = replace(PARTS["BAS70-04"], cable_side=True, pad_pf=2)
+    limit_ma = 50
+    assert edge(board, candidate, 0.1, step_ps=2, ramp_ps=250) < limit_ma
+    assert edge(board, replace(candidate, pad_pf=5), 0.1) > limit_ma
