@@ -68,15 +68,15 @@ Observe at 110 ms and again at 150 ms. Disconnect at 155 ms for 100 ms.
 The model recovers to 3.293 V after reconnection. Measure the actual
 off interval with all external probes attached.
 
-| Stimulus | Response |
-| --- | --- |
-| 7 Ω across protected 5 V | 500 mA limit, 2.39 V on 3V3, red on. Recovers when unloaded. |
-| 50 mΩ across protected 5 V | Thermal latch, rail down, red stays on at 0.66 mA after fault removal. |
-| Same short, 100 mA source | VBUS drops to 3.45 V. UVLO interrupts the ramp. No sustained red or latch. |
-| Forced +140 K | Thermal latch until USB removal. |
-| 5.65 V surge | Both LEDs dark. Returning to 5 V holds off. Returning to 4.5 V restarts. |
-| 3.3 V brownout | Opens, then restarts at 5 V. |
-| 5.2 V applied downstream via 0.5 Ω | Reverse path blocked in the model, both indicators on. |
+| Stimulus                           | Response                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| 7 Ω across protected 5 V           | 500 mA limit, 2.39 V on 3V3, red on. Recovers when unloaded.               |
+| 50 mΩ across protected 5 V         | Thermal latch, rail down, red stays on at 0.66 mA after fault removal.     |
+| Same short, 100 mA source          | VBUS drops to 3.45 V. UVLO interrupts the ramp. No sustained red or latch. |
+| Forced +140 K                      | Thermal latch until USB removal.                                           |
+| 5.65 V surge                       | Both LEDs dark. Returning to 5 V holds off. Returning to 4.5 V restarts.   |
+| 3.3 V brownout                     | Opens, then restarts at 5 V.                                               |
+| 5.2 V applied downstream via 0.5 Ω | Reverse path blocked in the model, both indicators on.                     |
 
 ## Assembly review
 
