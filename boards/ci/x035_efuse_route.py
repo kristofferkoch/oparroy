@@ -96,6 +96,15 @@ def legend(path: Path) -> None:
         ("PWR/Rcc1", 9.35, 94.52),
     ):
         board.FindFootprintByReference(refs[key]).Reference().SetPosition(mm(x, y))
+    # Vertical packages need horizontal references outside the cathode marks.
+    for key, x, y in (("Dpower", 6.95, 91.05), ("Dfault", 2.45, 95.42)):
+        led = board.FindFootprintByReference(refs[key])
+        if led.GetOrientationDegrees() == 90:  # noqa: PLR2004
+            field = led.Reference()
+            field.SetTextAngle(pcbnew.EDA_ANGLE(0, pcbnew.DEGREES_T))
+            field.SetTextSize(mm(0.8, 0.8))
+            field.SetTextThickness(pcbnew.FromMM(0.11))
+            field.SetPosition(mm(x, y))
     for key, name in (("Dpower", "POWER"), ("Dfault", "FAULT")):
         label = pcbnew.PCB_TEXT(board)
         label.SetLayer(pcbnew.F_SilkS)

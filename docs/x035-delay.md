@@ -37,6 +37,30 @@ complete the edge before returning and implement a minimum-duration
 delay. Verify SRCLK and the address settling interval before granting
 programming access on hardware. The repository has a host test double.
 
+## LED polarity
+
+View the front of the board with USB on the left. **All 34 cathodes
+face the bottom edge.** Pin 1 sits below pin 2. Check the cathode bar
+in the assembly preview for the two 0603 inlet indicators and the 32
+1206 tile indicators. Verify each package against its reel orientation.
+
+Keep the LED centres, tile identities, scan order and parallel control
+assignments fixed. Either common vertical orientation rotates 16 tile
+LEDs and both inlet LEDs. Cathodes down keep the upper row's power,
+work and upstream link indicators facing the same way as before. Reroute the
+affected LED feeds and ground escapes. Shift the T4 and T7 watchdog
+sense segments by 0.3 mm to clear the ground vias. The
+[board test](../tests/test_x035_efuse_route.py) reads both pad
+positions after replay.
+
+On replay `68676bc82e9d`, KiCad 10.0.9 reports zero violations and
+zero opens. The position export has 34 front LEDs at 90°. Relative
+to the mixed-orientation SEG7 layout, cleanup retains ten more vias
+and 58.9 mm more track before ground stitching. All extracted scan
+trees match. The 36 cable nets have no gaps or unscored transitions.
+The sampled maximum is 4.45 Ω. Review the 111 distance flags against
+a justified [return budget](x035-efuse.md#cable-return-impedance).
+
 ## SEG7 isolation
 
 Fit two front 0603 links, 0 Ω C21189. R435 connects T6 TX (TP83)

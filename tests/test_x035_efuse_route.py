@@ -151,6 +151,17 @@ def _check_delay(path: Path) -> None:
         )
 
 
+def _check_leds(pcb: pcbnew.BOARD) -> None:
+    leds = [fp for fp in pcb.GetFootprints() if fp.GetReference().startswith("LED")]
+    assert len(leds) == 34  # noqa: PLR2004
+    for led in leds:
+        assert led.GetLayer() == pcbnew.F_Cu
+        cathode = led.FindPadByNumber("1").GetPosition()
+        anode = led.FindPadByNumber("2").GetPosition()
+        assert cathode.x == anode.x, led.GetReference()
+        assert cathode.y > anode.y, led.GetReference()
+
+
 def _check_board(path: Path, *, delayed: bool = False) -> None:
     header = Path(__file__).resolve().parents[1] / "firmware/supervisor/x035_scan.hpp"
     expected = header.read_bytes()
@@ -165,6 +176,7 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
     x035_ac_search.verify_pads(pcb, mapping, capture(KiCadLibraries.from_env()))
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
     if delayed:
+        _check_leds(pcb)
         _check_delay(path)
         # Include all trace segments on both sides of the short via pair.
         lead = [t for t in pcb.GetTracks() if t.GetNetname() == "Zd_rclr_src"]
