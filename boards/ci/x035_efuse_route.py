@@ -84,6 +84,11 @@ def legend(path: Path) -> None:
     board = pcbnew.LoadBoard(str(path))
     refs = {v: k for k, v in json.loads(path.with_suffix(".json").read_text()).items()}
     mm = pcbnew.VECTOR2I_MM
+    if "Zd_return0" in refs:
+        # Keep the added bypass reference clear of the scratch field.
+        board.FindFootprintByReference(refs["Zd_return0"]).Reference().SetPosition(
+            mm(186, 115.55)
+        )
     for key, x, y in (
         ("Dpower", 2.45, 91.1),
         ("Dfault", 2.45, 94.95),

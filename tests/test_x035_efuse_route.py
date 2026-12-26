@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 from dataclasses import replace
@@ -13,11 +14,13 @@ import pytest
 pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import (  # noqa: E402
     emc,
+    scan_delay,
     x035_ac_layout,
     x035_ac_search,
+    x035_delay_route,
     x035_efuse_route,
 )
-from design import x035_efuse  # noqa: E402
+from design import x035_delay, x035_efuse  # noqa: E402
 from oparroy.dsl import KiCadLibraries  # noqa: E402
 
 
@@ -108,15 +111,53 @@ def _check_guard(pcb: pcbnew.BOARD, parts: dict[str, pcbnew.FOOTPRINT]) -> None:
         assert sum(track.GetLength() for track in tracks) <= pcbnew.FromMM(budget)
 
 
-def _check_board(path: Path) -> None:
+def _check_delay(path: Path) -> None:
+    nets = scan_delay.extract(path)
+    for key, count in {
+        "srclk": 13,
+        "commit": 13,
+        "rclr_n": 12,
+        "north": 7,
+        "south": 5,
+        "middle": 6,
+        "a0": 2,
+        "a1": 1,
+        "a2": 3,
+    }.items():
+        assert len(nets[key].loads) == count
+    links = [network for network in nets.values() if network.cap]
+    assert len(links) == len(x035_delay.STAGES) + 1
+    for link in links:
+        tree = link.route.tree
+        assert tree
+        ((series, ohms),) = tree.series
+        assert ohms == 1000  # noqa: PLR2004
+        (receiver,) = link.loads
+        anchors = tree.anchors
+        # Bound the terminal distances independently of the total link span.
+        assert math.dist(
+            anchors[link.route.driver][:2], anchors[series + ".1"][:2]
+        ) <= pcbnew.FromMM(3)
+        assert math.dist(anchors[link.cap][:2], anchors[receiver][:2]) <= pcbnew.FromMM(
+            5
+        )
+
+
+def _check_board(path: Path, *, delayed: bool = False) -> None:
     header = Path(__file__).resolve().parents[1] / "firmware/supervisor/x035_scan.hpp"
-    assert path.with_name("x035_scan.hpp").read_bytes() == header.read_bytes()
+    expected = header.read_bytes()
+    if delayed:
+        expected = expected.replace(
+            b"boards.ci.x035_efuse_route", b"boards.ci.x035_delay_route"
+        )
+    assert path.with_name("x035_scan.hpp").read_bytes() == expected
     pcb = pcbnew.LoadBoard(str(path))
     mapping = json.loads(path.with_suffix(".json").read_text())
-    x035_ac_search.verify_pads(
-        pcb, mapping, x035_efuse.capture(KiCadLibraries.from_env())
-    )
+    capture = x035_delay.capture if delayed else x035_efuse.capture
+    x035_ac_search.verify_pads(pcb, mapping, capture(KiCadLibraries.from_env()))
     parts = {mapping[f.GetReference()]: f for f in pcb.GetFootprints()}
+    if delayed:
+        _check_delay(path)
     _check_guard(pcb, parts)
     _check_launches(pcb, mapping)
     _check_cables(pcb)
@@ -232,9 +273,11 @@ def test_reset_waiver() -> None:
         _check_remote([row, row])
 
 
-def test_efuse_route(tmp_path: Path) -> None:
-    path = x035_efuse_route.generate(tmp_path)
-    _check_board(path)
+@pytest.mark.parametrize("delayed", [False, True])
+def test_efuse_route(tmp_path: Path, *, delayed: bool) -> None:
+    generate = x035_delay_route.generate if delayed else x035_efuse_route.generate
+    path = generate(tmp_path)
+    _check_board(path, delayed=delayed)
     cli = shutil.which("kicad-cli")
     assert cli
     report = tmp_path / "drc.json"
