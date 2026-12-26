@@ -1,5 +1,8 @@
 # PicoDVI as a scan driver cross-check
 
+The routed boards below are comparison candidates. Use the
+[protected 1 MHz delay candidate](x035-delay.md) for current release review.
+
 Keep the centre-fed tree and two source resistor options for bench trials.
 The [previous sweep](scan-pairs.md) favours 82 Ω on SRCLK and 91 Ω on
 COMMIT when it includes slow commands. PicoDVI gives no support for

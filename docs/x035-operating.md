@@ -1,5 +1,10 @@
 # Eight-tile power and temperature
 
+The transient and thermal results below use protected 594 board
+`3b7ca5453e80`. The [protected 1 MHz delay candidate](x035-delay.md) adds
+buffers, damping and return parts. Repeat this study on the selected delay PCB
+before release.
+
 Enable **one tile per 5 ms or slower** on the protected TPS22919 fixture.
 Wait for a configured source that permits 500 mA. These scenarios assume
 normal traffic with no debug contention, forced faults or external loads.
@@ -161,5 +166,6 @@ On the 594 board `3b7ca5453e80`, the heavy 25 °C case at 5.0 to 3.3 V gives
 0.69 W gives 79 °C nominal or 90 °C with reduced cooling. The
 limit case scales the active load distribution to 414 mA output.
 The 5.49 V sensitivity assumes OVLO has not tripped. These estimates
-depend on solder, heat split, enclosure and airflow. Check populated
-temperatures and margin to 125 °C before release.
+depend on solder, heat split, enclosure and airflow. Confirm the stackup and
+define acceptance limits before ordering. Measure populated temperatures and
+margin to 125 °C during first-article bring-up.

@@ -1,9 +1,11 @@
 # X035 receiver damping study
 
-Keep fabrication on hold. The [594 board](x035-clear.md) has 33 Ω
+This pre-layout study evaluates the [594 board](x035-clear.md) with 33 Ω
 sources and 68 Ω branches on SRCLK and COMMIT. The storage-clear
 and mux address trees have no fitted series resistors. All changes
-below are simulated substitutions using board `3b7ca5453e80`.
+below are simulated substitutions using board `3b7ca5453e80`. The selected
+damping and buffering feed the [routed 1 MHz delay candidate](x035-delay.md);
+use that candidate's results for release review.
 
 ## Reproduce
 

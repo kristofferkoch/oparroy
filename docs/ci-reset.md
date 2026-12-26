@@ -1,5 +1,10 @@
 # CI reset pull-up sensitivity
 
+The 595 enable analysis below describes the legacy control. The protected
+1 MHz candidate replaces it with [HC594 storage clear](x035-clear.md). The
+[ADC CS driven-low finding](#driven-low-screen) still applies to the current
+supervisor and ADC interface.
+
 Run in the development shell. Each command writes CSV and exits 1 if
 a 100 µs sample misses its high target. A trial changes the two model
 resistors only. The captured parts and PCB stay unchanged.
