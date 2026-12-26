@@ -916,7 +916,7 @@ current spreading, loop impedance and coupling separately.
 
 Run the command above on `build/delay/ac-efuse.kicad_pcb` after
 [replaying the candidate](x035-delay.md#reproduction). On board
-`48676e8f74f2`, KiCad 10.0.9 reports zero violations and zero opens
+`d0fc718aa79a`, KiCad 10.0.9 reports zero violations and zero opens
 under the project rules. The physical review still exits 1.
 
 Of 34 loops, all 13 register pairs U17–U29 / C12–C24 pass the pin
@@ -942,12 +942,76 @@ plane section. These geometry limits guard against routing regressions.
 U139.5 reaches the edge of C183.1 directly. Its plane escapes are
 separate branches. Use U139.2 even though U139.3 also connects to GND.
 U138.5 and C182.1 use separate vias at (122.2, 105.6) and (122.5,
-104.1) mm. Retain that short continuous feed for prototype evaluation.
+104.1) mm. The 3V3 fill covers the full strip between them.
 The straight ground corridor clips a void. Route the measurement through
 (120.71, 103.55) mm on In1. These lengths exclude pad spreading and
-barrels. The screen cannot establish inductance or ripple. Check
-[simultaneous switching](x035-delay.md#clear-drive) before approving
-this exception to the front-feed rule.
+barrels. Retain both loops for the attended prototype on the measured
+geometry. Scope [simultaneous switching](x035-delay.md#clear-drive)
+at U138.5 against U138.2 before relying on the select outputs. Stop
+on a rail excursion outside 3.2–3.4 V or unintended programming grant.
+The screen cannot establish inductance or ripple.
+
+### Schmitt prototype return review
+
+Use only the saved fills of the [1,095-footprint board](x035-delay.md)
+`d0fc718aa79ac27df3ef5cc1e81d02845bb910c2ce70454bba72743128db500a`.
+Retain the routing for **attended, isolated bench characterization**.
+Keep the raw flags and hold wider operation until measurements establish
+margin. A connected signal and a nearby return are separate checks.
+
+Run the [standard screen](x035-delay.md#reproduction),
+`python -m boards.ci.emc --x035 "$pcb" --contacts-only` and the
+[wide cable sweep](x035-efuse.md#delay-board-cable-sweep). All three
+report findings. None shows disconnected pads, plane gaps or stitched
+exceptions.
+
+- Of 385 transfers on 216 standard nets, all 27 beyond 5 mm match the
+  [reset waiver](ci-reset-bank.md#protected-prototype-waiver) by net,
+  coordinate and maximum distance. Retain its scope limits.
+- The 18 transmit contacts contribute 63 distant transfers out of 67.
+  These belong to the 36-net cable screen with 111 distant transfers out
+  of 118. The farthest is SEG4_B at (224.2, 47.1) mm, 37.78 mm from
+  the farther C20 pad. All 91 cable pairs and their impedance samples
+  match the previous 47 Ω replay. All transitions have a model pair.
+- The largest 350 MHz magnitude is 4.448 Ω. Across the 10–700 MHz
+  sweep, 39 pairs exceed the illustrative 5 Ω limit. SEG8_B reaches
+  19.153 Ω at 680 MHz. The nearest bypass distance alone misses this
+  risk. Leave both external cables disconnected for initial power.
+  Before enabling concurrent traffic, scope loaded transitions on
+  SEG4_B and SEG8_B against local ground at each end. Check threshold
+  recrossing, rail bounce and [capture timing](x035-ac-screen.md#capture-interval)
+  first with one active link. Stop on an extra edge, capture slip or
+  rail excursion. Revisit the return layout if these checks fail.
+
+#### Observation taps
+
+The standard screen omits the parallel sense branches. To repeat
+the supplementary screen, pass the union of the pad nets of R437–R452
+and all fitted 100 nF capacitor references to
+[`emc._screen`](../boards/ci/emc.py) on the loaded PCB. Group transfers
+by `Zobs` prefix, `/sel` and `/3V3N` suffixes. All 32 nets connect.
+No stitched exception applies.
+
+- The sixteen resistor outputs have no adjacent-plane gap. Eight of
+  sixteen transfers exceed 5 mm. The farthest is on the U21.3
+  branch at 10.53 mm.
+  The eight upstream selectors have 64 distant transfers of 87 and no
+  plane gap. Keep the [Schmitt sampling limits](x035-electrical.md#schmitt-inputs-and-backfeed)
+  and check the pin voltages around load release. The 10 kΩ parts
+  limit current downstream only.
+- The eight switched power nets have 78 distant transfers of 105.
+  Applying the signal screen to the entire rail copper also finds
+  eight segments over six local openings. Four enter the 2.101 mm
+  clearance boxes at RV1–RV4 pin 1. The remaining four meet the
+  0.751 mm clearance boxes of two T7/3V3N vias at (125.3, 108.3)
+  and (47.1, 147.0) mm. Each opening surrounds its own rail pad
+  or via. These checks include power feeds beyond the taps. They
+  cannot bound rail drop or high-frequency current spreading.
+  Scope T1, T3, T5 and T7 at the tile bypass and the observe input
+  during staged enables, load removal and scan bursts. Follow the
+  [power limits](x035-electrical.md#power-and-restart)
+  and stop on rebound or a false observation. Do not extend the reset
+  waiver to these routes.
 
 ## Oscillator proximity
 
@@ -1001,7 +1065,10 @@ three vias and three rear segments dbg_rx comes closest at 0.718 and
 0.844 mm respectively. Seven of nine shielded rear segments enter the
 projected margin on PLANE/chain_aux0, srclk_1, prog_request and
 sup_swdio. Include active 1 MHz scan and programming requests in the
-startup comparison below. Retain the broad flag pending that review.
+startup comparison below. Keep the broad flag visible. The local
+clearance and In1 shielding support an attended startup trial. Stop
+on a missed start, clock loss or spontaneous reset. Repeat the layout
+review on any change to those routes or the reference fill.
 
 On [integrated board](scan-dvi.md#default-off-layout) `4a0c835237b7`,
 23 broad hits remain for review. None enters the local margin and
