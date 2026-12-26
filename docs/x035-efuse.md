@@ -140,3 +140,53 @@ The three segments gain 29.8 mm of total trace length while moving
 164.4 mm off the back layer. Both contact and cable screens still exit 1.
 The screen counts only shared 3V3-to-GND bypasses. Check the actual
 return loops before treating switched-rail capacitors as bridges.
+
+### Cable return impedance
+
+The cable report also gives a frequency-dependent estimate for transitions
+between GND and 3V3. A continuous B.Cu run already has an adjacent 3V3
+reference. Its length alone does not cause a violation. The model estimates
+the extra impedance of changing references at one via and changing back
+at another. F.Cu-only paths have no such term. The geometry check remains
+independent and still rejects missing planes and gaps.
+
+By default the 5 mm rule still sets the exit status alongside coverage
+and geometry. To experiment with an explicit impedance budget, run
+
+```sh
+python -m boards.ci.emc --x035 "$board" --cables-only --max-return-ohm 4 >build/protected/example-4ohm.json
+```
+
+The 4 Ω example exercises the failure path. It has no sign-off authority.
+With an explicit budget, each pair above the limit and each unscored
+transition counts as a violation in addition to plane crossings. Incomplete
+nets always fail. Distance flags remain visible. Standard and transmit-only
+screens keep their original criteria.
+
+Read `plane_model.pairs[].transfer_indices` as zero-based indices into
+`transfers`. Each `ohm` array lists magnitudes at 70 MHz then 350 MHz, with
+0.5, 1 and 2 nH mounting inductance in each group. `peak_ohm` is the largest
+of those six samples. These frequencies approximate 5 and 1 ns loaded
+edges using 0.35 divided by rise time. Faster edges and resonances between
+samples need a wider sweep.
+
+The checker pairs all vias on each connected same-net B.Cu track or arc
+section. Branch pairs represent alternate current paths. Do not add them.
+Unpaired or ambiguous transitions, nets with incomplete routes or plane
+gaps, and nets relying on stitched bridges receive no model credit.
+
+The [solver](../boards/ci/plane_impedance.py) assumes the nominal X035
+240 × 180 mm rectangular planes at the origin, 1.06 mm core, relative
+permittivity 4.5 and loss tangent 0.02. Recheck these assumptions when
+changing the stackup. It solves a cosine expansion with open edges,
+copper skin loss, 0.35 mm Gaussian port width and a 0.1 mm grid.
+The [board adapter](../boards/ci/cable_returns.py) includes fitted
+100 nF, 1 µF and 22 µF capacitors directly across 3V3 and GND at their
+pad midpoints, with 40 mΩ assumed ESR. Switched rails are excluded.
+
+The result is the magnitude of Zaa + Zbb − Zab − Zba for simultaneous
+equal and opposite currents. It omits trace propagation, actual branch
+currents, local plane perforations and the external cable. Compare against
+a budget derived from loaded edge measurements and permissible noise
+before using the result for release. It does not predict emissions or
+fault behavior.
