@@ -186,12 +186,17 @@ def legend(path: Path) -> None:
     project.write_text(json.dumps(settings, indent=2) + "\n")
 
 
+def return_offsets() -> dict[str, tuple[tuple[int, int], tuple[int, int]]]:
+    """Share the four moved bypass escapes with the protected inlet."""
+    return {ref: (power, gnd) for ref, (_, power, gnd) in _RETURNS.items()}
+
+
 def generate(directory: Path) -> Path:
     """Route the default-off board with the front-side damping network."""
     path = placed(directory)
     x035_route.route(
         path,
-        extra_returns={ref: (power, gnd) for ref, (_, power, gnd) in _RETURNS.items()},
+        extra_returns=return_offsets(),
     )
     with TemporaryDirectory() as folder:
         snapshot = Path(folder) / "signals.txt"

@@ -1,6 +1,7 @@
 # X035 CI USB inlet
 
-Use the [protected capture](../design/x035_efuse.py) for the next layout.
+Use the [protected capture](../design/x035_efuse.py) with the
+[protected layout](#protected-layout).
 It retains both damped scan trees and the eight active-high tile switches.
 The [routed control](scan-dvi.md#default-off-layout) still has direct VBUS.
 Do not order its copper with this netlist.
@@ -88,3 +89,31 @@ strips, split paste apertures, mask web and pin 1 against TI and the
 assembly preview. Confirm the stencil thickness with the assembler.
 Keep open vias outside paste. Verify stock, rotations, precision resistor
 orders and placement before releasing a new board hash.
+
+## Protected layout
+
+Generate the [four-layer board](../boards/ci/x035_efuse_route.py) in a
+fresh directory. Use the paired placement map and scan header. The
+connector stays at (3.5, 108) mm. POWER and FAULT sit on the front
+at x = 2.45 mm, y = 89.2 and 93.1 mm respectively. The USB plug
+approaches from the left below the two labels. Keep the red driver on
+raw VBUS. The RPW input and output strips escape separately on the
+front at 0.30 mm. The trunk widens to 0.50 mm. Keep the 10 µF reservoir
+and regulator on FUSED_5V. The nine inlet control and indicator nets
+stay on the front throughout.
+
+```sh
+python -m boards.ci.x035_efuse_route build/protected
+board=build/protected/ac-efuse.kicad_pcb
+kicad-cli pcb drc "$board" --format json -o build/protected/drc.json
+python -m boards.ci.emc --x035 "$board" >build/protected/returns.json
+```
+
+The 971-footprint review board passes KiCad DRC with zero opens.
+The return screen checks 114 nets. It finds no incomplete nets or
+plane gaps. The 324 transfers match the integrated control by net,
+location and distance. The screen exits 1 on the same 27
+[remote reset transfers](ci-reset-bank.md#integrated-reset-routes-without-extra-parts).
+The longest is T5/RESET_ASSERT at (121, 139.9) mm with a 19.80 mm
+distance to the farther bypass pad. Keep fabrication on hold until
+those returns and the [release review](ci-bringup.md) close.
