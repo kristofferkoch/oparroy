@@ -24,3 +24,11 @@ Nexperia §10 Table 6 lists HC ICC at 6 V with rail inputs and no
 output current, 80 µA maximum through 85 °C and 160 µA through
 125 °C. Treat this as a proxy at 3.3 V. Add output, transition and
 clock current separately. No SDK applies.
+
+## Serial timing
+
+[Rev. 8 §11 Table 7](../74HC_HCT165-v8.pdf), HC rows, −40 to 85 °C,
+2.0 and 4.5 V respectively. CP to Q7 takes at most 205 and 41 ns
+at 50 pF. DS setup to CP requires 100 and 20 ns, DS hold requires
+5 ns at both voltages, and CP high and low each require 100 and
+20 ns. These are discrete test points.

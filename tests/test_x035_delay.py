@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("pcbnew")
 
-from boards.ci.scan_delay import budget
+from boards.ci.scan_delay import budget, clock_pulses
 from design import x035_delay
 from oparroy.dsl import KiCadLibraries, raise_on_errors, solve
 
@@ -105,7 +105,7 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
 
 def test_band_budget() -> None:
 
-    rows = [
+    rows: list[dict] = [
         {"name": "srclk", "edges": {"A": [2, 7], "B": [5, 13]}},
         {"name": "srclk", "edges": {"A": [7, 15], "B": [3, 11]}},
         {"name": "link", "source": "A", "edges": {"B": [30, 140]}, "early_ns": 28},
@@ -115,3 +115,21 @@ def test_band_budget() -> None:
     # Capture late hurts hold. Capture early hurts setup on the next cycle.
     assert result["hold"] == 28 - 5 - (13 - 2)
     assert result["setup"] == 1000 - 310 - 148 + (3 - 15)
+
+    # Delay one capture corner until the hold margin goes negative.
+    rows[0]["edges"]["B"] = [25, 33]
+    assert budget(rows)["link"]["hold"] < 0
+
+
+def test_clock_pulses() -> None:
+    rows: list[dict] = [
+        {"name": "srclk", "edges": {"A": [2, 7, 4, 0], "B": [5, 13, 8, 0]}},
+        {"name": "srclk", "edges": {"A": [7, 15, 9, 0], "B": [3, 11, 6, 0]}},
+    ]
+    assert clock_pulses(rows) == {"A": 138, "B": 135}
+    rows[1]["edges"]["A"][3] = 1
+    with pytest.raises(ValueError, match="recrossing at A"):
+        clock_pulses(rows)
+    del rows[1]["edges"]["A"]
+    with pytest.raises(ValueError, match="missing SRCLK"):
+        clock_pulses(rows)

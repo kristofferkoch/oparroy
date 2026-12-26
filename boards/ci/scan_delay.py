@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import random
 import sys
 from bisect import bisect_left
@@ -294,6 +295,30 @@ def budget(rows: list[dict]) -> dict:
     return result
 
 
+def clock_pulses(rows: list[dict]) -> dict[str, float]:
+    """Minimum source high and low widths in ns for each SRCLK receiver.
+
+    Pair independent edge corners at the same pin. The linear ladder
+    mirrors rising edges for falling edges. Use the slower 2 V HC594
+    pulse requirement for both families (docs/x035-delay.md).
+    """
+    clocks = [r["edges"] for r in rows if r["name"] == "srclk"]
+    if not clocks or not clocks[0] or any(c.keys() != clocks[0].keys() for c in clocks):
+        raise ValueError("missing SRCLK receivers")
+    widths = {}
+    for pin in clocks[0]:
+        windows = [c[pin] for c in clocks]
+        for first, settled, _, reversals in windows:
+            if not (
+                math.isfinite(first) and math.isfinite(settled) and first <= settled
+            ):
+                raise ValueError(f"invalid SRCLK window at {pin}")
+            if reversals:
+                raise ValueError(f"SRCLK recrossing at {pin}")
+        widths[pin] = 125 + max(w[1] for w in windows) - min(w[0] for w in windows)
+    return widths
+
+
 def stress(nets: dict[str, Network]) -> list[dict]:
     """Put the lightest clock load at launch and the heaviest at capture."""
     return [
@@ -331,7 +356,15 @@ def main() -> None:
         rows = list(pool.map(run, cases))
     rows.extend(stress(nets))
     sys.stdout.write(
-        json.dumps({"budget": budget(rows), "rows": rows}, indent=2) + "\n"
+        json.dumps(
+            {
+                "budget": budget(rows),
+                "min_source_pulse_ns": clock_pulses(rows),
+                "rows": rows,
+            },
+            indent=2,
+        )
+        + "\n"
     )
 
 
