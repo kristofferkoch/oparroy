@@ -39,6 +39,17 @@ SITES: dict[str, Pose] = {
 def placement(libs: KiCadLibraries) -> tuple[Circuit, dict[str, Pose]]:
     """Leave the cable, CC resistors, regulator, and all scan sites fixed."""
     _, sites = integrated.placement(libs)
+    for unit in ("SUP", *(f"T{i}" for i in range(8))):
+        root = f"{unit}/AC/"
+        x, y, angle = sites[root + "U2"]
+        sign = 1 if angle % 360 else -1
+        for key, dx, dy, rotation in (
+            ("U2", 1.3, 0, 180),
+            ("C2", 1.45, 2.3, 0),
+            ("R1", -1.1, 2.25, -90),
+            ("R2", -1.1, -0.9, 90),
+        ):
+            sites[root + key] = (x + sign * dx, y + sign * dy, rotation + angle - 180)
     return x035_efuse.capture(libs), sites | SITES
 
 
@@ -51,8 +62,8 @@ def placed(directory: Path) -> Path:
 
 
 CHANGES = Path(__file__).with_name("candidates") / "x035-efuse.txt"
-_FIXED = "ea75385d5ab2e5374257af792c2b1de6ed6d1c832af98a0831d6e5415666c679"
-_SIGNALS = "e7a7a81604244467200b311b9d30b23b682b103757faa7181a78f32a445dd3bc"
+_FIXED = "91d2d669bcd21e4df3aa2a66bfc95015a9ff7a09b11d34382b21dec686e13848"
+_SIGNALS = "dec72ea552fac73d83062ed4cd8077ea082606ab252e5b0c9b98b2e1e19a3a8e"
 
 
 def legend(path: Path) -> None:
@@ -80,13 +91,22 @@ def legend(path: Path) -> None:
     integrated.legend(path)
 
 
+def signals() -> str:
+    """Replace whole AC nets before appending the inlet's incremental copper."""
+    routes = {}
+    for data in (integrated.signals(), CHANGES.with_name("x035-bas.txt").read_text()):
+        for block in data.split("@ ")[1:]:
+            routes[block.splitlines()[0]] = block
+    return "".join("@ " + block for block in routes.values()) + CHANGES.read_text()
+
+
 def generate(directory: Path) -> Path:
     """Replay the retained signals and new inlet against the protected pad map."""
     path = placed(directory)
     x035_route.route(path, extra_returns=integrated.return_offsets())
     with TemporaryDirectory() as folder:
         snapshot = Path(folder) / "signals.txt"
-        snapshot.write_text(integrated.signals() + CHANGES.read_text())
+        snapshot.write_text(signals())
         x035_copper.replay(path, snapshot, _FIXED, _SIGNALS, outer_ground=True)
     integrated.identify(path)
     legend(path)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from design import x035_damp
+from design import x035_ac_parts, x035_damp
 from design.parts_db import C0603, R0603
 from design.x035_core import X035Symbols
 from design.x035_tps import SmallSink, switched
@@ -52,12 +52,32 @@ class _Libraries:
         return PACKAGE if ref == PACKAGE.ref else self.libs.lookup(ref)
 
 
+def _copy_interfaces(board: Circuit, source: Circuit) -> None:
+    """Copy the routed control with D5 and D6 behind the launch resistors."""
+    launch = x035_ac_parts.PARTS.find("BAS70-04")
+    for key, part in source.parts.items():
+        wiring = {p.number: p.net.name for p in part.pins if p.net}
+        if key.endswith(("/AC/D5", "/AC/D6")):
+            # Preserve each break switch. Use the resistor output, not the TVS net.
+            resistor = key[:-2] + ("R1" if key.endswith("D5") else "R2")
+            contact = source.parts[resistor].pin(2).net
+            if contact is None:
+                raise ValueError(f"{resistor} has no launch net")
+            wiring["3"] = contact.name
+            board.layout_part(part, wiring)
+            if (part.symbol.ref, part.footprint) != (launch.symbol, launch.footprint):
+                raise ValueError(f"{key} launch package mismatch")
+            board.parts[key].value = launch.value
+            board.parts[key].note = f"{launch.note} {launch.name} ({launch.lcsc})"
+        else:
+            board.layout_part(part, wiring)
+
+
 def capture(libs: KiCadLibraries) -> Circuit:
     """Split raw USB from the LDO and its input reservoir."""
     source = switched(libs, x035_damp.capture(libs), "ac-integrated")
     board = Circuit("ac-efuse", X035Symbols(_Libraries(libs)))
-    for part in source.parts.values():
-        board.layout_part(part, {p.number: p.net.name for p in part.pins if p.net})
+    _copy_interfaces(board, source)
     board.cut_net(
         "5V",
         [board.parts["PWR/Cin"].pin(1), board.parts["PWR/U1"].pin(3)],

@@ -1,6 +1,8 @@
 """Check the USB inlet at the package, then challenge the protection model."""
 # ruff: noqa: PLR2004 — explicit electrical limits in SI units
 
+from __future__ import annotations
+
 from typing import TYPE_CHECKING
 
 import pytest
@@ -20,6 +22,22 @@ def board(kicad_libs: KiCadLibraries) -> Circuit:
     result = capture(kicad_libs)
     raise_on_errors(solve(result).issues)
     return result
+
+
+def test_resistor_first(board: Circuit) -> None:
+    for unit in ("SUP", *(f"T{i}" for i in range(8))):
+        root = f"{unit}/AC/"
+        for index, pin in ((1, 6), (2, 4)):
+            resistor = board.parts[f"{root}R{index}"]
+            clamp = board.parts[f"{root}D{index + 4}"]
+            assert resistor.value == "150"
+            assert resistor.pin(1).net is board.parts[root + "U2"].pin(pin).net
+            assert clamp.value == "BAS70-04"
+            assert "C77298" in (clamp.note or "")
+            assert clamp.pin(1).net is board.nets["GND"]
+            assert clamp.pin(2).net is board.nets[root + "guard"]
+            assert clamp.pin(3).net is resistor.pin(2).net
+            assert clamp.pin(3).net is not resistor.pin(1).net
 
 
 def test_inlet(board: Circuit, kicad_libs: KiCadLibraries) -> None:

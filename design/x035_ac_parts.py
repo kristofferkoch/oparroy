@@ -30,6 +30,17 @@ PARTS = PartsDb(
             note="Nexperia",
         ),
         PartRecord(
+            name="BAS70-04",
+            kind="diode",
+            # Same series-pair pinout as the trial, 1 -> 3 -> 2.
+            symbol="Diode:BAT54S",
+            value="BAS70-04",
+            footprint="Package_TO_SOT_SMD:SOT-23",
+            lcsc="C77298",
+            datasheet="datasheets/BAS70-04",
+            note="JSCJ",
+        ),
+        PartRecord(
             name="BAT54S",
             kind="diode",
             symbol="Diode:BAT54S",
