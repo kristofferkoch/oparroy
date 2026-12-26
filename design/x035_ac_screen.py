@@ -4,7 +4,8 @@ import math
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -18,6 +19,16 @@ _LENGTHS = (0.02, 0.05, 0.1, 0.3, 1.0, 3.0)
 _BITS = "01" * 40 + "1" * 8 + "0000101111" + "0000111101"
 _START_NS = 1000
 _END_NS = _START_NS + 1000 * len(_BITS)
+
+
+@dataclass(frozen=True)
+class Protection:
+    """Simulation-only D5/D6 overrides. Capacitance is per junction."""
+
+    cable_side: bool = False
+    pf: float = 10
+    diode: str = "is=22n n=1.09 rs=3.4"
+    pad_pf: float = 0
 
 
 @dataclass(frozen=True)
@@ -39,6 +50,7 @@ class Trial:
     supply: float = 3.0
     # Extra shunt load at each end of both spans (fixture contacts and probes).
     probe_pf: float = 0
+    protection: Protection = Protection()
 
 
 def _stimulus(edge: float, supply: float) -> str:
@@ -80,11 +92,36 @@ def _supply(case: Trial, anode: str, ramp_ns: float | None) -> tuple[list[str], 
     ], "pre_in"
 
 
+def _add_clamps(
+    lines: list[str], pin: Callable[[str, int], str], tx: Protection
+) -> None:
+    for i in range(1, 5):
+        lines.append(f"Ctv{i} {pin(f'D{i}', 1)} {pin(f'D{i}', 2)} 3.5p")
+        pair = f"D{i + 4}"
+        mid = pin(pair, 3)
+        pf, model = 10, "steer"
+        if pair in {"D5", "D6"}:
+            pf, model = tx.pf, "launch"
+            if tx.pad_pf:
+                lines.append(f"Cpad{i} {mid} 0 {tx.pad_pf}p")
+            if tx.cable_side:
+                mid = pin(f"D{i}", 1)
+        for j, nodes in enumerate((f"{pin(pair, 1)} {mid}", f"{mid} {pin(pair, 2)}")):
+            lines.extend((f"{pair}_{j} {nodes} {model}", f"C{pair}_{j} {nodes} {pf}p"))
+
+
 def cable_load(
-    board: Circuit, case: Trial, *, tx_pf: float = 10, ramp_ns: float | None = None
+    board: Circuit,
+    case: Trial,
+    *,
+    tx_pf: float | None = None,
+    ramp_ns: float | None = None,
 ) -> list[str]:
     """Return the two-port load without drivers or simulation commands."""
     orders = fitted(board)
+    tx = case.protection
+    if tx_pf is not None:
+        tx = replace(tx, pf=tx_pf)
 
     def pin(ref: str, n: int) -> str:
         net = board.parts[ref].pin(n).net
@@ -100,6 +137,7 @@ def cable_load(
         *supply,
         ".temp 25",
         ".options tnom=25 method=gear",
+        f".model launch d({tx.diode})",
         ".model steer d(is=22n n=1.09 rs=3.4)",
         ".model restore d(is=23n n=1.025 rs=1)",
         ".model pre d(is=8n n=1.2 rs=6)",
@@ -119,13 +157,8 @@ def cable_load(
             value = parse_value(part.value, family=part.kind)
             value *= scale.get(ref, 1.0)
             lines.append(f"{ref} {pin(ref, 1)} {pin(ref, 2)} {value}")
-    for i in range(1, 5):
-        lines.append(f"Ctv{i} {pin(f'D{i}', 1)} {pin(f'D{i}', 2)} 3.5p")
-        pair = f"D{i + 4}"
-        pf = tx_pf if pair in {"D5", "D6"} else 10
-        for j, (anode, cathode) in enumerate(((1, 3), (3, 2))):
-            nodes = f"{pin(pair, anode)} {pin(pair, cathode)}"
-            lines.extend((f"{pair}_{j} {nodes} steer", f"C{pair}_{j} {nodes} {pf}p"))
+
+    _add_clamps(lines, pin, tx)
     for i, (side, length) in enumerate(zip("ab", (case.a, case.b), strict=True), 1):
         gate = pin("D9", i)
         if not case.open_restore:

@@ -1,5 +1,8 @@
 # GW output current during AC link switching
 
+See the [resistor placement and diode comparison](x035-ac-protection.md)
+for the proposed launch change.
+
 The [1 ns, 5 Ω trial](x035-ac-screen.md#output-current-and-model-limits)
 applies a deliberately strong source. Neither number comes from the
 buffer sheet. The 71 mA result warrants checking. The
