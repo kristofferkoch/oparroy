@@ -25,12 +25,16 @@ measurements that need a populated board belong to first-article bring-up.
   RUN reset, USB recovery and stale COMMIT. Measure discharge and
   backfeed before relying on power cycling for recovery.
 - **What is physically isolated?** Unplugging J1 and J3 opens the
-  external hop only. Break switches default to pass. T6 and T7 share
-  direct SEG7_A and SEG7_B even with the other breaks open. Define
-  rework links or selective population for true single-tile operation.
+  external hop only. Break switches default to pass. With power off,
+  remove **both** [SEG7 links](x035-delay.md#seg7-isolation) for
+  separate T6 and T7 tests. Open the other adjacent breaks too.
   Verify residual voltage and current on every unpowered neighbour.
   The [AC fixture](x035-ac-board.md#board-boundary) omits traffic bypass.
-  Settle fault coverage before ordering.
+  Reserve one board for a wired modification if bypass tests become
+  necessary. Holding the MCU in reset stops watchdog excitation.
+  The resulting low select reaches PB7 and the observation register
+  without connecting RX to TX. Review the [cut cases](x035-ac-cut.md)
+  before driving a neighbour.
 - **How do we recover from scan faults?** Check the
   [guarded 1 MHz scan](x035-delay.md) with serial delays and receiver damping.
   Close same-edge hold, COMMIT, clear and slow sense input margins on final

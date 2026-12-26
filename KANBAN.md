@@ -168,7 +168,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   clear behavior during isolated-tile bring-up.
   **Blocked by:** — · **Unblocks:** T10c
 - **T59 — Close CI fabrication and assembly checks.** *Shape: review.*
-  Use the 1077-placement [protected delay candidate](docs/x035-delay.md), not
+  Use the 1079-placement [protected delay candidate](docs/x035-delay.md), not
   the 836-placement integrated comparison. Review the eFuse RPW lands and
   paste, the new 0402 damping orders and live HCS14 stock. Verify SW9 actuator
   and TP96/97 pogo clearance. Reprice the complete population. Verify the
@@ -315,12 +315,12 @@ Reapply every release check to the X035 capture before selecting a layout.
   **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
 - **T80 — Qualify eight AC-coupled tiles and both supervisor ports.**
   Use the [protected 1 MHz capture](docs/x035-delay.md). Qualify the
-  [full AC study](docs/x035-ac-board.md#board-boundary) for each role. Define
-  rework links or selective population to open both direct T6–T7 SEG7 lanes.
-  Check the default-pass breaks without a working supervisor. Settle traffic
-  bypass, bound the [probe load](docs/x035-ac-screen.md#fixture-probes), price
+  [full AC study](docs/x035-ac-board.md#board-boundary) for each role. Check the
+  [SEG7 links](docs/x035-delay.md#seg7-isolation) and default-pass breaks
+  without a working supervisor. Leave traffic bypass to bench rework.
+  Bound the [probe load](docs/x035-ac-screen.md#fixture-probes), price
   the final BOM and recheck the shared supply under dual-port traffic. Preserve
-  test access for the candidate link and bypass paths. Verify reset
+  test access for both link directions. Verify reset
   equivalence, trace every scan, programming, power and observation control,
   and reject a V003 pin map. Repeat electrical and physical reviews against
   the selected board hash.

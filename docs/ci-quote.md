@@ -41,8 +41,8 @@ Confirm the stackup with the fab.
 ## Integrated X035 quote
 
 This 836-placement quote covers integrated comparison `382ed5c3b4a1`. The
-[current delay candidate](x035-delay.md) has 1077 placements and adds the
-protected inlet, guard logic, buffers and damping parts. Regenerate and review
+[current delay candidate](x035-delay.md) has 1079 placements and adds the
+protected inlet, guard logic, buffers, damping parts and two SEG7 links. Regenerate and review
 an export for that board before ordering; the command below does not select it.
 
 Use the [default-off layout](scan-dvi.md#default-off-layout) with its

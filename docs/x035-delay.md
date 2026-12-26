@@ -26,7 +26,7 @@ individual 0402 parts so that the damping arms can follow their pins.
   input with 220 Ω. Ground the unused input. Leave A2 direct with
   150 Ω at each of its three receivers.
 - Add eleven 100 nF plane transfer capacitors at congested layer
-  changes. The 98 extra placements bring the count to 1077.
+  changes. The 98 delay parts and two links bring the count to 1079.
   The placement and routed copper are replayed with geometry and
   signal hashes. Revisit both when changing any part or track.
 
@@ -36,6 +36,25 @@ takes at least 104 µs. The target transport must sample before the edge,
 complete the edge before returning and implement a minimum-duration
 delay. Verify SRCLK and the address settling interval before granting
 programming access on hardware. The repository has a host test double.
+
+## SEG7 isolation
+
+Fit two front 0603 links, 0 Ω C21189. R435 connects T6 TX (TP83)
+to T7 RX (TP92) on A. R436 connects T7 TX (TP93) to T6 RX (TP84)
+on B. Pad 1 faces T7 on both parts. Pin swaps cannot exchange
+directional channels. Keep the scan order, parallel assignments,
+probe sites, local TVSs and steering networks unchanged. A horizontal
+link at (65.5, 148.5) mm replaces part of the diagonal A run.
+On B the straight placement at (66.1, 134.4) overlaps TP93's courtyard.
+Move to (66.7, 136.9) and turn back to TP84. Neither change adds
+a via or uses the rear assembly side.
+
+Power down and remove both links to open the data paths. Check TP83
+to TP92 and TP93 to TP84 for loss of direct continuity before powering
+either tile. Refit both for normal operation. The grounds stay common.
+Use the [power-cut procedure](ci-bringup.md#decisions-before-ordering)
+for the other connections. Timing and thermal figures from the previous
+copper remain comparison results.
 
 ## Reproduction
 
