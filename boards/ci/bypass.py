@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pcbnew
 
+from boards.ci import address_bypass
 from boards.ci.copper import _plane
 from boards.ci.return_path import _mm
 from design.ci_layout import ci_rules
@@ -404,11 +405,18 @@ def review(source: Path) -> dict[str, object]:
                     f"{name} lacks a track path to a via on a single filled plane"
                 )
     oscillator = _check_oscillator(loaded, mapping, issues)
+    loops = {}
+    if "Zd_guard" in mapping.values():
+        try:
+            loops = address_bypass.review(loaded, {v: k for k, v in mapping.items()})
+        except ValueError as exc:
+            issues.append(str(exc))
     if raw != source.read_bytes():
         raise ValueError("board changed during bypass review")
     return {
         "board_sha256": hashlib.sha256(raw).hexdigest(),
         "pins": rows,
+        "address_paths_mm": loops,
         "oscillator": oscillator,
         "issues": issues,
         "plane_current_distribution": "not checked",
