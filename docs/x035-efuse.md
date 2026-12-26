@@ -194,3 +194,29 @@ currents, local plane perforations and the external cable. Compare against
 a budget derived from loaded edge measurements and permissible noise
 before using the result for release. It does not predict emissions or
 fault behavior.
+
+### Delay-board cable sweep
+
+On the [47 Ω candidate](x035-delay.md) `48676e8f74f2`, retain all
+111 distance flags. To check sensitivity to faster edges, run
+
+```sh
+python -m boards.ci.emc --x035 "$board" --cables-only --return-sweep --max-return-ohm 5 > wide.json
+```
+
+Expect exit 1. The sweep samples 10–700 MHz at 10 MHz intervals with
+three ESL values at each frequency. All 118 transitions participate
+in 91 pairs across the 36-net screen. No gap or unscored transition
+remains. At 350 MHz the largest magnitude is 4.448 Ω on T0/RX_B#a.
+The first samples above 5 Ω occur at 390 MHz. Across the sweep 39
+pairs exceed 5 Ω. At 680 MHz and 0.5 nH, SEG8_B reaches 19.153 Ω
+between (21.3, 121.2) and (60.8, 81.3) mm.
+
+For a 100 mV **illustrative** allowance, 5 Ω supports 20 mA at a
+single frequency. The 680 MHz peak reduces that to 5.22 mA. Do not
+apply the [threshold shift sensitivity](x035-ac-screen.md#capture-interval)
+as a measured return budget. Verify loaded spectra and allowable noise
+on both ends, especially SEG8_B, with both links active. A 1 ns rise
+time gives a 350 MHz knee but still excites higher frequencies. Keep
+the fast-edge case open until measured or bounded. Check a closer
+return capacitor or front routing first if SEG8_B needs revision.

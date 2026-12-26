@@ -84,6 +84,7 @@ def impedances(
     pairs: list[tuple[int, int]],
     *,
     pitch: float = 0.1,
+    frequencies: tuple[int, ...] = FREQUENCIES_MHZ,
 ) -> list[list[float]]:
     """Magnitudes in ohms for each pair, frequency major then mounting ESL."""
     if not pairs:
@@ -93,7 +94,7 @@ def impedances(
         raise ValueError("port outside X035 plane model")
     first, second = np.asarray(pairs).T
     result = []
-    for mhz in FREQUENCIES_MHZ:
+    for mhz in frequencies:
         plane = _plane(points, mhz, pitch)
         for esl in ESL_NH:
             matrix = _load(plane, len(ports), caps, mhz, esl)
@@ -106,4 +107,4 @@ def impedances(
             if not np.isfinite(diff).all() or np.any(diff.real < -_PASSIVITY_TOLERANCE):
                 raise ValueError("invalid plane-pair impedance")
             result.append(abs(diff))
-    return np.array(result).T.tolist()
+    return [[float(sample) for sample in row] for row in zip(*result, strict=True)]

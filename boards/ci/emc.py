@@ -123,7 +123,9 @@ def _contact_nets(board: pcbnew.BOARD, *, receive: bool = False) -> set[str]:
     return nets
 
 
-def _check_limit(*, cables_only: bool, limit: float | None) -> None:
+def _check_limit(*, cables_only: bool, limit: float | None, sweep: bool) -> None:
+    if sweep and not cables_only:
+        raise ValueError("--return-sweep requires --cables-only")
     if limit is not None and (
         not cables_only or not math.isfinite(limit) or limit <= 0
     ):
@@ -138,9 +140,10 @@ def screen_x035(
     contacts_only: bool = False,
     cables_only: bool = False,
     max_return_ohm: float | None = None,
+    sweep: bool = False,
 ) -> ReturnReport:
     """Include branch clocks and debug links, even when an endpoint is missing."""
-    _check_limit(cables_only=cables_only, limit=max_return_ohm)
+    _check_limit(cables_only=cables_only, limit=max_return_ohm, sweep=sweep)
     nets = set(X035_SCAN_NETS | SUPERVISOR_NETS | ADC_NETS)
     branches = {
         f"{net}_{end}" for net in ("srclk", "commit") for end in ("src", 1, 2, 3, 4)
@@ -230,7 +233,7 @@ def screen_x035(
     if cables_only:
         from boards.ci.cable_returns import evaluate  # noqa: PLC0415
 
-        evaluate(board, report, max_return_ohm)
+        evaluate(board, report, max_return_ohm, sweep=sweep)
     return report
 
 
@@ -276,9 +279,18 @@ def main() -> int:
         type=float,
         help="gate modeled cable pairs on worst sampled impedance",
     )
+    parser.add_argument(
+        "--return-sweep",
+        action="store_true",
+        help="sample cable pairs every 10 MHz through 700 MHz",
+    )
     args = parser.parse_args()
     try:
-        _check_limit(cables_only=args.cables_only, limit=args.max_return_ohm)
+        _check_limit(
+            cables_only=args.cables_only,
+            limit=args.max_return_ohm,
+            sweep=args.return_sweep,
+        )
     except ValueError as exc:
         parser.error(str(exc))
     path = args.x035
@@ -288,6 +300,7 @@ def main() -> int:
         contacts_only=args.contacts_only,
         cables_only=args.cables_only,
         max_return_ohm=args.max_return_ohm,
+        sweep=args.return_sweep,
     )
     if path.read_bytes() != raw:
         raise ValueError("board changed during return review")
