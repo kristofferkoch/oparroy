@@ -154,9 +154,17 @@ def test_cable_model(board: pcbnew.BOARD, monkeypatch: pytest.MonkeyPatch) -> No
         row["too_far"] = True
 
     def fake(
-        _ports: object, _caps: object, pairs: list[tuple[int, int]]
+        _ports: object,
+        _caps: object,
+        pairs: list[tuple[int, int]],
+        *,
+        frequencies: tuple[int, ...],
     ) -> list[list[float]]:
-        return [[1, 1, 1, 1, 1, 2] for _ in pairs]
+        samples = [1.0] * (len(frequencies) * len(cable_returns.model.ESL_NH))
+        samples[-1] = (
+            3 if frequencies[-1] > max(cable_returns.model.FREQUENCIES_MHZ) else 2
+        )
+        return [samples for _ in pairs]
 
     monkeypatch.setattr(cable_returns.model, "impedances", fake)
     cable_returns.evaluate(board, report, None)
@@ -165,6 +173,9 @@ def test_cable_model(board: pcbnew.BOARD, monkeypatch: pytest.MonkeyPatch) -> No
     assert report["violations"] == len(report["transfers"])
     cable_returns.evaluate(board, report, 2)
     assert report["violations"] == 1  # unpaired via
+    cable_returns.evaluate(board, report, 2, sweep=True)
+    assert report["plane_model"]["frequencies_mhz"] == tuple(range(10, 701, 10))
+    assert report["violations"] == 2  # noqa: PLR2004
     cable_returns.evaluate(board, report, 1.5)
     assert report["violations"] == 2  # noqa: PLR2004 - one extra pair
     report["plane_crossings"] = [{"net": "srclk"}]

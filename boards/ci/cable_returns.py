@@ -91,7 +91,13 @@ def _pairs(
     )
 
 
-def evaluate(board: pcbnew.BOARD, report: ReturnReport, limit: float | None) -> None:
+def evaluate(
+    board: pcbnew.BOARD,
+    report: ReturnReport,
+    limit: float | None,
+    *,
+    sweep: bool = False,
+) -> None:
     """Keep raw flags. Only an explicit impedance budget changes the gate."""
     box = board.GetBoardEdgesBoundingBox()
     edges = (box.GetLeft(), box.GetTop(), box.GetRight(), box.GetBottom())
@@ -108,7 +114,8 @@ def evaluate(board: pcbnew.BOARD, report: ReturnReport, limit: float | None) -> 
         ports.append((x, y))
     pairs = _pairs(board, report, ports)
     caps = _bypasses(board)
-    values = model.impedances(ports, caps, pairs)
+    frequencies = tuple(range(10, 701, 10)) if sweep else model.FREQUENCIES_MHZ
+    values = model.impedances(ports, caps, pairs, frequencies=frequencies)
     rows = []
     covered = set()
     failed = 0
@@ -128,7 +135,7 @@ def evaluate(board: pcbnew.BOARD, report: ReturnReport, limit: float | None) -> 
         )
     unscored = sorted(set(range(len(ports))) - covered)
     report["plane_model"] = {
-        "frequencies_mhz": model.FREQUENCIES_MHZ,
+        "frequencies_mhz": frequencies,
         "esl_nh": model.ESL_NH,
         "esr_ohm": model.ESR_OHM,
         "core_mm": model.CORE_MM,
