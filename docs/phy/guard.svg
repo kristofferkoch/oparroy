@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 480" role="img" aria-labelledby="title desc">
+<title id="title">Local steering and bias</title>
+<desc id="desc">D10 charges guard from VDD. R11 and R12 set bias. D9 feeds gate A. D7 steers gate A to guard and ground. D6 protects the local drive A.</desc>
+<defs>
+  <g id="r"><path d="M-50 0H-30M30 0H50"/><rect x="-30" y="-10" width="60" height="20" fill="white"/></g>
+  <g id="c"><path d="M-50 0H-7M7 0H50M-7 -21V21M7 -21V21"/></g>
+  <g id="gnd"><path d="M-17 0H17M-11 7H11M-5 14H5"/></g>
+  <g id="d"><path d="M-50 0H-14M14 0H50M-14 -16L14 0L-14 16Z M14 -17V17"/></g>
+  <g id="z"><use xlink:href="#d"/><path d="M14 -17l-7 -5M14 17l7 5"/></g>
+</defs>
+<rect width="1080" height="480" fill="#fff"/>
+<g fill="none" stroke="#16334b" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" font-family="Arial, Liberation Sans, sans-serif">
+<text x="35" y="46" font-size="18" fill="#2e58a1" font-weight="700" stroke="none" text-anchor="start">PRECHARGE</text>
+<text x="393" y="46" font-size="18" fill="#007867" font-weight="700" stroke="none" text-anchor="start">RESTORE</text>
+<text x="802" y="46" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">STEER</text>
+<path d="M46 109H79M179 109H980M199 109V209M199 309V417M332 109V209M332 309V417M468 109V118M468 218V324M468 424V436M587 265V311M587 411V436M468 265H628M728 265H806M806 109V132M806 232V298M806 398V436M980 109V132M980 232V298M980 398V436" stroke="#16334b" stroke-width="3"/>
+<use xlink:href="#d" transform="translate(129 109) rotate(0)" stroke="#16334b"/>
+<text x="129" y="78" font-size="19" fill="#2e58a1" font-weight="700" stroke="none" text-anchor="middle">D10</text>
+<text x="46" y="94" font-size="18" fill="#2e58a1" font-weight="400" stroke="none" text-anchor="middle">VDD</text>
+<use xlink:href="#z" transform="translate(199 259) rotate(-90)" stroke="#16334b"/>
+<use xlink:href="#c" transform="translate(332 259) rotate(90)" stroke="#16334b"/>
+<use xlink:href="#r" transform="translate(468 168) rotate(90)" stroke="#16334b"/>
+<use xlink:href="#r" transform="translate(468 374) rotate(90)" stroke="#16334b"/>
+<use xlink:href="#c" transform="translate(587 361) rotate(90)" stroke="#16334b"/>
+<use xlink:href="#d" transform="translate(678 265) rotate(0)" stroke="#16334b"/>
+<use xlink:href="#d" transform="translate(806 182) rotate(-90)" stroke="#b1491d"/>
+<use xlink:href="#d" transform="translate(806 348) rotate(-90)" stroke="#b1491d"/>
+<circle cx="806" cy="265" r="5" fill="#b1491d" stroke="none"/>
+<use xlink:href="#d" transform="translate(980 182) rotate(-90)" stroke="#b1491d"/>
+<use xlink:href="#d" transform="translate(980 348) rotate(-90)" stroke="#b1491d"/>
+<circle cx="980" cy="265" r="5" fill="#b1491d" stroke="none"/>
+<use xlink:href="#gnd" transform="translate(199 417) rotate(0)" stroke="#16334b"/>
+<use xlink:href="#gnd" transform="translate(332 417) rotate(0)" stroke="#16334b"/>
+<use xlink:href="#gnd" transform="translate(468 436) rotate(0)" stroke="#16334b"/>
+<use xlink:href="#gnd" transform="translate(587 436) rotate(0)" stroke="#16334b"/>
+<use xlink:href="#gnd" transform="translate(806 436) rotate(0)" stroke="#16334b"/>
+<use xlink:href="#gnd" transform="translate(980 436) rotate(0)" stroke="#16334b"/>
+<circle cx="199" cy="109" r="5" fill="#16334b" stroke="none"/>
+<circle cx="332" cy="109" r="5" fill="#16334b" stroke="none"/>
+<circle cx="468" cy="109" r="5" fill="#16334b" stroke="none"/>
+<circle cx="806" cy="109" r="5" fill="#16334b" stroke="none"/>
+<circle cx="468" cy="265" r="5" fill="#007867" stroke="none"/>
+<circle cx="587" cy="265" r="5" fill="#007867" stroke="none"/>
+<text x="156" y="254" font-size="18" fill="#16334b" font-weight="700" stroke="none" text-anchor="end">D11</text>
+<text x="156" y="278" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">3.9 V</text>
+<text x="296" y="254" font-size="18" fill="#16334b" font-weight="700" stroke="none" text-anchor="end">C3</text>
+<text x="296" y="278" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">100 nF</text>
+<text x="436" y="162" font-size="18" fill="#16334b" font-weight="700" stroke="none" text-anchor="end">R11</text>
+<text x="436" y="186" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">3.3 kΩ</text>
+<text x="436" y="368" font-size="18" fill="#16334b" font-weight="700" stroke="none" text-anchor="end">R12</text>
+<text x="436" y="392" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">820 Ω</text>
+<text x="555" y="355" font-size="18" fill="#16334b" font-weight="700" stroke="none" text-anchor="end">C4</text>
+<text x="555" y="379" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">100 nF</text>
+<text x="678" y="227" font-size="19" fill="#007867" font-weight="700" stroke="none" text-anchor="middle">D9 · A</text>
+<text x="526" y="249" font-size="20" fill="#007867" font-weight="700" stroke="none" text-anchor="middle">bias</text>
+<text x="640" y="93" font-size="20" fill="#2e58a1" font-weight="700" stroke="none" text-anchor="middle">guard</text>
+<text x="834" y="189" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">D7</text>
+<text x="834" y="355" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">D7</text>
+<text x="819" y="259" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">gate_a</text>
+<text x="1008" y="189" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">D6</text>
+<text x="1008" y="355" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">D6</text>
+<text x="993" y="259" font-size="18" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">drive_a</text>
+</g>
+</svg>

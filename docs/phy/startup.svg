@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 440" role="img" aria-labelledby="title desc">
+<title id="title">First training character after silence</title>
+<desc id="desc">The first gate peak only reaches 1.725 volts. The shaded region covers the 1.30 to 2.20 V rising threshold range. The input recovers over successive highs.</desc>
+
+<rect width="1080" height="440" fill="#fff"/>
+<g fill="none" stroke="#16334b" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" font-family="Arial, Liberation Sans, sans-serif">
+<rect x="70" y="165" width="968" height="76.5" rx="8" fill="#fce9d7" stroke="none"/>
+<path d="M158 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="158" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">0</text>
+<path d="M246 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="246" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">1</text>
+<path d="M334 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="334" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">2</text>
+<path d="M422 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="422" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">3</text>
+<path d="M510 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="510" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">4</text>
+<path d="M598 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="598" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">5</text>
+<path d="M686 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="686" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">6</text>
+<path d="M774 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="774" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">7</text>
+<path d="M862 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="862" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">8</text>
+<path d="M950 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="950" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">9</text>
+<path d="M1038 84V352" stroke="#d4e0e5" stroke-width="1"/>
+<text x="1038" y="382" font-size="17" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">10</text>
+<path d="M70 352H1038" stroke="#cedae1" stroke-width="1"/>
+<text x="52" y="358" font-size="18" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">0</text>
+<path d="M70 267H1038" stroke="#cedae1" stroke-width="1"/>
+<text x="52" y="273" font-size="18" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">1</text>
+<path d="M70 182H1038" stroke="#cedae1" stroke-width="1"/>
+<text x="52" y="188" font-size="18" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">2</text>
+<path d="M70 97H1038" stroke="#cedae1" stroke-width="1"/>
+<text x="52" y="103" font-size="18" fill="#51677a" font-weight="400" stroke="none" text-anchor="end">3</text>
+<text x="45" y="65" font-size="18" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">V</text>
+<text x="554" y="419" font-size="18" fill="#51677a" font-weight="400" stroke="none" text-anchor="middle">Time from the first start bit (µs)</text>
+<path d="M70.00,97.57 158.00,97.57 158.47,326.36 158.91,343.51 159.23,343.84 192.49,345.78 246.00,348.00 246.48,114.47 247.02,101.15 248.00,99.65 249.40,98.61 253.98,97.82 334.00,97.73 334.51,335.13 334.76,343.25 335.43,346.52 336.42,347.97 422.00,349.99 422.48,116.30 422.66,105.82 423.09,102.39 424.11,100.36 425.52,98.99 427.28,98.29 429.92,97.97 510.00,97.84 510.50,334.21 510.73,342.97 511.38,346.43 512.61,349.09 513.67,349.91 598.00,350.93 598.49,115.89 598.69,106.11 599.19,102.71 600.25,100.54 601.66,99.12 603.42,98.41 606.06,98.08 686.00,97.93 686.51,334.91 686.75,343.28 687.42,346.57 689.01,349.66 690.77,350.83 774.00,351.38 774.49,116.49 774.68,106.58 775.20,102.99 776.26,100.72 777.66,99.24 779.42,98.50 782.06,98.17 862.00,97.99 862.50,333.96 862.73,342.91 863.37,346.42 865.13,349.81 866.36,350.86 867.59,351.27 950.00,351.60 950.49,116.97 950.68,106.85 951.20,103.13 952.26,100.82 953.49,99.45 955.25,98.62 957.89,98.24 1038.00,98.05" stroke="#2e58a1" stroke-width="3.5"/>
+<path d="M70.00,320.96 158.04,320.96 158.54,333.90 159.05,334.77 200.23,336.84 246.07,338.16 246.51,331.46 247.82,269.51 249.05,238.26 250.81,217.94 252.04,211.73 253.63,207.96 256.09,205.95 260.67,205.36 334.03,206.91 335.60,323.50 336.10,338.37 422.06,338.94 423.93,234.67 425.16,193.62 426.92,166.94 428.16,158.78 429.56,154.21 430.62,152.48 432.03,151.30 433.79,150.69 436.60,150.46 510.00,152.57 510.44,164.75 511.91,288.64 512.79,329.82 513.32,338.98 598.05,338.58 600.25,203.80 601.31,168.87 602.54,146.77 604.12,133.35 605.00,129.61 606.23,126.64 607.47,125.14 609.23,124.20 615.74,123.80 686.11,126.24 688.30,283.18 689.36,321.52 690.42,338.49 774.06,337.81 776.26,194.47 777.31,157.76 778.54,134.54 779.95,121.48 780.83,117.17 782.06,113.75 783.30,112.03 784.88,111.04 790.51,110.55 862.12,113.13 864.60,282.92 866.01,323.06 866.71,333.94 867.42,337.84 950.05,337.01 951.73,217.97 952.96,162.15 954.72,125.87 955.95,114.79 957.54,108.20 959.30,105.68 962.64,105.00 1038.00,107.22" stroke="#007867" stroke-width="3.5"/>
+<path d="M80 38h34" stroke="#2e58a1" stroke-width="5"/>
+<text x="128" y="45" font-size="19" fill="#2e58a1" font-weight="700" stroke="none" text-anchor="start">U2 output</text>
+<path d="M315 38h34" stroke="#007867" stroke-width="5"/>
+<text x="363" y="45" font-size="19" fill="#007867" font-weight="700" stroke="none" text-anchor="start">U1 input</text>
+<path d="M544 38h34" stroke="#b1491d" stroke-width="5"/>
+<text x="592" y="45" font-size="19" fill="#b1491d" font-weight="700" stroke="none" text-anchor="start">Possible rising thresholds  /  3.0 V supply</text>
+<text x="290" y="188" font-size="17" fill="#b1491d" font-weight="700" stroke="none" text-anchor="middle">1.725 V</text>
+</g>
+</svg>

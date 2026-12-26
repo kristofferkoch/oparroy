@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside the AC link · Oparroy X035</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#15334a;--teal:#007464;--muted:#486074;--line:#cbdadf;--rust:#ae481b}
+body{margin:0;background:#f7f9f8;color:var(--ink);font:18px/1.6 system-ui,sans-serif}
+main,nav,header>div,footer{width:min(1050px,91%);margin:auto}
+header{background:#102e45;color:white;padding:52px 0 40px}
+.overline,h3,figcaption,button,nav,th,.num,summary{font:600 14px/1.5 ui-monospace,monospace}
+.overline,h3,.num{letter-spacing:.09em;text-transform:uppercase}
+.overline{color:#84dfc6}
+h1,h2{letter-spacing:-.045em;line-height:1.09;text-wrap:balance}
+h1{font-size:clamp(44px,6vw,76px);margin:19px 0}
+header p{margin:0;max-width:710px;color:#deebf1;font-size:clamp(18px,2vw,22px)}
+nav{display:flex;gap:12px 30px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--line)}
+a{color:var(--teal);text-underline-offset:4px}
+nav a{text-decoration:none}
+a:hover{text-decoration:underline}
+section{padding:48px 0;border-bottom:1px solid var(--line)}
+.num,h3{color:var(--teal)}
+h2{font-size:clamp(32px,4vw,46px);margin:12px 0 18px}
+h3{margin:0 0 8px}
+p{margin:0 0 16px;max-width:76ch}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px 44px}
+.cols p:last-child{margin-bottom:0}
+figure{margin:26px 0;border:1px solid var(--line);background:white;border-radius:12px;overflow:hidden}
+.scroll{overflow-x:auto}
+.art{position:relative;min-width:760px}
+img{display:block;width:100%}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:14px;color:var(--muted);border-top:1px solid #e4ecee;padding:12px 18px;font-weight:400}
+button{border:1px solid #b9d1d3;border-radius:6px;background:white;color:var(--teal);padding:7px 14px;cursor:pointer;white-space:nowrap}
+button:hover{background:#ebf8f4}
+aside{padding:18px 22px;border-left:4px solid var(--rust);background:#fff0e4;margin:24px 0 0}
+.control{padding:18px 24px;background:#e8f4f1;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+input{flex:1;min-width:150px;accent-color:var(--teal)}
+output{font-weight:700;font-variant-numeric:tabular-nums}
+#threshold{position:absolute;left:6.48%;right:3.89%;border-top:2px dashed var(--rust);pointer-events:none}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;margin:8px 0 18px;font-size:16px}
+td,th{padding:12px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th{color:var(--muted)}td:first-child,th:first-child{text-align:left}
+summary{cursor:pointer;color:var(--teal);padding:14px 0}
+footer{padding:32px 0 56px;color:var(--muted);font-size:16px}
+footer a{display:inline-block;margin:4px 14px 6px 0}
+@media(max-width:720px){.scroll::before{content:"Scroll sideways to explore  →";display:block;margin:9px 14px 0;color:var(--muted);font-size:13px}.cols{grid-template-columns:1fr;gap:22px}body{font-size:16px}section,header{padding:30px 0}figcaption{padding:10px;font-size:12px}.control{padding:12px}nav{gap:8px 15px}td,th{font-size:13px;padding:9px 4px}}
+</style>
+</head>
+<body>
+<header><div>
+<div class="overline">Oparroy &nbsp; / &nbsp; X035 physical layer &nbsp; / &nbsp; Prototype</div>
+<h1>Inside the AC link</h1>
+<p>A UART can hold its wire high indefinitely. A series capacitor passes the edge, then the receiver forgets the level. Here’s how two nodes find each other again.</p>
+</div></header>
+<nav aria-label="Contents">
+<a href="#hop">01 One hop</a><a href="#guard">02 Clamps</a><a href="#start">03 First edge</a><a href="#sync">04 Sync</a><a href="#limits">05 Limits</a>
+</nav>
+<main>
+<section id="hop">
+<div class="num">01 &nbsp; Signal path</div>
+<h2>Follow one bit from PB3 to PA3</h2>
+<p>The X035 sends channel A out of its right connector. The next node receives it on the left. Channel B runs the other way on pin 7, from PA2 to PB4. Both directions use single-ended signals and share five ground returns.</p>
+<figure>
+<div class="scroll"><div class="art"><img src="hop.svg" alt="U2 drives R2 and pin 5. At the next node R3 and C5 feed U1, with R5 to ground."></div></div>
+<figcaption>Channel A · Two different nodes · Local clamps and supply bypasses omitted <button>Zoom in</button></figcaption>
+</figure>
+<div class="cols">
+<div><h3>At the transmitter</h3><p>U2 buffers the MCU pin. The 150 Ω resistor damps the cable and limits sustained short current. D2 and D3 divert transients at the connectors. The local drive clamp sits before R2, so its charging current bypasses that resistor.</p></div>
+<div><h3>At the receiver</h3><p>R3 limits the transient current. C5 interrupts steady current between the cable and receiver bias. R5 lets the gate relax after an edge. U1 uses different rising and falling thresholds to turn that analog waveform back into a logic signal.</p></div>
+</div>
+<aside><strong>Why keep the grounds?</strong> C5 passes any sudden voltage change, including a jump in ground potential. The TVS can also conduct. This link provides no galvanic isolation. Mate connectors with power off.</aside>
+</section>
+<section id="guard">
+<div class="num">02 &nbsp; Local protection</div>
+<h2>Where the charge goes</h2>
+<p>Look inside one node. Its incoming <b>gate_a</b> and outgoing <b>drive_a</b> belong to different cable spans. Both use the same local guard capacitor. Channel B shares the guard and bias too.</p>
+<figure>
+<div class="scroll"><div class="art"><img src="guard.svg" alt="D10 charges C3. R11 and R12 feed C4 and D9. D7 and D6 steer the gate and drive between ground and guard."></div></div>
+<figcaption>One node · Each pair marked D6 or D7 shares one BAT54S package · Diode bars mark cathodes <button>Zoom in</button></figcaption>
+</figure>
+<div class="cols">
+<div><h3>Positive excursions</h3><p>D10 precharges C3 from VDD. When a drive or gate rises far enough above guard, the upper Schottky diode conducts into C3. D11 shunts excess charge. Its 3.9 V label applies at a test current. The actual guard voltage varies with current.</p></div>
+<div><h3>Negative excursions</h3><p>The lower diode catches a deep negative swing. D9 starts restoring the gate earlier, drawing on C4. The unloaded divider sets bias near 20% of guard. Two simultaneous falling edges pull on the same reservoir, so activity on one port can affect the other.</p></div>
+</div>
+<p style="margin-top:22px">In the 10 cm model, bias dips to <b>0.417 V</b>. Disconnecting D9 drives the receiver gate to <b>−0.354 V</b>, outside recommended operation. This is why the restore path matters even with the ground clamp fitted.</p>
+</section>
+<section id="start">
+<div class="num">03 &nbsp; Acquisition</div>
+<h2>The first high can disappear</h2>
+<p>After a long idle the transmitter is high, but R5 has pulled the gate low. The UART may see a break. The first start bit drives the gate further down, so there may be no new falling edge. D9 supplies charge as the low pulses gradually shift the voltage across C5.</p>
+<figure>
+<div class="scroll"><div class="art"><img src="startup.svg" alt="Simulated U2 output and U1 input during the first ten microseconds. The first high peaks at 1.725 V."><div id="threshold"></div></div></div>
+<div class="control"><label for="limit">Rising threshold <output id="volts">2.20 V</output></label><input id="limit" type="range" min="130" max="220" value="220" step="1"><output aria-live="polite" id="verdict"></output></div>
+<figcaption>ngspice · Two 10 cm loops · 3.0 V · 25 °C · 22 Ω source · 5 ns edges · 1 Mbaud <button>Zoom in</button></figcaption>
+</figure>
+<p>Move the dashed line through the specified rising threshold range. At 1.30 V, the first peak clears it. At 2.20 V, the receiver can miss that high entirely. The next high reaches about 2.37 V. The slider compares one peak with one threshold. It does not simulate U1 propagation or UART sampling.</p>
+<p>The orange band applies at <strong>3.0 V through 85 °C</strong>. The part sheet gives no corresponding 3.3 V row. The blue trace shows the loaded driver pin. The green trace stops at U1’s input.</p>
+</section>
+<section id="sync">
+<div class="num">04 &nbsp; Line coding</div>
+<h2>Give the UART a clean restart</h2>
+<p>Each data character carries six payload bits in a byte with four ones and four zeros. Add one low start bit and one high stop bit and the wire spends five bit times at each level. That balance controls baseline drift. An ordinary run of 0xFF bytes would spend nine of every ten bits high.</p>
+<figure>
+<div class="scroll"><div class="art"><img src="sync.svg" alt="Bit 78 is low. Bits 79 to 87 stay high. Bit 88 starts the sync character."></div></div>
+<figcaption>Ideal transmitted bits · 8N1 · 1 µs per bit · Time runs left to right <button>Zoom in</button></figcaption>
+</figure>
+<div class="cols">
+<div><h3>Train and rearm</h3><p>Send eight 0x55 characters. Allow the first for analog recovery. A receiver that starts late could lock onto the low at bit 78. The stop at 79 plus eight extra high bits gives it time to sample a stop before bit 88.</p></div>
+<div><h3>Recognize sync</h3><p>Send 0xE8 least significant bit first. The sync start at 88 breaks the long high. Discard stale data and UART errors before acquisition. Check length, padding, identity, freshness and integrity before acting on a frame.</p></div>
+</div>
+<aside><strong>Will the long high survive?</strong> The capacitor also makes a long mark droop. In the reference simulation the mark stays above 2.63 V from its first midpoint. Once U1 has switched high, its falling threshold decides when it switches back.</aside>
+</section>
+<section id="limits">
+<div class="num">05 &nbsp; Qualification</div>
+<h2>What still limits the link?</h2>
+<p>Local clamp capacitance matters even on short leads. Long cables leave less time for clock calibration. The receiver measures a 64-bit interval between training edges 14 and 78. At 48 MHz, two timer ticks give it just 41.7 ns of error budget.</p>
+<table>
+<thead><tr><th>Span</th><th>Probe per contact</th><th>Interval error bound</th><th>Time left</th></tr></thead>
+<tbody>
+<tr><td>10 cm</td><td>0 pF</td><td>20.72 ns</td><td>20.95 ns</td></tr>
+<tr><td>3 m</td><td>0 pF</td><td>32.97 ns</td><td>8.70 ns</td></tr>
+<tr><td>3 m</td><td>20 pF</td><td>39.57 ns</td><td>2.10 ns</td></tr>
+<tr style="color:var(--rust)"><td>3 m</td><td>50 pF</td><td>47.86 ns</td><td>−6.19 ns</td></tr>
+</tbody></table>
+<p>“Time left” uses 41.67 ns before timer quantization, buffer variation and jitter. A probe alone can push the 3 m case over budget. Start unloaded, then repeat with a known low-capacitance probe.</p>
+<div class="cols">
+<div><h3>Switching stress</h3><p>The vendor output model gives a 77.1 mA typical falling peak with 10 pF per steering junction at 10 cm. It exceeds 50 mA for 0.71 ns. Measure loaded slew and diode charge, then obtain repetitive pulse guidance for both outputs.</p></div>
+<div><h3>Power-up stress</h3><p>With both outputs low, D10 peaks at 1.10 mA in the 2.7 mV/µs slew model and 285 mA for a 1 µs rise to 3.6 V. Its 30 mA average rating leaves the pulse question open. Check real supply ramps and stored charge at restart.</p></div>
+</div>
+<aside><strong>Prototype only.</strong> Keep fabrication release and live fault tests on hold. Use passive replicas to check short circuits, clamp residuals, lost grounds and powered-off paths first.</aside>
+</section>
+</main>
+<footer>
+<h3>Engineering references</h3>
+<a href="https://github.com/kristofferkoch/oparroy/blob/main/design/x035_ac.py">Circuit capture</a>
+<a href="https://github.com/kristofferkoch/oparroy/blob/main/docs/x035-ac.md">Parts and framing</a>
+<a href="https://github.com/kristofferkoch/oparroy/blob/main/docs/x035-ac-screen.md">Simulation conditions</a>
+<a href="https://github.com/kristofferkoch/oparroy/blob/main/docs/x035-ac-ibis.md">Driver model</a>
+<a href="https://github.com/kristofferkoch/oparroy/blob/main/datasheets/74LVC2G17/notes/facts.md">Buffer limits</a>
+<details><summary>How the figures work</summary>
+<p>The schematics use SVG symbols defined once in each drawing. Move a component by editing its translate coordinates. Rotate a diode by 180° to reverse it. Keep each filled dot at a connected junction. The Python circuit capture defines the actual wiring.</p>
+<p>The startup plot uses channel A from the AC screen. Run the two 10 cm loopbacks with default settings, subtract 1 µs from the time axis and plot drive_a and gate_a. The timing sketch shows ideal transmitted bits.</p></details>
+</footer>
+<script>
+for (const button of document.querySelectorAll('figure button')) {
+  button.addEventListener('click', () => {
+    const art = button.closest('figure').querySelector('.art')
+    const zoom = !art.style.width
+    art.style.width = zoom ? 'max(150%, 1250px)' : ''
+    button.textContent = zoom ? 'Zoom out' : 'Zoom in'
+  })
+}
+const slider = document.querySelector('#limit')
+function update() {
+  const v = slider.valueAsNumber / 100
+  document.querySelector('#threshold').style.top = (352 - 85 * v) / 440 * 100 + '%'
+  document.querySelector('#volts').textContent = v.toFixed(2) + ' V'
+  document.querySelector('#verdict').textContent = v <= 1.72517 ? 'First high crosses' : 'First high missed'
+}
+slider.addEventListener('input', update)
+update()
+</script>
+</body>
+</html>
