@@ -69,13 +69,42 @@ falling edges. This catches retriggers at intermediate thresholds.
 The nine-bit high stays above 2.63 V from its first midpoint in the
 reference cases. Hold needs the falling threshold, not another rise.
 
-Bracket the falling crossings at bits 14 and 78 independently.
+### Capture interval
+
+Bracket the falling crossings at bits 14 and 78 on the same gate.
 The [two-tick budget](two-ports.md#independent-link-clocks) totals
-41.7 ns at 48 MHz. The 3 m bound leaves only 8.8 ns for capture
-quantization, buffer variation and jitter. It cannot establish a pass.
-Check threshold correlation, timer phase and UART handover before sync
-at bit 88. The 120 ns spread allowance also includes both buffers.
-Their tabulated delay uses different loading and input slew.
+41.67 ns at 48 MHz. At the fast receiver corner (48 MHz × 1.022)
+each tick takes 20.38 ns. Two timestamps quantized on the same
+free-running timer can differ from the actual interval by up to one
+tick. Reserve that tick, then subtract the independent crossing bound.
+A negative reserve means the model cannot certify the interval. It
+does not predict a missed capture.
+
+| Cable | Probe pF/contact | Independent ns | Reserve ns | Fixed threshold ns | ≤100 mV shift ns |
+| ----- | ---------------: | -------------: | ---------: | -----------------: | ---------------: |
+| 2 cm  | 0                | 20.60          | −0.22      | 0.79               | 4.19             |
+| 5 cm  | 0                | 20.64          | −0.26      | 0.78               | 4.19             |
+| 10 cm | 0                | 20.72          | −0.34      | 0.78               | 4.22             |
+| 3 m   | 0                | 32.94          | −12.55     | 1.36               | 6.49             |
+| 3 m   | 20               | 39.51          | −19.13     | 2.12               | 8.06             |
+| 3 m   | 50               | 48.04          | −27.65     | 4.06               | 13.14            |
+
+This ngspice 47 replay uses equal cable lengths. Its interval bounds
+differ by up to 0.18 ns from the fixture runs below. The last two columns
+bound the analog contribution if U1's falling threshold stays fixed
+or moves by at most 100 mV over 64 bits. The screen divides 0.6–1.5 V
+into 10 mV bins. For each bin it compares the earliest first crossing
+on one edge with the latest first crossing on the other, expanding
+the bin by the allowed shift. It checks both directions and both gates.
+This includes the bin width even for a fixed threshold.
+
+Keep independent limits until vendor data or measurements bound
+threshold movement across supply ripple, load and temperature. At
+3 m with unloaded contacts, a 100 mV bound would leave 13.89 ns for
+buffer delay variation, capture synchronization and jitter. Verify
+timer phase and UART handover before sync at bit 88. The separate
+120 ns spread allowance includes both buffers. Their tabulated delay
+uses different loading and input slew.
 
 At 3.3 V the model gives gates of 0.197–3.248 V at 10 cm and
 0.198–3.246 V at 3 m. Table 11 lacks a 3.3 V row. Obtain guaranteed

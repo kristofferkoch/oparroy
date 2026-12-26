@@ -5,7 +5,15 @@ from dataclasses import replace
 import pytest
 
 from design.x035_ac import capture
-from design.x035_ac_screen import Trial, inrush_ma, run, score, sensitivity, transition
+from design.x035_ac_screen import (
+    Trial,
+    calibration_bound,
+    inrush_ma,
+    run,
+    score,
+    sensitivity,
+    transition,
+)
 from oparroy.dsl import KiCadLibraries
 
 _RISE_MIN = 1.3
@@ -32,6 +40,13 @@ def test_loopbacks(kicad_libs: KiCadLibraries, length: float) -> None:
         assert result.spread_ns < _SPREAD_NS
         assert result.calibration_ns < 2e3 / 48
         assert 0 < result.peak_ma < _BIAS_MA
+        assert (
+            result.fixed_threshold_ns <= result.shift_100mv_ns <= result.calibration_ns
+        )
+        if trial == cases[0] and length in (0.02, 0.05, 0.1, 3):
+            # The uncorrelated reference traces exhaust the fast-clock budget.
+            assert result.capture_reserve_ns < 0
+            assert result.shift_100mv_ns < 1e3 / (48 * 1.022)
 
 
 def test_mixed_lengths(kicad_libs: KiCadLibraries) -> None:
@@ -102,3 +117,22 @@ def test_guard_precharge(kicad_libs: KiCadLibraries) -> None:
     assert inrush_ma(board, 300, tracking=False) == pytest.approx(33.82, rel=0.01)
     assert inrush_ma(board, 300, tracking=True) == pytest.approx(18.13, rel=0.01)
     assert inrush_ma(board, 3600, tracking=False) == pytest.approx(285.32, rel=0.01)
+
+
+def test_training_threshold_correlation() -> None:
+    # Identical linear falls take 90 ns through the 0.9 V threshold range.
+    # Bound a common threshold to one bin, then allow 100 mV movement.
+    ramp = [(0.0, -2.0), (200.0, 0.0)]
+    assert calibration_bound(ramp, ramp, shift_mv=0) == pytest.approx(1)
+    assert calibration_bound(ramp, ramp, shift_mv=100) == pytest.approx(11)
+    assert calibration_bound(ramp, ramp, shift_mv=900) == pytest.approx(90)
+    # Keep the signs of both possible changes between the two captures.
+    late = [(t + 8, v) for t, v in ramp]
+    for first, last in ((ramp, late), (late, ramp)):
+        assert calibration_bound(first, last, shift_mv=100) == pytest.approx(19)
+    with pytest.raises(ValueError, match="missing falling"):
+        calibration_bound(ramp, [(0.0, -2.0), (200.0, -0.7)], shift_mv=0)
+    with pytest.raises(ValueError, match="invalid threshold"):
+        calibration_bound(ramp, ramp, shift_mv=-1)
+    with pytest.raises(ValueError, match="invalid threshold"):
+        calibration_bound(ramp, ramp, shift_mv=901)
