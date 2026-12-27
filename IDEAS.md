@@ -29,6 +29,18 @@ real work — **move**, don't copy. Reference, don't duplicate.
     loader and accept a replacement. Keep [two-wire debug](datasheets/CH32X035/notes/sdi-debug.md)
     for provisioning and last-resort recovery. Test power cuts during
     page writes and boot record changes, plus a trial image that hangs.
+- **Powerline signalling on a 2-wire `GND + UNREG` bus (v2 derailing).**
+  Carry both 5–18 V `UNREG` power and multi-drop 2FSK (or simpler OOK)
+  data over just two conductors, with a choke inductor feeding `UNREG`
+  from the supply, an RC damper across the bus, and capacitive coupling
+  plus ~8 small R/C passives and a tap inductor per node into the
+  CH32V003 comparator and TIM2 capture (TIM1 PWM TX). Reopens
+  [DESIGN.md#21-ring-power-rail](DESIGN.md#21-ring-power-rail)'s
+  "node power never touches UNREG" rule in exchange for 2-wire cabling
+  and losing ring forwarding / bypass and positional addressing.
+  Coupling budget, ngspice model results (why the RC damper is
+  mandatory), BOM and bench plan:
+  [docs/powerline-signalling.md](docs/powerline-signalling.md).
 
 ## Fault tolerance
 
