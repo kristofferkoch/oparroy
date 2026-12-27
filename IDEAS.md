@@ -314,6 +314,64 @@ Differential reception still needs bounded common-mode voltage.
     count, panel support and alignment on a 0.8 mm array, plus how a failed node
     is marked, reworked and retested without losing its position record.
 
+## Low power
+
+Power-saving candidates for solar/battery-fed multi-node installations
+and remote masters. The current-draw breakdown, circuit math and silicon
+constraints behind these bullets are in
+[docs/low-power.md](docs/low-power.md); they are candidates, not settled
+design.
+
+- **Synchronized Stop duty cycle on X035 with the local buck left in
+  PFM.** Keep each node's 3.3 V buck enabled at µA-class `Iq` and put the
+  MCU in Stop (~75 µA typ without IWDG). Wake both link ports via EXTI on
+  `rx_a` (PA3) and `rx_b` (PB4) from supervisor wake/training bursts sent
+  from the chain ends, then run one batched slotted exchange per wake
+  window. Holding VDD on avoids unpowered-pad backfeed and ~20+ ms cold
+  boot. Verify `STOP_RST=1`, IWDG's effect on Stop current and post-wake
+  SDK bits:
+  [candidate modes](docs/low-power.md#candidate-power-saving-modes-and-verification-plan).
+- **Gate AC guard/bias and status LEDs during Stop rather than
+  redesigning the bias with an LDO.** Power LED (~1.3 mA) plus the AC
+  guard divider (~0.74 mA) keep a 75 µA Stop node near ~2.1 mA if left on.
+  Switching off the AC block's VDD feed removes its divider burn without
+  losing the `guard` bleed path that `R11/R12` provides; use a switch
+  whose ramp precharges `C3`/`C4` within the `0x55` training window (a
+  default-slew `TPS22919` is ~ms-class and needs accounting for). DNP or
+  switch the always-on power LED and hold working/link LEDs off or Hi-Z:
+  [bias gating](docs/low-power.md#preferred-bias-saving-approach-switch-bias-with-the-receiver).
+- **Power V003's `VDD/2` divider from a GPIO instead of enlarging its
+  resistors.** Driving the top of `Rth1` low during sleep drops the 165 µA
+  threshold-divider draw to ~0 µA while keeping the 10k/10k values that
+  set the 5 kΩ Thevenin source impedance. Avoid unbuffered MΩ dividers
+  (leakage/noise sensitivity) and external rail splitters on 3.3 V:
+  [threshold references](docs/low-power.md#bias-networks-and-threshold-references).
+- **Feed remote nodes over `UNREG` at 9–18 V (12 V nominal) with a PFM
+  synchronous local buck and high-value feedback resistors.** Extends the
+  [drop-`3V3` cable idea](#hardware): `SY8301ABC`-class 40 V PFM buck has
+  22 µA typ `Iq` (~0.26 mW at 12 V) and 1 ms soft-start, versus 5–11 mA
+  ground current for an `AMS1117` or 600 µA Force-PWM overhead on a
+  cheaper force-PWM buck. Size feedback resistors in the 10 kΩ–1 MΩ
+  guidance band (~25 µA bleed at 100 kΩ/32 kΩ) and measure light-load PFM
+  efficiency on the bench:
+  [power delivery](docs/low-power.md#power-delivery-for-solar-and-battery-systems).
+- **Gate payloads and sensors behind load switches, and report events
+  through slots or reserved AC control bytes — no extra IRQ wire.** A
+  ~3 mA radar or ~80 mA mmWave sensor dwarfs MCU sleep current; power them
+  through `TPS22919`-class switches (≤0.8 µA shutdown current) switched
+  off or duty-cycled per wake window. Wake local logic on GPIO EXTI
+  (buttons PA6/PA7 or a payload wake pin) and report with an urgent flag
+  in the existing telemetry slot; reserve an in-band push option for an
+  implemented `0x33`/`0xCC` control character between AC trains. True µs
+  trips stay on local hardware paths (timer brake):
+  [interrupt options](docs/low-power.md#node-to-master-interrupts).
+- **Split long-distance remote backhaul from short local sensor spans.**
+  Keep single-ended 470 Ω spans within their 10 m protected / 12 m best
+  reach (≤3 m target) using node re-timing, feed power over 12 V `UNREG`,
+  and put a differential trunk or local buffered storage between distant
+  sensor clusters and a remote master:
+  [reach limits](docs/low-power.md#reach-limits-for-remote-links).
+
 ## Node peripherals
 
 - **Load cell** as a supported sensor type. Interesting because it
