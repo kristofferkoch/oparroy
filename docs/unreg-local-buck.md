@@ -32,10 +32,15 @@ comparator directly.** Three catches shape the design:
    brake avoids it on-chip at the cost of slower, uncharacterized
    threshold behaviour. ADC feedback is the clean choice for closing
    the 3.3 V voltage loop.
-1. This likely **costs more than a cheap integrated buck IC** in
-   placements and parts — its appeal is full firmware control of
-   soft-start, switching frequency, PFM idle behaviour and brake-linked
-   fault response with zero extra controller IC quiescent current.
+1. **An integrated synchronous buck IC beats it on BOM cost,
+   placements, efficiency and start-up robustness** — verified against
+   live LCSC prices and vendor PDFs in
+   [section 6](#6-integrated-synchronous-buck-comparison). A ~$0.15–0.18
+   class synchronous IC plus ~6 passives comes to **fewer per-node
+   component dollars than the self-hosted parts** while eliminating the
+   bootstrap, the cut-out switch and the 1.8 V POR ramp crawl entirely.
+   The self-hosted design below is kept only as a control-flexibility
+   experiment, not as the preferred regulator.
 
 Peripheral pin and register facts cited below are cross-checked and
 recorded in the X035 sidecars:
@@ -503,69 +508,218 @@ works perfectly:
   needed for a multi-drop `UNREG`-only bus, and must be costed into any
   comparison against a shared 3V3 feed.
 
-## 6. BOM honesty and cheapest path to bench evidence
+## 6. Integrated synchronous buck comparison
 
-Ballpark extra placements for the self-hosted version on top of the
-`UNREG` input caps/connector and local 3.3 V decoupling (compare with
-the integrated-buck estimate in the Drop-`3V3` bullet: ~5–6 placements,
-ballpark $0.3–0.8 plus inductor/PCBA checks):
+Two user follow-ups prompted a real price/spec check (LCSC live catalog
+API and manufacturer PDFs, snapshot **2026-12-27**, USD prices):
 
-| Sub-block                                  | Added parts (approx.)                                                                                    | Placements                                |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Bootstrap R + clamp + OR diode + reservoir | `R_boot` 1206, `BZT52C3V9S`, `D_boot` Schottky, `C_boot` electrolytic/ceramic + 100 nF                   | 4–5                                       |
-| `R_boot` cut-out switch                    | `Q1` high-V PNP, `Q2` NPN, `Q3` `2N7002`, `R_b`/`R_be`/`R_pb`/`R_q2be`/gate pull-down ~5–6 R             | 8–9 (skip to omit auto-cutout, pay bleed) |
-| Power stage                                | 40–60 V P-FET, power Schottky, power inductor, `C_in`/`C_out` additions                                  | 4–5                                       |
-| PMOS gate drive                            | `2N7002` level-shift NMOS + 47 kΩ pull-down, gate pull-up R + speed-up C, ~10 V G–S zener, series R      | 5–6                                       |
-| Current sense / trip                       | freewheel shunt + RC filter (2 R/C); plus CMP1-only divider on C1, or `TLV3201` + divider/bias R's on C3 | 3–6                                       |
-| Total with auto-cutout                     | ~25–30 small passives/FETs/diodes on C3, or ~23–27 on C1                                                 | **~25–30 placements**                     |
+1. **Does an integrated buck have both switches?** Synchronous buck ICs
+   do: they integrate the high-side switch MOSFET and the low-side
+   synchronous-rectifier MOSFET, plus gate drivers and dead-time control,
+   bandgap reference, oscillator, internal loop compensation, UVLO,
+   internal soft-start, cycle-by-cycle current limit, hiccup short-circuit
+   protection and thermal shutdown. The tiny 100 nF bootstrap capacitor
+   for the internal high-side gate driver is still external (`BS` to
+   `LX`/`SW`). Not every integrated buck has both FETs — asynchronous
+   parts still need an external catch Schottky; here they are also not
+   cheaper (e.g. Silergy `SY8401ABC`, explicitly asynchronous 50 V /
+   0.8 A, LCSC $0.36–0.46 — pricier than the synchronous `SY8301ABC`).
+1. **Higher `f_sw` and efficiency** are real advantages of a dedicated
+   IC here — see the loss breakdown below.
 
-Trimming optional filter components still lands around
-**20–25 placements**, versus ~5–6 for an integrated buck. Per-node
-part cost of ~5 extra transistors + extra zener/Schottky/shunt + divider
-passives plausibly exceeds or matches a $0.3–0.8 buck IC before counting
-PCBA placement cost. JLCPCB Extended line fees are charged per line per
-build, amortized across the whole run — so consolidating onto Basic FETs
-helps mainly on BOM variety and board area per line, not by cancelling
-the per-board placement count.
+All candidate ICs below are synchronous with both switches and internal
+compensation. LCSC `smtLabel` (`BASE` = Basic, `EXPAND` = Extended) was
+cross-checked against known Basic parts (`C25744`, `C14663`) and a JLCPCB
+page (`SM8102ABC` Extended) and matches JLCPCB's own Basic/Extended
+labels (`SY8301ABC` confirmed `Extended` and `Synchronous Rectifier: Yes`
+on its JLCPCB part page). Stock numbers are LCSC store stock at the
+snapshot — re-check JLCPCB assembly stock and JLCPCB SMT cart prices when
+quoting (JLCPCB SMT unit prices can run a few percent above LCSC store
+ladders).
 
-**Where this idea earns bench time despite that cost:** it tests whether
-node-local regulation can be made explicitly fault-aware — switch
-frequency, soft-start and PFM synchronized to protocol/link state and
-watchdog/PVD health, brake shutoff in hardware with automatic or
-latched recovery, and automatic brownout retry backoff — in ways an
-opaque buck IC cannot be. Treat it as a control/integration experiment
-first, not a proven cost reduction.
+### Candidate synchronous ICs (all SOT-23-6, Extended at JLCPCB)
 
-Cheapest bench sequence (off-cable first, on 12 V bench `UNREG`):
+| Part (LCSC code)                                                            | VIN operating (abs max)         | `f_sw`                      | `Iq` typ and light-load mode                                                                                                                | LCSC unit price at ladder                                | Fit for `UNREG`                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------------------------------------------------------- | ------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [SY8301ABC](https://www.lcsc.com/product-detail/C2927130.html) (`C2927130`) | **4.5–40 V** (40 V)             | **2 MHz** typ (1.6–2.4 MHz) | **22 µA** (12–28 µA), **PFM / light-load efficient mode**                                                                                   | $0.2284 (min 5), $0.1761 @50, $0.1506 @150, $0.1278 @500 | **Best overall candidate.** Covers full 5–18 V `UNREG`, 40 V tolerance against hot-plug ringing, `EN` rated 40 V so tie straight to VIN (0 `EN` resistors). [Sidecar facts](../datasheets/SY8301/notes/facts.md): `RDS(on)` 380/180 mΩ, `Vref` 0.8 V ±1%, `tSS` **1 ms typ**, min on-time 80 ns. LCSC stock 26,755                                                      |
+| [RY8310](https://www.lcsc.com/product-detail/C370876.html) (`C370876`)      | 4.5–30 V (`EN` abs max 32 V)    | 1.4 MHz                     | **600 µA**, **Force-PWM only** (no PFM)                                                                                                     | $0.1117 (min 5), $0.0938 @50, $0.0849 @150               | Cheaper 30 V sync option, but Force-PWM + 600 µA `Iq` costs ~7.2 mW of IC overhead at 12 V even with zero load — worse idle efficiency than `SY8301`. [Vendor PDF](https://datasheet.lcsc.com/datasheet/pdf/e6404f8fa095715a0c0ca8ebe3941e80.pdf): `RDS(on)` 200/150 mΩ, `Vref` 0.8 V                                                                                   |
+| [MT2492](https://www.lcsc.com/product-detail/C89358.html) (`C89358`)        | **4.5–16 V** (**abs max 17 V**) | 0.6 MHz                     | PDF table **0.4 mA typ / 0.6 mA max** (LCSC param says 300 µA — [sidecar flags discrepancy](../datasheets/MT2492/notes/facts.md)), PFM mode | $0.0453 (min 5), $0.0373 @50, $0.0337 @150               | **12 V nominal feed only** — `VIN` abs max 17 V leaves almost no hot-plug margin even on 12 V without a local clamp, and never works on 18 V `UNREG`. `EN` abs max **6 V** → needs 2 extra resistors in a VIN divider (100 kΩ / 47 kΩ gives EN ≈ 3.8 V at 12 V, ~5.1 V at 16 V). Cheap IC is still **Extended** (`smtLabel = EXPAND`). `RDS(on)` 90/70 mΩ, `Vref` 0.6 V |
+| [JW5026](https://www.lcsc.com/product-detail/C185109.html) (`C185109`)      | 4.7–40 V                        | ~1.1 MHz (0.75–1.25 MHz)    | 40 µA (LCSC param)                                                                                                                          | $0.4111 @1, $0.3239 @10, $0.2861 @30, $0.2384 @100       | Second 40 V sync option (`Synchronous Rectifier: Yes` on JLCPCB page snippet), Extended, pricier than `SY8301` at LCSC ladder prices                                                                                                                                                                                                                                    |
 
-1. **Bootstrap + PVD + handover switch standalone:** power `Q1`/`Q2`/`Q3`
-   - `R_boot` + zener + `D_boot` on a bare G8R6 board with link buffers
-     unpowered or isolated. Verify VDD ramp stays clear of brownout
-     execution below 2.0 V (PVD `PLS = 01` trips and holds code before
-     peripheral start), `C_boot` charge time, `GPIO_cut` default-ON
-     behaviour across reset and `Q1` cutoff when GPIO goes high. Measure
-     standby/Sleep bleed at 9 V and 18 V and R temperature at 18 V.
-1. **Buck on `TIM1_CH3` (`PB11`) into an external load while bench rail
-   supplies MCU VDD through `D_boot`:** verify reset/brake/`CEN=0`
-   states leave power PMOS off, measure `Q1` PMOS gate VGS across 9–18 V
-   (`VGS` clamp and `R_pb`/gate network margins), check turn-on/off edge
-   times with the speed-up network, and tune DCM duty/PFM loop on 10–50 mA
-   loads. Only then close VDD self-power and cut `R_boot` over live.
-1. **Add hardware overcurrent trip and brownout latch:** test Option C3
-   (`TLV3201` → `PB5` `BKIN`) first because it has documented CMP pin
-   paths and needs no `PC3` option-byte change. Verify `BKP`/`BKE` 1-`HB`
-   timing, `AOE = 1` vs `0` behaviour into a real 3.3 V short/load step,
-   and PVD `PLS = 10` latch stopping switching before VDD falls below
-   2.5 V. Test Option C1 (`CMP_BK` with `MODE1 = 0` and `EN3 = 0`) on a
-   **sacrificial standalone board with `RST_MODE = 11`** to learn whether
-   `CMP_BK` needs `MODE = 0` or `1` and how accurate CMP offset/hysteresis
-   is at 3.3 V VDD.
-1. **Two-node `UNREG`-only link test with staggered power:** power two
-   nodes from a common `UNREG` feed through separate local self-hosted
-   bucks and deliberately stagger/plug one node's `UNREG` or hold one in
-   brownout hiccup while the other transmits on `A`/`B`. Measure link
-   errors, local VDD droop on `UNREG` fault, hiccup frequency on the bus,
-   and dead/ramping node pin voltages against VDD+0.3 V limits.
+Sidecar PDFs and extracted pin/electrical tables are archived locally
+for `SY8301` ([facts](../datasheets/SY8301/notes/facts.md)) and `MT2492`
+([facts](../datasheets/MT2492/notes/facts.md)); `RY8310` and `JW5026`
+figures above cite their vendor datasheet PDFs and LCSC catalog fields.
+
+### Full external BOM and per-node component price
+
+SOT-23-6 synchronous parts use pins `BS`, `GND`, `FB`, `EN`, `IN`, `LX`.
+For `SY8301` with `EN` tied to `IN` (allowed up to 40 V abs max; datasheet
+warns only not to leave `EN` floating), external parts are **7
+placements** (datasheet Figure 1 and Applications Information):
+
+| Role                                                   | Candidate part                                                                                                                                                | Tier                                                                  | LCSC unit price                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------- |
+| Buck IC                                                | `SY8301ABC` `C2927130`                                                                                                                                        | Extended                                                              | $0.1761 @50 / $0.1506 @150          |
+| Inductor `L` = 4.7 µH                                  | `CR4018-4R7M` `C520304` (Isat 1.7 A, DCR 90 mΩ — large `Isat` margin; sized for IC class, fine for 15 mA load)                                                | Extended in this pick (pick a Basic inductor at capture if available) | $0.0460 @10 / $0.0366 @100          |
+| Input cap `CIN` 4.7 µF 25 V 0805 (`CL21A475KAQNNNE`)   | `C1779` (datasheet recommends 4.7 µF low-ESR `CIN`)                                                                                                           | **Basic**                                                             | $0.0198 @20 / $0.0149 @200          |
+| Output cap `COUT` 22 µF 6.3 V 0603 (`CL10A226MQ8NRNC`) | `C59461` (already in `design/parts_db.py`)                                                                                                                    | **Basic**                                                             | $0.0140 @20 / $0.0105 @200          |
+| Bootstrap cap `CBS` 100 nF                             | `C14663` (already in `parts_db.py`)                                                                                                                           | **Basic**                                                             | $0.0043 @100                        |
+| Feedback `R1`/`R2` (2 × 0603 R)                        | Basic R's; datasheet 3.3 V example uses `R1 = 100 kΩ`, `R2 = 32 kΩ` (`VOUT = 0.8 × (1 + R1/R2)`; pick nearest E96 such as 31.6–32 kΩ, verify tolerance stack) | **Basic**                                                             | ~$0.0014 each @100 (`C25804` class) |
+
+Checks on those passives: X5R DC-bias derating reduces effective
+capacitance (`4.7 µF` at 12–18 V on a 25 V part and `22 µF` at 3.3 V on a
+6.3 V part) — verify against the capacitor DC-bias curves and add a
+second `COUT` (+~$0.011 and +2 joints) if loop stability/ripple needs
+it. Large `R1`/`R2` within the datasheet's 10 kΩ–1 MΩ guidance keeps
+feedback bleed at ~25 µA on 3.3 V (~0.08 mW).
+
+Summing real LCSC ladder unit prices per node (one `COUT`, EN tied to
+VIN for `SY8301`/`RY8310`; four resistors for `MT2492` adding its `EN`
+divider):
+
+| Per-node external set                                                                                                              | Placements (solder joints) | Component cost @50-ladder                    | @100-ladder | @200-ladder                          |
+| ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------- | ----------- | ------------------------------------ |
+| `SY8301ABC` set (40 V, PFM)                                                                                                        | **7** (18 joints)          | **~$0.263**                                  | **~$0.254** | **~$0.220** (~$0.230 with 2× `COUT`) |
+| `RY8310` set (30 V, Force-PWM)                                                                                                     | **7** (18 joints)          | **~$0.181**                                  | **~$0.171** | **~$0.154**                          |
+| `MT2492` set (16 V max, EN divider)                                                                                                | **9** (22 joints)          | **~$0.127**                                  | **~$0.118** | **~$0.106**                          |
+| **Self-hosted discrete** (on-chip CMP C1 path, with `R_boot` cut-out switch; prices above with four estimated lines marked `est.`) | **~26** (~57 joints)       | **~$0.38** (of which ~$0.09 is `est.` lines) | **~$0.36**  | **~$0.34**                           |
+
+Self-hosted component breakdown (same live LCSC ladders, 50–200 pcs
+tiers; `est.` marks values estimated rather than fetched from a C-code):
+`AO3401A` $0.054–0.063 (30 V floor — a 40–60 V P-FET for 18 V may cost
+more) + `SS14` `C2480` catch $0.019 + 100 µH inductor `C2849543`
+$0.053–0.067 + level-shift `2N7002` `C8545` $0.015 + 4 gate resistors
+$0.006 + speed-up cap $0.004 + 10 V `G–S` zener (price proxied by
+`BZT52C3V9S` $0.017) + shunt (`est.` $0.03) + filter R/C (`est.` $0.006) +
+bootstrap `R_boot` (`est.` $0.005) + `BZT52C3V9S` $0.017 + `D_boot`
+`SS14` $0.019 + 2× `C59461` reservoir/output $0.021–0.028 + `C1779` input
+$0.015–0.020 + cut-out (2 BJTs `est.` $0.04 + `2N7002` $0.015 + 5 R
+$0.007) ≈ **$0.34–0.38/node** before assembly — and choosing external
+comparator option C3 adds `TLV3201` and passives on top.
+
+### JLCPCB assembly fees on Economic PCBA
+
+From JLCPCB's official fee table
+([pcb-assembly-price](https://jlcpcb.com/help/article/pcb-assembly-price),
+checked 2026-12-27):
+
+- **Per solder joint on Economic:** pre-reflow soldering **$0.016/joint**
+  plus SMT assembly **$0.0016/joint** = **$0.0176/joint**. (Shared
+  per-order setup $8.18 and stencil $1.53 on Economic apply equally to
+  both regulator options and are omitted from per-node deltas.)
+- **Extended feeder loading on Economic:** **$3.07 per Extended line
+  per order** (Basic lines $0 on Economic; Standard PCBA charges $1.53
+  Basic/Extended feeder loading per line and $25.56 single-side setup).
+
+Applying the joint fee per node and amortizing Extended feeder lines:
+
+- **Integrated `SY8301` set:** 18 joints → **~$0.32/node** in joint
+  fees. With the Extended `C520304` inductor there are **2 Extended
+  lines** (`$6.14/order`; if a Basic inductor is picked, 1 line →
+  `$3.07/order`). Amortized over a 40-node order (5 boards × 8 nodes),
+  $6.14 adds ~$0.15/node; over 160 nodes it adds ~$0.04/node.
+- **Integrated `MT2492` set:** 22 joints → **~$0.39/node** joint fees
+  plus Extended line amortization (`MT2492` is Extended too).
+- **Self-hosted:** ~57 joints → **~$1.00/node** joint fees, and its
+  sampled `BZT52C3V9S` zener and 100 µH inductor were also Extended
+  (plus any non-Basic shunt/resistor values), adding several Extended
+  lines to the order as well.
+
+Combining component cost + Economic joint fees (excluding shared setup
+and Extended line amortization): **`SY8301` ≈ $0.58/node, `RY8310` ≈
+$0.50, `MT2492` ≈ $0.51 — versus ~$1.38/node for the self-hosted
+discrete version** even before adding external comparator parts. Even
+on a small 40-node order with two Extended lines amortized, `SY8301`
+lands around **~$0.73/node** versus **~$1.5+/node** self-hosted. The
+earlier rough `$0.3–0.8` IC-only guess in the Drop-`3V3` bullet is
+outdated for these parts: the IC itself is $0.03–0.18, and the complete
+local regulator BOM with assembly is well under $0.6–0.7 per node on a
+realistic batch.
+
+### Why the integrated synchronous buck is more efficient here
+
+Your higher-frequency instinct is right — and the mechanism matters at
+a 10–20 mA node load (3.3 V × 10–20 mA = **33–66 mW** output):
+
+- **Synchronous rectifier FET vs Schottky drop:** at ~15 mA load with
+  ~28% high-side duty, freewheel current averages ~11 mA. A catch
+  Schottky with `Vf ≈ 0.4 V` burns **~4.4 mW** just in diode drop (~7–13%
+  of a 33–66 mW output). An integrated low-side FET at 180 mΩ `RDS(on)`
+  drops `0.015 × 0.18 ≈ 2.7 mV` and burns **\<0.1 mW** (`I²R` at 15 mA).
+- **Gate-drive energy scales linearly with `f_sw`:** our discrete PMOS
+  (`AO3401A` `Qg` up to 14 nC) driven over a ~10 V gate swing spends
+  `Qg × V × f_sw` — at 100 kHz that is **~14 mW** of gate-drive energy
+  (plus resistor pull-up conduction and slow turn-off into ~645 pF
+  `Ciss`). At 1–2 MHz the same gate drive would burn **~140–280 mW**,
+  multiples of the entire node load, and a 48 MHz timer tick gives only
+  **48 ticks per period at 1 MHz** (~2% duty LSB) or 24 ticks at 2 MHz.
+  An integrated IC drives its small FET gates with low-impedance CMOS
+  drivers, proper dead-time and a dedicated peak-current comparator
+  (`SY8301` min on-time 80 ns), so 1.4–2 MHz switching is practical and
+  uses a tiny 4.7 µH inductor instead of 100–220 µH.
+- **Light-load quiescent current dominates idle efficiency:** `SY8301`
+  burns **22 µA typ `Iq`** with a PFM light-load mode (`12 V × 22 µA ≈ 0.26 mW` of IC idle draw at 12 V input), whereas `RY8310` is
+  Force-PWM with 600 µA `Iq` (~7.2 mW at 12 V). Use large feedback
+  resistors (datasheet suggests 10 kΩ–1 MΩ) to keep divider bleed ~25 µA.
+- **Efficiency ballpark:** at 12 V → 3.3 V, 10–20 mA output, expect
+  roughly **~85–90% (estimate — bench-measure)** from `SY8301` in PFM
+  mode (its printed efficiency curve is for `VOUT = 5 V`, not 3.3 V at
+  10–20 mA) versus **~60–80% (estimate)** for the resistor-gate-driven
+  async PMOS + Schottky self-hosted converter. At ~88% efficiency a
+  50 mW (15 mA × 3.3 V) node load draws **~4.7 mA from a 12 V `UNREG`**
+  — inside the Drop-`3V3` bullet's 3.2–6.5 mA estimate — versus ~7–9 mA
+  for the discrete version plus any un-cut bootstrap resistor bleed.
+- **Biggest system win — clean direct start-up, no bootstrap at all:**
+  the integrated IC starts straight from `UNREG` on its own UVLO with
+  **1 ms typ soft-start** to a ±1%-reference 3.3 V rail. There is no
+  R+zener bootstrap, no crawl through the 1.8 V POR release point, no
+  handover cut-out transistors, no bootstrap bleed, and it covers the
+  full **5–18 V `UNREG`** range with the 40 V part (`SY8301`/`JW5026`) —
+  including the 5 V bus case that kills R+zener bootstrap. It also uses
+  **zero MCU pins, timers, comparators or ADC channels**, leaving all
+  G8R6 resources and `PC3` external reset untouched for the links.
+
+**Revised conclusion:** for dropping `3V3` from the cable, an integrated
+synchronous buck IC (40 V PFM part like `SY8301ABC` for full 5–18 V
+`UNREG`, or `MT2492` only on a well-clamped 12 V feed) is decisively
+better on cost, placement count, efficiency and start-up robustness than
+bootstrapping the MCU from R+zener to run its own converter. Keep the
+MCU-bootstrapped buck only as an experimental exercise in analog/power
+control, not as the production node power plan.
+
+### Bench plan
+
+Compare both on the same 12 V bench `UNREG` before committing to a
+drop-`3V3` node design:
+
+1. **Integrated candidate bench (recommended first):** build two or
+   three `SY8301ABC` breakout boards (with `CIN`/`COUT` sized and
+   DC-bias checked) plus one `MT2492` board on a 12 V feed with a local
+   TVS clamp. Measure VDD start-up waveform into an unpowered G8R6 load
+   (clean ramp in ~1 ms, no stall below 2 V, no overshoot above 3.6 V),
+   efficiency and input current at 5 / 10 / 20 / 50 mA load from 9 / 12 /
+   18 V input (for `SY8301`), switch-node ripple and hot-plug inrush /
+   overshoot through 1–3 m of cable or its L/R equivalent.
+1. **Link coexistence on `UNREG`:** power two X035 nodes from separate
+   `SY8301` boards on a shared `UNREG` feed through the 1 `UNREG` + 3 GND
+   cable loop model (or real 3 m ribbon at target span count), run both
+   UART links at target baud rate and measure bit/frame error rates and
+   local VDD ripple against `UNREG` ripple and neighbor switching load
+   steps.
+1. **Staggered power / brownout on shared `UNREG`:** hot-plug one node's
+   `UNREG` while the other runs traffic, and pull `UNREG` down slowly to
+   sweep buck UVLO/dropout behaviour (at low `UNREG` approaching 3.3 V +
+   drops, duty-cycle and minimum on-time limits make 3.3 V sag; verify
+   the actual dropout curve and confirm PVD link shutdown behaviour).
+   Confirm `SN74LVC2G17` link buffer behaviour into a ramping local VDD.
+1. **Optional self-hosted comparison (if curious about the controller
+   concept):** build the self-hosted bootstrap + cut-out and TIM1 PWM
+   buck only as a reference comparator for efficiency and noise against
+   the `SY8301` board under identical load and cable conditions —
+   measure its actual efficiency (vs the ~60–80% estimate above) and
+   whether its programmable PFM/link-scheduled switching buys any
+   measurable link-EMI benefit that justifies its extra cost and parts.
 
 ## Open questions before graduation
 
@@ -582,7 +736,8 @@ Cheapest bench sequence (off-cable first, on 12 V bench `UNREG`):
   signals and local VDD within limits during independent multi-ms VDD
   ramps from per-node buck start-up, or is a power-gated / Ioff-qualified
   front end required before dropping `3V3`?
-- Actual LCSC/JLCPCB pricing and Basic/Extended tier of the 40–60 V P-FET,
-  power Schottky, inductor and `TLV3201` — confirm per-node cost delta vs
-  a specific Basic/Extended buck IC part number rather than the $0.3–0.8
-  ballpark before spending layout effort.
+- For the preferred integrated route: find a Basic-tier 4.7 µH power
+  inductor in JLCPCB's assembly library to cut `SY8301` Extended lines
+  from two to one, verify `CIN`/`COUT` DC-bias curves and loop stability,
+  and run a live `design.ci_quote` cart check against JLCPCB SMT pricing
+  (which differs slightly from LCSC store ladders).
