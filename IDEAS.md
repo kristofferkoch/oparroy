@@ -131,6 +131,42 @@ an unpowered neighbour](docs/x035-bias.md#static-limits) and
 [partial ground contact](docs/x035-contacts.md#counterexamples).
 Differential reception still needs bounded common-mode voltage.
 
+- **Panel-level provisioning and functional test before depanelization.**
+  Program and test every node while its production panel is still rigid and
+  registered by the tooling holes. Make a reusable bed-of-nails fixture the
+  default: probe per-node debug, power and functional-test pads without adding
+  temporary copper to the panel. Extend `design.node_jig` from one board to a
+  registered array, and record panel position, MCU UID, assigned variant,
+  calibration and test results together.
+  - For the [X035 two-wire interface](datasheets/CH32X035/notes/sdi-debug.md),
+    probe PC18 data, PC19 clock, programmer-supplied 3V3 and GND. The older
+    V003-style SWIO/3V3/GND strip does not expose both X035 debug signals. One
+    programmer can select targets sequentially through matched data and clock
+    muxes; parallel programming needs independent debug channels. Never tie
+    target data lines directly together. Release the signals while changing
+    selection or target power.
+  - Give each node a switched, current-limited 3V3 feed and a common ground.
+    Per-node current measurement catches shorts and provides a first power
+    consumption check; independent power control supports recovery cycles and
+    keeps one shorted node from collapsing the panel supply. Check backfeed
+    through the selected and unselected debug paths.
+  - Keep programmers, muxes, power switches and measurement electronics in the
+    fixture rather than throwing them away with every panel. Panel rails carry
+    only alignment features and any inexpensive probe pads or routing that the
+    fixture needs.
+  - A routed-rail alternative can connect each node to temporary rail pads or
+    a panel connector. Use a defined solid copper-carrying bridge or removable
+    programming tongue: mouse-bite drills and router paths must not cut the
+    traces. Depanelization must sever every temporary connection on the scrap
+    side, with only short intentional stubs left on the product. Pogo-only
+    probing avoids these copper and breakaway constraints.
+  - Test more than flash verification: exercise both segment interfaces, the
+    PHY paths, status LEDs and intended payload signals. Decide whether connector
+    tests use fitted headers or fixture contacts, and compare sequential test
+    time with the cost of parallel channels. Open mechanical questions are pogo
+    count, panel support and alignment on a 0.8 mm array, plus how a failed node
+    is marked, reworked and retested without losing its position record.
+
 ## Node peripherals
 
 - **Load cell** as a supported sensor type. Interesting because it
