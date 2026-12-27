@@ -507,8 +507,6 @@ Differential reception still needs bounded common-mode voltage.
   instead of a matcher inferring it. Revisit if BOM-line pressure or
   the CI board's switch count makes hand-packing tedious; the settled
   unit model (DESIGN.md §7) is the substrate this would map onto.
-- Hardware-in-the-loop CI: self-hosted runner permanently attached to the
-  test board?
 - Analog simulation of the PHY (line drivers, comparators, bypass
   switches) with ngspice or similar.
 - **Emulate the node in QEMU with custom peripheral models**.

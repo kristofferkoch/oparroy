@@ -74,6 +74,7 @@ graph TD
     T15 --> T22b
     T41 --> T22b
     T32[T32 supervisor firmware] --> T12
+    T87[T87 Two-Pico supervisor rig] --> T12
     T72 --> T41[T41 Tile power measurements]
     T32 --> T41
 ```
@@ -231,6 +232,51 @@ Reapply every release check to the X035 capture before selecting a layout.
   Include time to drain and restage and the cost of withholding service
   from a reachable node. Feed the bounds into the link contract.
   **Blocked by:** — · **Unblocks:** T79
+- **T86 — Stand up the Redball CI scheduler and build executor.** *Shape:
+  chore — needs a human.* Pull CI platform integration forward from
+  [DESIGN.md](DESIGN.md#8-verification-strategy) ahead of board fabrication;
+  keep `test-hw` as the local entry point and GitHub Actions `check` plus
+  Mergify merge conditions unchanged. Run Redball's Docker Compose
+  scheduler from a native arm64 Linux VM (2–4 vCPU, 4 GB RAM, 60 GB disk)
+  on `kek-studio`, with `/srv/redball` backed up, VM autostart, Mac Studio
+  sleep disabled and restart on power loss, and NTP discipline inside the
+  1 s clock-skew gate. Reach it over LAN on `8443` with a cluster CA SAN
+  for the VM hostname, `public_base_url` set, `ca.crt` on executors and
+  repo polling (`poll_interval`, 30 s default) posting advisory GitHub
+  commit statuses via token or App; keep Cloudflare Tunnel optional for
+  push webhooks. Fix or work around the arm64 host build of
+  `Dockerfile.scheduler` whose `bin` stage labels a host-native executor
+  binary as `x86_64-linux`: cross-compile it or serve a native x86_64
+  binary plus `.zst` via `served_bin_dir` so `enforce_git_sha`
+  self-upgrade never hands `stasjon` arm64 bytes, and verify both served
+  ELFs with `file`. Run a native systemd executor on `stasjon`
+  (`linux,oparroy-build`, modelled on Redball's `host-runner.md`) running
+  `nix develop -c` stages with `private_workspace` and stage-local
+  `UV_PROJECT_ENVIRONMENT` so uv never writes a shared `.venv`. Lint
+  `redball.toml` (`redball lint`) in CI. **Blocked by:** — · **Unblocks:**
+  T88
+- **T87 — Build the two-Pico supervisor test rig.** *Shape:
+  implementation.* Wire two Raspberry Pi Pico modules at 3.3 V GPIO with
+  common GND on a per-port power-switchable USB hub verified with
+  `uhubctl` on the USB-controlling node. Pico S runs the board RP2040
+  supervisor firmware with the unmodified
+  [pin map](firmware/supervisor/pins.hpp) (all 22 assigned GPIOs are on
+  Pico headers). Pico G runs PIO/DMA rig firmware over USB CDC on the
+  five scan pins (`srclk` GP18, `sdo` GP19, `sdi` GP20, `commit` GP21,
+  `oe_n` GP22): a 1 kΩ pull-up on `oe_n` (per `pins.hpp`) and an
+  idle-high pull-up on `commit` for the board's OE-off bias, 220–330 Ω series resistors on Pico G-driven
+  lines, and paired hub power-cycles to prevent back-powering. Model the
+  chain for the [startup bus](docs/x035-operating.md#supervisor-startup):
+  sample `sdo` per shift edge, shift out programmable `sdi` with pre-edge
+  setup and latch on the `commit` low pulse. Inject stuck, wrong or late
+  `sdi`, COMMIT glitches and tri-stated open wires as negative controls,
+  and timestamp pins with PIO/DMA at 8 ns ticks to verify the 1 µs shift
+  spacing, two-pass echo and storage-clear-before-COMMIT order. Give
+  Pico G a fixed USB serial string with udev serial rules (never
+  `/dev/ttyACM0`) and flash Pico S through ROM BOOTSEL with `picotool`.
+  Optional PIO UART peers on `ring_tx*`/`ring_rx*` emulate digital link
+  traffic only. Power switches, analog clear delays, ADC CS levels and
+  the AC PHY stay on the CI board. **Blocked by:** — · **Unblocks:** T12
 
 ## Backlog
 
@@ -407,9 +453,28 @@ Reapply every release check to the X035 capture before selecting a layout.
   Repeat cable, fault and power checks on assembled units.
   **Blocked by:** T79, T82, T15, T41 · **Unblocks:** —
 - **T12 — `test-hw` harness.** Script local runs against the supervisor.
-  Check command sequencing, timeouts, traces and safe shutdown with a
-  simulated target before enabling tile power.
-  **Blocked by:** T32 · **Unblocks:** T81
+  Check command sequencing, timeouts, traces and safe shutdown against
+  the T87 Pico G simulated chain before enabling tile power.
+  **Blocked by:** T32, T87 · **Unblocks:** T81, T88
+- **T88 — Run the supervisor test rig under Redball.** *Shape:
+  implementation.* Add `redball.toml` stages on a single USB-node
+  executor tagged `pico-hil` (its one-stage-at-a-time work loop
+  serializes rig access): `stasjon` builds and exports `supervisor.uf2`
+  from the RP2040 supervisor firmware build plus the pure-Python
+  `test-hw` bundle as content-addressed outputs; the USB node flashes
+  Pico S via `picotool` and runs `test-hw`, uploading logic-analyzer
+  traces and logs as stage artifacts on failure. Support an arm64 USB
+  node with host-installed `python3` + `pyserial`, `picotool` and
+  `uhubctl` on those bundles rather than `nix develop` (the
+  [dev shell](flake.nix) is `x86_64-linux` only). Add a
+  `[tags.pico-hil]` janitor block: health checks expected Pico serials
+  and the Pico G protocol handshake; repair runs `uhubctl` paired power
+  cycles and reflashes a known-good Pico G image. Declare `dry_run` for
+  hardware commands, run a nightly soak (`triggers = ["nightly"]`) of
+  reset, ROM-recovery and fault loops, and restrict hardware stages to
+  trusted refs. Keep the commit status advisory until runtime and flake
+  rate justify queue serialization. Proves the Redball HIL loop ahead of
+  full-board integration. **Blocked by:** T86, T87, T12 · **Unblocks:** —
 - **T82 — Exercise all eight CI tiles.** Flash the full board through
   the harness, inject every supported fault and check ring behaviour
   and recovery. CI-platform integration is a later card.
