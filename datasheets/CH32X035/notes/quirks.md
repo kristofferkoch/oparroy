@@ -185,7 +185,26 @@
 - [OPA_CMP_Init and OPA_CMP_Cmd](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_opa.c)
   construct whole CTLR2 writes from a zero-initialized CTLR2_tmp
   shadow. RM §17.3.4 marks the fields readable. Avoid mixing
-  shadowed and direct updates across comparators.
+  shadowed and direct updates across comparators. (`CTLR2_tmp` starts
+  at 0 rather than the reset value `0x80000000`; that is benign only
+  because bit 31 `CMP_LOCK` ignores 0 writes.)
+- The SDK header `OPA_CTLR2_CMP_LOCK` macro in `ch32x035.h` is defined
+  as `0x00002000` (bit 13), the same value as `OPA_CTLR2_PSEL3`, while
+  RM §17.3.4 and the `0x80000000` reset value place `CMP_LOCK` at bit
+  31\. `OPA_CMP_Lock` in `ch32x035_opa.c` avoids the macro and writes
+  `(1<<31)` via `CTLR2_tmp`, so the SDK's own lock works; user code
+  that ORs `OPA_CTLR2_CMP_LOCK` into `CTLR2` would instead set `PSEL3`
+  and switch CMP3's positive input from PA13 to PA14. The header also
+  defines no `OPA_CTLR2_HYEN1/2/3` macros — `OPA_CMP_Init` shifts `HYEN`
+  by 4, 9 and 14 directly.
+- `TIM_CMP_BK` (`0x1000`, `TIM1->CTLR1` bit 12) appears in `ch32x035.h`,
+  but `ch32x035_tim.c` and `ch32x035_tim.h` contain no reference or
+  helper for it. RM §12.4.1 uses `OPA_CTLR2.EN3` (CMP3 enable bit 10) as
+  the CMP1-vs-CMP3 brake source selector and does not state whether
+  the brake tap is affected by CMP `MODEx` routing — scope-confirm
+  brake action with your chosen `MODE` before relying on it. Do not
+  confuse `0x1000` in `CTLR1` (`CMP_BK`) with `0x1000` in `BDTR`
+  (`TIM_BKE`).
 - RM §17.3.3 prohibits PSEL = 11. The [SDK polling example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/OPA/OPA_Poll/User/main.c)
   selects CHP_OFF (3) with three-way positive-input polling.
   The manual does not state that polling overrides this prohibition.

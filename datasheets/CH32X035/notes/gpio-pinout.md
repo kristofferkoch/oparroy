@@ -70,3 +70,76 @@ off. USART2 RTS would claim PA1, the pot input.
 The [peripheral pin table](ports.md) covers TIM2 capture before USART2
 reception. Check the [ADC](adc.md) and [analog routes](opa.md)
 before enabling a second function on the same pad.
+
+## Timer and USART remap tables on G8R6
+
+Sources: RM §8.3.2.1 (`AFIO_PCFR1`, 0x40010004) and DS0 Table 2-3
+(v2.3). Pin presence and slash-pair lead sharing come from
+[ports.md#g8r6-package-and-payload](ports.md#g8r6-package-and-payload);
+on each slash lead (`PB1/PB5`, `PC16/PC11`, `PA12/PC14`, `PA13/PC15`,
+`PC17/PC10`) keep the unused partner GPIO as an input. SDK cross-check:
+the `GPIO_PartialRemap*_TIMx` / `GPIO_FullRemap_*` macros in
+`ch32x035_gpio.h` write field values 1..N for `GPIO_PartialRemapN_*`,
+with `FullRemap` mapping to TIM1 = 4, TIM2 = 6, TIM3 = 3, USART2 = 4,
+USART3 = 3 in `GPIO_PinRemapConfig` (`ch32x035_gpio.c`).
+
+Only G8R6-bonded pins are listed per remap code; channels that land on
+unbonded pins (e.g. PB13–23, PC0–2, PA15–23) are omitted, so a missing
+channel in a row is unavailable at that code. `PA12`/`PA13`/`PC14`/
+`PC15`/`PC16`/`PB1`/`PC17` below sit on shared slash leads.
+
+`TIM1_RM` (`PCFR1` bits [17:15]):
+
+| Code        | Channels, BKIN and CxN on G8R6                                                                            |
+| ----------- | --------------------------------------------------------------------------------------------------------- |
+| 0 (`000`)   | CH1 PB9, CH2 PB10, CH3 PB11, CH4 PC16; ETR PC17; BKIN PB5; C1N PB6, C2N PB7, C3N PB8                      |
+| 1 (`001`)   | CH1 PB9, CH2 PB10, CH3 PB11, CH4 PC16; ETR PC17; BKIN PA6; C1N PA7, C2N PB0, C3N PB1                      |
+| 2 (`010`)   | CH1 PB9, CH2 PB10, CH3 PB11, CH4 PB12; ETR PC18; BKIN PB5; C1N PB6, C2N PB7, C3N PB8                      |
+| 3 (`011`)   | No PWM channel or BKIN on G8R6 (all land on unbonded PC0–PC2/PC4–PC7 or RST PC3); only ETR PC18 is bonded |
+| 4–7 (`1xx`) | CH1/CH2/CH4/BKIN/CxN disabled per RM; only CH3 PC14 and ETR PC15 (both shared leads) available            |
+
+Consequences for `TIM1` PWM/brake on G8R6 with the present link pins
+(`PA2`/`PA3`/`PB3`/`PB4`) and SDI (`PC18`/`PC19`): `TIM1_RM = 0` gives
+PWM on `PB9`/`PB10`/`PB11`/`PC16` and external `TIM1_BKIN` on `PB5`
+(or `PB8` `C3N` free). `TIM1_RM = 1` gives external `BKIN` on `PA6`
+(and moves `C2N`/`C3N` to `PB0`/`PB1`). Codes 4–7 give only one PWM
+channel (`CH3` on shared-lead `PC14`) and **no `BKIN` pin**.
+
+`TIM2_RM` (`PCFR1` bits [20:18]):
+
+| Code        | Channels on G8R6                                                   | Other timer pins on G8R6 (if bonded)                      |
+| ----------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| 0 (`000`)   | CH1 PA0, CH2 PA1, CH3 PA2, CH4 PA3                                 | ETR/CxN/BKIN all unbonded on G8R6                         |
+| 1 (`001`)   | CH3 PA2, CH4 PA3                                                   | C1N PA12 (lead 4), C2N PA13 (lead 5)                      |
+| 2 (`010`)   | CH1 PA0, CH2 PA1, CH3 PB3, CH4 PB4                                 | C1N PC3 (RST pad); other ETR/BKIN/CxN unbonded            |
+| 3 (`011`)   | CH3 PB3, CH4 PB4                                                   | C1N PA12 (lead 4), C2N PA13 (lead 5)                      |
+| 4 (`100`)   | None (CH1–4 land on unbonded PB16–PB19)                            | None bonded                                               |
+| 5 (`101`)   | CH1 PC19 (SDI clock), CH2 PA12 (lead 4), CH3 PA13 (lead 5)         | ETR PA2, BKIN PB4, C1N PC18 (SDI data), C2N PB12, C3N PB3 |
+| 6–7 (`11x`) | CH1 PC19 (SDI clock), CH2 PC14 (lead 4 alt), CH3 PC15 (lead 5 alt) | ETR PA2, BKIN PB4, C1N PB11, C2N PB12, C3N PB3            |
+
+Note `TIM2` external `BKIN` is unbonded at codes 0–4 and sits on `PB4`
+(`rx_b` in the link allocation) at codes 5–7 — no clean external TIM2
+brake pin exists on G8R6 alongside both UARTs. `CMP_BK` is TIM1-only.
+
+`TIM3_RM` (`PCFR1` bits [22:21]):
+
+| Code                      | Mapping on G8R6                                     |
+| ------------------------- | --------------------------------------------------- |
+| 0 (`00`)                  | CH1 PA6, CH2 PA7                                    |
+| 1 (`01`)                  | CH1 PB4 (`rx_b`), CH2 PB5 (shared lead 20 with PB1) |
+| 2 (`10`)                  | CH1 PC19, CH2 PC18 (takes both SDI debug pads)      |
+| 3 (`11`, SDK `FullRemap`) | CH1 PA3 (`rx_a`), CH2 PA4                           |
+
+USART2/3 TX/RX route availability on G8R6 (RM §8.3.2.1):
+
+- **USART2 (`USART2_RM` bits [9:7]):** TX/RX only exist on **PA2/PA3**
+  (code `000` default, which also maps CK/PA4, CTS/PA0, RTS/PA1). Codes
+  `001`/`010`/`011`/`1xx` map TX to PA20/PA15/PC0/PA15 and RX to
+  PA19/PA16/PC1/PA16 — all unbonded on G8R6 (code `001` still maps CTS
+  to PA1 and RTS to PA2). `PA2` therefore cannot be freed for analog
+  use by remapping USART2 TX.
+- **USART3 (`USART3_RM` bits [11:10]):** code `00` maps TX PB3 / RX PB4
+  (CK PB5, CTS PB6, RTS PB7); code `01` maps TX PC18 / RX PC19 (the two
+  SDI debug pads — UART use steals debug); codes `10` and `11`
+  (SDK `FullRemap` = 3) map TX PA18 / RX PB14 and TX PB16 / RX PB17,
+  none of which are bonded on G8R6.

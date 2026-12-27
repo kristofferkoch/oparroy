@@ -45,6 +45,18 @@ status flag to indicate good voltage. This is a reporting path.
 The typical 1.78 V PDR falling point is below even the 2 V operating
 floor. Reset alone cannot guarantee execution through brownout.
 
+DS0 Table 3-4 (marked normal-temperature test values, note 1) adds:
+PVD hysteresis `VPVDhyst` is **20 mV typical** (narrow — debounce or
+latch crossings in software rather than relying on threshold hysteresis)
+and POR/PDR hysteresis `VPDRhyst` is 20 mV typical. The POR/PDR values are
+1.80/1.78 V rising/falling under the table header note "For PDR, select
+high threshold gear"; RM §2.2.1 (Figure 2-2) shows the 20 mV hysteresis
+and reset lag `tRSTTEMPO` but documents no software PDR-threshold gear
+register (delays in [startup.md](startup.md#reset-and-debug-access)).
+ADC supply nuance: `power-reset` functional floor is 2.5 V, while DS0
+Table 3-23 rates ADC performance at 3.0–5.3 V with reduced performance
+possible over 2.5–5.5 V ([adc.md](adc.md)).
+
 ## Retention and wake
 
 RM §§2.3.2–2.3.5, DS0 Tables 3-7, 3-8 and 3-10. The entries are
