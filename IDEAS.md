@@ -218,6 +218,17 @@ real work — **move**, don't copy. Reference, don't duplicate.
     and bypass state at power-on; behavior when one node's input
     shorts — fuse/current-limit cost per node vs. the status quo where
     a shorted 3V3 node also drags the shared rail down.
+  - *Self-hosted MCU buck variant (CH32X035, not a separate buck IC):*
+    bootstrap the G8R6 from `UNREG` through a series resistor and
+    `BZT52C3V9S` zener, then drive a discrete PMOS buck back to its own
+    3.3 V rail using TIM1 PWM, ADC feedback and comparator-coupled
+    hardware brake cutoff. Bootstrap budget limits plain R+zener to a
+    ~9–18 V feed; pin/brake mappings fit alongside both UART links on
+    G8R6 (sacrificing `PC3` reset only for the pure CMP path); adds more
+    placements than an integrated buck IC — value is programmable
+    fault-aware control and sequencing, not BOM count. Full design,
+    traps and bench sequence:
+    [docs/unreg-local-buck.md](docs/unreg-local-buck.md).
 
 ### Differential pairs on the 10-way ribbon
 
