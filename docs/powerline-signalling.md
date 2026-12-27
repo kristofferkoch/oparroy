@@ -505,3 +505,279 @@ even simpler firmware, two cheaper cousins share most of the hardware:
    spice emitter (with non-ideal comparator delay/skew models and
    measured PSU noise source) and unit/KLEE-test the symbol classifier
    against recorded timer-capture traces.
+
+## 10. Self-hosted node buck from UNREG
+
+Extension idea: instead of an integrated local buck IC in
+[the power tap](#2-coupling-topology), bootstrap the MCU from `UNREG`
+through a series resistor and a zener, then let the MCU's own PWM timer
+and feedback loop drive a discrete buck converter that takes over the
+3.3 V rail.
+
+**Verdict:** feasible on a ~12 V bus with firmware ADC regulation on V003
+alongside the modem. Plain R + zener bootstrap does not span 5–18 V with
+one resistor value, and V003 cannot run an analog comparator-regulated
+buck loop at the same time as the OPA-based 2FSK receiver — that version
+wants CH32X035's extra comparators and timers. The payoff over a cheap
+integrated buck is not placement count (it adds placements); it is zero
+extra controller quiescent current plus firmware control of switching
+timing so the supply does not self-jam the 100/160 kHz carrier.
+
+### Bootstrap budget (series R, zener, reservoir cap)
+
+Use `BZT52C3V9S` (200 mW, already vendored): 3.7–4.1 V at `Iz = 5 mA`,
+`Zzt ≤ 90 Ω` at 5 mA and `≤ 600 Ω` at 1 mA
+([facts.md](../datasheets/BZT52C3V9S/notes/facts.md)). Below a few mA the
+knee is soft, so the loaded zener node sits lower than 3.9 V — design
+around ~3.6–3.8 V at 2–4 mA zener current, not a hard 3.9 V rail.
+
+V003 limits from [power-reset.md](../datasheets/CH32V003/notes/power-reset.md),
+[facts.md](../datasheets/CH32V003/notes/facts.md) and
+[opa.md](../datasheets/CH32V003/notes/opa.md):
+
+- POR releases at 2.5 V typ (PDR falls at 2.48 V) after a 1.5 ms typ
+  reset delay. Operating VDD is 2.7–5.5 V, **2.8 V min with ADC and OPA**;
+  12 MHz `ADCCLK` additionally needs VDD ≥ 3.2 V (use 6 MHz `ADCCLK`
+  below that).
+- Run current is 4.0 mA at 48 MHz HSI with peripherals off at 3.3 V
+  (6.4 mA all on), 1.7 mA in Sleep and 7.6 µA in Standby. Bootstrap at a
+  reduced HCLK divider with unused peripheral clocks gated off.
+
+Feed VDD from the zener node through a Schottky `D_boot` (~0.3 V drop),
+with a `C_boot` reservoir cap (22–47 µF plus 100 nF) on VDD. With
+`R_boot = 1.5 kΩ` (zener node ~3.7–3.8 V):
+
+- **12 V bus:** `I_R ≈ (12 − 3.75)/1.5k ≈ 5.5 mA`. An MCU drawing ~3 mA
+  at startup leaves ~2.5 mA in the zener, holding the zener node near
+  3.7–3.8 V and VDD near ~3.4–3.5 V. `R_boot` dissipates ~46 mW. Charging
+  22 µF from 0 to 2.5 V at ~4 mA net takes ~14 ms before POR release;
+  firmware and ADC calibration run while `C_boot` bridges the ramp.
+- **18 V bus:** `I_R ≈ 9.5 mA`. Even in Standby the zener absorbs ~9 mA
+  (~35 mW, well under 200 mW), but `R_boot` dissipates
+  `(18 − 3.75)²/1.5k ≈ 136 mW` — exceeds a standard 0.125 W 0805, so use
+  a **1206 / 0.25 W** part.
+- **5 V bus:** `I_R` into a ~3.6 V zener node is only ~0.9 mA, below the
+  MCU's startup draw even before zener knee current, so VDD sags into
+  brownout. Lowering `R_boot` enough to start at 5 V (~300 Ω) drives
+  ~40 mA at 18 V (~0.55 W in `R_boot`, ~140 mW in the zener whenever the
+  MCU sleeps). One fixed `R_boot` cannot cover 5–18 V; a wider input
+  range needs a constant-current or depletion-FET bootstrap feed instead
+  of a plain resistor. Hot-plug ringing on `UNREG` (feed-side
+  transients, [BOM](#7-per-node-and-feed-bom-summary)) also lands
+  directly on `C_boot` and the zener, so clamp or
+  simulate the hot-plug overshoot before trusting VDD < 5.5 V abs max.
+
+### Handover from bootstrap to buck — two traps
+
+If the buck's 3.3 V output feeds the MCU's own VDD, two naive handover
+wirings fail silently on the bench:
+
+1. **Buck setpoint below bootstrap VDD parks the buck at 0 % duty.** With
+   bootstrap holding VDD at ~3.4–3.5 V through `D_boot` and a 3.3 V buck
+   target, `D_boot` never reverse-biases: VDD (and the sensed output) sits
+   *above* the 3.3 V target, so a voltage-mode loop drives duty to zero
+   and the resistor+zener runs the node forever. Either make bootstrap
+   VDD land just *below* 3.3 V (thin margin above the 3.2 V 12 MHz ADC
+   floor) or switch `R_boot` out once regulation is confirmed.
+1. **Cutting only the zener ground leg removes the clamp.** If a low-side
+   switch disconnects the zener's GND return to "stop wasting zener
+   current" while `R_boot` still ties `UNREG` to VDD, `R_boot` then injects
+   `(UNREG − VDD)/R_boot` (~5.8 mA at 12 V, ~9 mA at 18 V) straight into
+   VDD with nothing shunting it. A non-synchronous buck with a Schottky
+   catch diode **sources current but cannot sink it**, so VDD rises until
+   the MCU overvolts.
+
+The clean cut is a small **high-side switch in series with `R_boot` on
+the UNREG side** (controlled via a GPIO and level-shift once ADC confirms
+`V_buck` is in tolerance), leaving the zener across the rail as a clamp.
+During handover, keep `C_boot` + output capacitance large enough that
+`D_boot` takeover does not dip VDD toward PDR.
+
+Because the MCU runs on the rail it regulates, a severe overload on 3V3
+pulls VDD below PDR: the MCU resets, GPIOs go high-Z, and external gate
+pull resistors turn the power switch **off** — after which `R_boot` +
+zener recharges `C_boot` and the node retries. That gives self-recovering
+hiccup behaviour provided two things hold: hardware default-off with
+GPIOs floating (never rely on firmware holding PWM off to prevent
+destruction) and a firmware retry backoff after reset (read
+`RCC_RSTSCKR` reset flags, [power-reset.md](../datasheets/CH32V003/notes/power-reset.md))
+so a persistent short hiccups slowly instead of pumping `UNREG` at a
+high rate. Program IWDG so a hung MCU resets to the same high-Z
+switch-off state.
+
+### Power stage, gate drive and protection
+
+Use an **asynchronous high-side PMOS buck + Schottky catch diode**
+(ground-referenced 3.3 V output, switch gate referenced to ground via a
+level shifter, no bootstrap high-side N-MOS driver needed):
+
+- **PMOS:** `AO3401A` is Basic and stocked (C15127) with 30 V VDS,
+  ±12 V max VGS, ≤60 mΩ `RDS(on)` at `VGS = −4.5 V` and ~645 pF `Ciss`
+  ([facts.md](../datasheets/AO3401A/notes/facts.md)). On a 12 V nominal
+  bus its 30 V VDS leaves limited hot-plug margin; on an 18 V bus (or
+  24 V overshoot) pick a 40–60 V P-FET instead.
+- **VGS clamp is mandatory above ~12 V input:** pulling the gate to GND
+  at 18 V puts −18 V across a ±12 V max VGS. Put a ~10 V zener directly
+  gate-to-source (and size any gate pull-down divider so VGS stays
+  inside ±10 V across the whole `UNREG` range).
+- **Level shift:** GPIO → small NMOS (`2N7002`, 60 V VDS, C8545 Basic;
+  its `VGS(th)` up to 2.5 V is fine at mA-scale pull-down current, with a
+  ~47 kΩ gate pull-down so reset high-Z = NMOS off = PMOS off
+  ([facts.md](../datasheets/2N7002/notes/facts.md))). Turn the PMOS off
+  through a pull-up resistor to `UNREG` **with a speed-up capacitor
+  across it** or a small BJT totem-pole stage: a bare 4.7–10 kΩ pull-up
+  into ~645 pF of `Ciss` plus Miller charge turns the PMOS off over
+  microseconds, eating most of a 10 µs switching period. Keep
+  `C_speedup` small enough that it does not push gate voltage past the
+  clamp during turn-on.
+- **Catch diode and output:** ≥40–60 V Schottky rated for the bus with
+  hot-plug margin, sized for inductor current; output LC sized for the
+  ripple below. Enable `OCxPE` preload on the buck PWM channel (the RM
+  rates PWM without preload as determined only in one-pulse mode —
+  [quirks.md](../datasheets/CH32V003/notes/quirks.md#timers)).
+- **Overcurrent cutoff:** TIM2 has no brake input (`BDTR`/`BKIN` is
+  TIM1-only — [timers.md](../datasheets/CH32V003/notes/timers.md)), so a
+  TIM2-based buck cannot hardware-brake on-chip. Without an external
+  comparator, overcurrent protection is firmware ADC current-sense +
+  PVD/ADC-watchdog backstop only. For cycle-by-cycle hardware cutoff
+  independent of the modem OPA, add an external comparator (e.g.
+  `TLV3201`, already in `datasheets/`) watching a current-sense shunt and
+  pulling the PMOS gate drive into its OFF state directly. On a
+  **TIM1** buck channel, by contrast, driving `TIM1_BKIN` (`PC2` default
+  pin) from a comparator with `BKP` polarity set, `OSSI=1` and `OISx` at
+  the inactive level and `AOE=1` gives automatic cycle-by-cycle shutoff
+  with re-arm at the next update event
+  ([timers.md](../datasheets/CH32V003/notes/timers.md)).
+
+### Inductor, DCM and the FSK frequency collision
+
+Two passive/control realities shape the loop:
+
+- **Deep discontinuous conduction (DCM) at node loads.** With
+  `L = 100 µH` (same value class as `L_tap`), `12 V → 3.3 V` and
+  `f_sw = 100 kHz`, duty `D ≈ 0.275` and inductor ripple
+  `ΔI = (12 − 3.3)·0.275/(100 µH·100 kHz) ≈ 0.24 A` peak-to-peak. A
+  10–20 mA node load sits far below half that ripple, so the converter
+  runs in DCM: duty-to-voltage gain shifts strongly with load and a
+  fixed-duty CCM formula mis-predicts VDD. A 470 µH–1 mH inductor cuts
+  ripple proportionally at higher DCR and footprint, or **embrace DCM
+  with firmware PFM / pulse-skipping**: check `V_out` by ADC once per
+  switching period and skip pulses whenever `V_out` is above target.
+  ADC conversion at 12 MHz `ADCCLK` and 3-cycle sampling takes ~1.17 µs
+  ([adc.md](../datasheets/CH32V003/notes/adc.md)), comfortably inside a
+  period, and pulse-skipping drops idle switching loss and ripple. Use
+  enough divider R budget for sample time (`RAIN` ≤ 8.5 kΩ at 3 cycles,
+  ≤ 142 kΩ at 43 cycles at 12 MHz `ADCCLK` — `adc.md`); below 3.2 V VDD
+  during bootstrap run 6 MHz `ADCCLK` and measure `ADC_IN8` (`VREFINT`,
+  1.2 V typ) to compute real VDD rather than assuming 3.3 V.
+- **Switching frequency collides with the 2FSK plan.** Switching at
+  `f_sw = 100 kHz` puts the buck's fundamental directly on `f0`
+  (160 kHz on `f1`), and its pulsed input current flows through the same
+  `L_tap`/`C_in` tap impedance the receiver listens across. An
+  integrated buck's fixed 300 kHz–2 MHz oscillator can also wander over
+  temperature or load. Choose `f_sw` outside the FSK pair and its close
+  sidebands (e.g. ~40–60 kHz below the band, or ~300–500 kHz above it —
+  at 48 MHz timer clock, 50 kHz gives 960 ticks period for fine duty
+  resolution while 400 kHz gives only 120 ticks ≈ 0.83 % duty LSB), and
+  under the supervisor-scheduled TDMA MAC
+  ([medium access](#6-multi-drop-medium-access-and-addressing)) a node
+  can also hold PFM switching off during RX slots. Re-run the ngspice
+  [coupling model](#4-reference-2fsk-parameters-and-model-results) with the buck's switching current source injected
+  before locking `f_sw`. Keep raw buck VDD ripple modest (tens of mV)
+  since the modem's `Vref` divider and ADC reference derive from VDD —
+  `C_vref` already attenuates 3V3 ripple by ~56–60 dB at 100–160 kHz
+  ([RX reference notes](#2-coupling-topology)).
+
+### Peripheral and pin sharing with the modem
+
+On V003 a **pure comparator-closed buck cannot coexist with the OPA
+modem receiver**: V003 has one OPA, its negative input is only external
+`PA1` or `PD0` (no internal `VREFINT` mux), and it has no documented
+hysteresis ([opa.md](../datasheets/CH32V003/notes/opa.md)). The modem
+already owns `OPP0 = PA2`, `OPN0 = PA1` (biased at 1.65 V), `OPO = PD4`
+(with external hysteresis `R_fb` to `PA2` bias) and `TIM1` `ATRLR` for
+FSK frequency jumps on `PD2`. A buck PWM on TIM1 would have its period
+wrenched between 10 µs and 6.25 µs during every TX burst and gated off
+between frames.
+
+A V003 buck that **does** coexist uses TIM2's free channels and ADC
+feedback:
+
+- **Modem TX unchanged:** TIM1 CH1 on `PD2` (`ATRLR` 479/299 per FSK
+  symbol).
+- **Modem RX on `TIM2_CH1` plain input capture** (option 2 in
+  [firmware cost](#5-mcu-peripheral-mapping-and-firmware-cost)), not
+  PWM-input mode. Plain input capture latches `CH1CVR` without slave-mode
+  counter reset (`SMS` free, `CNT` never reset by CH1), and period from
+  unsigned 16-bit `CH1CVR` deltas stays exact across `ATRLR` wraps since
+  carrier periods (300–480 ticks) are far below 65536 (input capture
+  recipe: [peripheral mapping](#5-mcu-peripheral-mapping-and-firmware-cost)). PWM-input mode
+  (`SMS=100`, resets `CNT`, claims CH1+CH2) is **incompatible** with
+  sharing TIM2 for buck PWM.
+- **Buck PWM on `TIM2_CH3` default pin `PC0`** (`TIM2_RM=00`,
+  [gpio-pinout.md](../datasheets/CH32V003/notes/gpio-pinout.md)) with a
+  fixed `ATRLR` for the buck period and `OCxPE=1`. CH1 capture and CH3
+  PWM share `CNT`/`ATRLR` cleanly under that fixed period; do not change
+  TIM2 `ATRLR` dynamically (use TIM1 for anything needing `ATRLR`
+  changes). `TIM2` has no BKIN, so hardware overcurrent cutoff uses the
+  external comparator on the gate drive above, and `SWIO` debug on `PD1`
+  stays free.
+- **Voltage feedback by ADC + firmware loop:** divider tap on a free ADC
+  pad such as `PC4` (`ADC_IN2`), triggered per PWM period by `TIM2_TRGO`
+  or `TIM2_CC2` rule-group DMA (or `TIM2_CC3` for the injected group —
+  [adc.md](../datasheets/CH32V003/notes/adc.md)), integral duty / PFM
+  update between periods. The external comparator on V003's OPA can
+  serve buck feedback **only** if the powerline RX moves off OPA (e.g.
+  OOK into an external comparator / envelope detector — not baseline).
+
+On **CH32X035**, the original PWM + comparator concept fits in hardware
+without stealing the modem's receiver: 2 OPAs and 3 CMPs with `HYEN`
+(±24 mV typ hysteresis, 15 ns typ delay, 75 µA typ CMP static current),
+CMP MODE 1 output on pins (`PA1` for CMP1, `PB3` for CMP3 on G8R6) and
+TIM1, TIM2 and TIM3 on chip
+([opa.md](../datasheets/CH32X035/notes/opa.md),
+[facts.md](../datasheets/CH32X035/notes/facts.md)). One CMP can do
+cycle-by-cycle peak-current limiting or hysteretic bang-bang control
+while a separate timer runs buck PWM and modem timers/OPAs stay
+untouched. Caveats before committing X035: on G8R6 all three CMP
+negative inputs select `PC3` or `PA2` (`PA2` is link TX and `PC3` is
+often reset — check the G8R6 pin budget,
+[ports.md](../datasheets/CH32X035/notes/ports.md)); DS0 Tables 3-26/3-27
+characterize CMP/OPA at **5 V**, so offset, hysteresis and delay at a
+~3.5 V bootstrap VDD need bench characterization; X035 run current is
+3.0/4.2 mA typ at 48 MHz HSI (`ports.md`), ADC needs VDD ≥ 2.5 V, and PDR
+falling is ~1.78 V typ — below the 2 V operating floor — so configure PVD
+(e.g. 3.02/3.00 V or 2.32/2.30 V thresholds) to gate buck handover instead
+of trusting reset ([power-reset.md](../datasheets/CH32X035/notes/power-reset.md)).
+
+### BOM trade-off and cheapest bench path
+
+Compared with the integrated local buck (~5–6 placements, ballpark
+$0.3–0.8, [IDEAS.md](../IDEAS.md)), the self-hosted version adds roughly
+14–18 placements: PMOS, Schottky catch diode, power inductor, output caps,
+`2N7002` level-shift NMOS + gate pull-down, PMOS pull-up + speed-up C +
+VGS clamp zener, shunt (if hardware cutoff), bootstrap `R_boot` (1206) +
+`BZT52C3V9S` + `D_boot` + `C_boot`, plus a high-side `R_boot` cut-out
+switch (or accept continuous `R_boot` bleed once VDD regulation is above
+the bootstrap node — check handover polarity first). Savings are
+consolidation onto Basic R/C/FET lines already on the node, no Extended
+buck IC line, and zero added standby controller current (the MCU must
+run to listen to the bus anyway).
+
+Cheapest bench sequence:
+
+1. **Bootstrap alone** on a bench 12 V through ~100 µH of series
+   impedance: measure VDD ramp to POR exit, startup current draw,
+   zener current at 10.8–13.2 V and during Standby, and VDD behaviour on
+   hot-plug (no 5.5 V overshoot).
+1. **Open-loop then closed-loop buck** on `PC0` (`TIM2_CH3`) into a
+   resistive 10–50 mA dummy load (MCU VDD still powered by bench supply
+   via `D_boot`, not yet its own buck): verify default-off at reset,
+   gate edge rates with the speed-up network, DCM duty loop stability and
+   PVD/ADC fault cut-off.
+1. **Close VDD self-power loop and add modem traffic:** hand VDD over to
+   the buck, confirm no hiccup on 10↔50 mA load steps and brownout retry
+   backoff, then run 2FSK traffic and sweep `f_sw` (e.g. 50 kHz vs
+   100 kHz vs 300–400 kHz) and PFM burst placement against RX period
+   error rate and the [coupling model](#4-reference-2fsk-parameters-and-model-results) with switching current
+   injected.

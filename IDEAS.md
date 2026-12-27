@@ -41,6 +41,14 @@ real work — **move**, don't copy. Reference, don't duplicate.
   Coupling budget, ngspice model results (why the RC damper is
   mandatory), BOM and bench plan:
   [docs/powerline-signalling.md](docs/powerline-signalling.md).
+- **Self-hosted node buck on the 2-wire powerline bus** (extends the
+  `GND + UNREG` powerline idea above): bootstrap the MCU from `UNREG`
+  through a series resistor and ~3.9 V zener (`BZT52C3V9S`), then have
+  the MCU's own PWM drive a discrete PMOS buck back to its 3.3 V rail,
+  closed by ADC (V003) or on-chip comparator (X035). Bootstrap budget,
+  handover traps, V003 timer/OPA sharing with the 2FSK modem and BOM
+  trade-off:
+  [self-hosted buck](docs/powerline-signalling.md#10-self-hosted-node-buck-from-unreg).
 
 ## Fault tolerance
 
