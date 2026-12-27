@@ -62,12 +62,14 @@ real work — **move**, don't copy. Reference, don't duplicate.
 ## Hardware
 
 - Comparators for RX: threshold selection, hysteresis, glitch filtering.
+
 - **QDM fast mode for CI flash** (parked, against the §6 flash
   fan-out): the muxed single-PIO-channel scheme lands ≈1.6 s total
   flash, wire-bound at 8 nodes. If that ever hurts, the
   QingKeV2 QDM fast mode (debug manual §2.2, extracted in
   `datasheets/CH32V003/notes/sdi-debug.md`) is the reserve — more wire
   bandwidth per PIO channel, no topology change.
+
 - **Blind-pin connector keying** (raised against the §3 connector
   decision): the 2x5 pinout's five grounds leave one expendable —
   blind pin 10 (the cable-edge conductor, so the
@@ -84,6 +86,118 @@ real work — **move**, don't copy. Reference, don't duplicate.
   remember: a manual pin-pull the netlist/layout checker can't see,
   one plug per cable end, and the loss of the shroud's retention and
   pin protection on the connector we deliberately yank (§6).
+
+- **Modular plug/jack connector instead of 2x5 IDC — but not 8P8C
+  ("RJ45").** An RJ45-shaped jack invites plugging a node into an
+  Ethernet switch (or PoE injector, 48 V) by mistake, and invites
+  users to cable nodes with Cat5 patch leads assuming Ethernet.
+  Non-RJ or non-8P8C modular shapes keep the field-mateable plug/jack
+  ergonomics without that collision:
+
+  - *6P6C / 6P4C (RJ11/RJ12 footprint):* no Ethernet collision, and
+    POTS confusion itself is mostly moot (residual hazard is live
+    legacy/VoIP lines carrying ~48 V talk battery, ~90 Vrms ring).
+    The binding limit is contact count: holding `UNREG`, 2×`3V3`,
+    `A`, `B` and ≥2 GND already takes 8 contacts. Six contacts must
+    drop `UNREG` (giving up the raw 5–18 V payload rail), a `3V3`
+    leg, or a ground return.
+  - *Keyed/latching small-signal connectors:* GX12/GX16 aviation
+    plugs (4–5 pin, metal shell doubles as shield/ESD path, latched,
+    clearly neither Ethernet nor phone), M8/M12 A-coded (industrial
+    sensor/IO-Link look — fits a sensor node, 4–5 pins, needs cable-side
+    pin budget), or JST XH / Molex Micro-Fit / pluggable spring terminal
+    blocks (field-wireable without crimp tooling).
+  - *Do we need all five grounds? Not for normal DC drop — they mostly
+    buy geometry and fault margin.* On 28 AWG (0.214 Ω/m per wire,
+    [power loop](docs/cable-reach.md#5-power-loop-drop--the-21-check)),
+    loop R with 2×`3V3` is 0.150 Ω/m at 5 GND, **0.178 Ω/m at 3 GND**,
+    and 0.214 Ω/m at 2 GND. At the worst-case 8×3 m one-ended feed
+    (break next to the supervisor; effective loop 16.2 / 19.3 / 23.1 Ω):
+    - 5 GND: 0.16 V drop at 10 mA/node, 0.32 V at 20 mA; ~37 mA/node
+      to the 2.7 V MCU floor.
+    - 3 GND: 0.19 V drop at 10 mA (3.11 V far end), 0.39 V at 20 mA
+      (2.91 V — under a 3.0 V target, above the 2.7 V MCU floor);
+      ~31 mA/node to the 2.7 V floor.
+    - 2 GND: 0.23 V at 10 mA (3.07 V), 0.46 V at 20 mA (2.84 V);
+      ~26 mA/node to the 2.7 V floor.
+      What five grounds actually buy:
+    - *Exact G-S-G geometry:* 3M specs Z0 = 102 Ω and C = 47.5 pF/m
+      only for ground-signal-ground (and 172 Ω / 26.7 pF/m for a
+      balanced pair) — the numbers the 12 m protected reach and
+      noise sims use. With 3 GNDs in an 8-contact pinout like
+      `UNREG, GND, 3V3, A, GND, B, 3V3, GND`, A and B still sit
+      between GND and another return and share central GND(5), and
+      `UNREG` stays at the cable edge behind GND(2) — but their outer
+      neighbor is `3V3` (G-S-3V3) instead of GND, so Z0/C and crosstalk
+      want a re-run of `circuits/cable-reach` plus a cable check
+      (decoupled 3V3 is an AC return, but carries load-step ripple).
+    - *Open-ground fault margin:* losing 1 of 5 GNDs raises loop R
+      from 0.150 to 0.161 Ω/m (+7%); losing 1 of 3 raises it to
+      0.214 Ω/m (+20%, 0.462 V drop at 20 mA → 2.84 V far end).
+    - *Payload ground return:* loads on `UNREG` (e.g. radar modules)
+      return their current over GND too, so fewer GNDs means more
+      shared ground bounce between adjacent nodes. On Cat5 24 AWG
+      instead of 28 AWG, per-wire R drops (~0.084 vs 0.214 Ω/m class),
+      easing all of these drop numbers — at the price of 8P8C's
+      Ethernet/PoE misplug protection review.
+  - Open questions: whether G-S-3V3 in the 8-contact pinout (or
+    `UNREG, GND, A, GND, B, GND, 3V3, GND` with 1×`3V3` + 4 GND at
+    0.268 Ω/m) preserves the 3 m (and 10–12 m stretch) reach margins;
+    latching retention vs. the deliberate "connectors are the fragile
+    element under test" friction fit ([test board](DESIGN.md#6-test-board));
+    cost delta vs. the $0.31/node IDC pair, and whether headers stay
+    SMD-back-side hand-soldered post-PCBA (JLCPCB front-only placement
+    constraint).
+
+- **Drop `3V3` from the cable — power every node from `UNREG` through a
+  local regulator.** Reopens the [power headroom / payload rail split](DESIGN.md#5-mcu-platform)
+  ("node power and ring logic never touch UNREG"; regulation as a
+  per-payload cost, not a per-node tax) in exchange for removing the
+  2×`3V3` conductors:
+
+  - *The 6-contact sweet spot:* `UNREG, GND, A, GND, B, GND` (1 UNREG,
+    3 GND, `A`, `B`) gives **true G-S-G** for both data wires on
+    3M 3365/6 ribbon — `A` flanked by GND(2,4), `B` by GND(4,6), A–B
+    separated by GND(4), and `UNREG` quarantined at the cable edge next
+    to GND(2). Compare the 8-contact 3.3 V pinouts above, which could
+    only reach G-S-3V3. With 8 contacts, 2×`UNREG` + 4 GND in
+    `UNREG, GND, A, GND, B, GND, UNREG, GND` gives 0.160 Ω/m loop R and
+    also keeps G-S-G and `UNREG` away from data. Caveat: off-the-shelf
+    6P6C cords are silver-satin flat cable, not 3M 3365 ribbon, so use
+    6-way ribbon or characterize the modular cord's own Z0/C before
+    reusing the 102 Ω / 47.5 pF/m numbers.
+  - *Power-drop headroom improves with bus voltage:* node load is
+    ~10–20 mA at 3.3 V (~33–66 mW). At a 12 V bus and ~85% buck
+    efficiency that draws ~3.2–6.5 mA from the cable (plus buck Iq)
+    instead of 10–20 mA on `3V3`, and the drop budget is set by the
+    buck's VIN_min rather than the 2.7–3.0 V logic-rail margin. Loop R
+    for 1×`UNREG` + 3 GND is 0.285 Ω/m (effective 30.8 Ω over the 8×3 m
+    one-ended feed → only ~0.12–0.25 V far-end drop at ~4–8 mA/node).
+    A 5 V bus is tighter: ~8–17 mA/node gives ~0.25–0.5 V drop, landing
+    at ~4.5–4.75 V at the far end — close to a 4.2–4.5 V VIN_min under
+    load, so a 9–12 V feed is much more relaxed. Larger `UNREG` current
+    from payload surges still returns over the same GND conductors.
+  - *Costs and coupling risks:* a 5–18 V-input buck needs a ≥20–24 V
+    rated part (the ≤20 V cheap-buck ceiling is what capped `UNREG` at
+    18 V — hot-plug ringing argues for 24 V parts), plus inductor, caps
+    and feedback divider: ballpark +$0.3–0.8 and ~5–6 placements per
+    node (verify on LCSC), plus JLCPCB Extended BOM-line risk on
+    buck/inductor. Ring power is no longer isolated from payload power:
+    a payload surge or short on `UNREG` now browns out the ring itself,
+    a shorted node regulator can drag `UNREG` down for all nodes, and
+    per-node switching ripple sits next to the VDD/2 comparator RX
+    (±13 mV offset sensitivity). In exchange, every node gets a stiff
+    local 3.3 V rail independent of its position on the loop (no
+    voltage gradient along the ring, reset at local regulator dropout
+    instead of slow rail sag). Buck Iq adds to idle and bypassed-node
+    draw on every node.
+  - Open questions: 6P6C silver-satin vs. 6-way ribbon Z0/C and
+    crosstalk; per-node input inrush and LC hot-plug ringing on a
+    5–18 V bus fed down long cable inductance (input TVS vs. series R
+    or soft-start per node); local buck start-up timing vs. watchdog
+    and bypass state at power-on; behavior when one node's input
+    shorts — fuse/current-limit cost per node vs. the status quo where
+    a shorted 3V3 node also drags the shared rail down.
 
 ### Differential pairs on the 10-way ribbon
 
@@ -185,6 +299,41 @@ Differential reception still needs bounded common-mode voltage.
   idle readings through the intended cover with both links busy, LEDs
   switching and buzzer active. Check drift, false triggers and pot error
   before considering a third key.
+
+- **Cheap presence radar on the node.** Two tiers of off-the-shelf
+  module, very different node impact (ballpark module specs to verify
+  against vendor datasheets before any design commitment):
+
+  - *Microwave Doppler (RCWL-0516 class, ~$1–2, ~3.18 GHz CW):* ~3 mA
+    supply draw fits the ring current budget, but its 4–28 V input
+    range wants the unregulated input / 5 V rail rather than 3V3
+    directly. Digital OUT is a simple thresholded-motion pin — hangs
+    off spare `PC1` (FT) or the `PC7` test pad on the V003 node with
+    zero pin-map disruption (check OUT logic level is 3.3 V-safe),
+    reported as a presence bit (and optional motion-rate counter)
+    inside the existing 2-byte telemetry slot. Analog IF envelope into
+    an ADC channel would give raw doppler amplitude/rate for local
+    signal processing, at the cost of a free ADC pad (`pot` holds
+    ADC_IN6).
+  - *mmWave presence (HLK-LD2410 class, ~$3–5, 24 GHz FMCW):* detects
+    stationary people where Doppler sees only motion, and serves cooked
+    presence + distance over UART or a dedicated presence-out GPIO
+    (the "smart peripheral serving cooked data" pattern). Costs: ~5 V
+    supply and ~80 mA-class draw — an order of magnitude over the
+    per-node power-loop budget ([power loop](docs/cable-reach.md)) at
+    full ring span count — plus UART RX on V003 (hardware USART_RX
+    defaults to `PD6`, occupied by `pot`; otherwise software RX or a
+    timer-capture RX on a spare pin, or just use the module's digital
+    presence-out GPIO and skip the UART).
+
+  Open questions: node-on-board module vs. local peripheral header
+  (radar antenna keep-out wants the board edge and a non-metallic cover,
+  same mounting story as capacitive keys); false triggers from ring
+  800 kbit/s edges, buzzer PWM, and LED multiplexing (test with both
+  links busy and buzzer active, as for the capacitive keys); whether
+  Doppler-only is enough for the target application or stationary
+  presence justifies LD2410-class power; how a presence byte shares or
+  widens `slot_bits` without disturbing the occupancy marker.
 
 ## Firmware library
 
