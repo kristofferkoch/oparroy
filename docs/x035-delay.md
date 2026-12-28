@@ -48,6 +48,100 @@ and 73.1 mm of track before ground stitching. The extra space for the
 resistors comes from rerouting local power and debug lines. The generated
 scan header remains byte-identical.
 
+## Receiver capture on the protected board
+
+Keep the fitted Schmitt receivers. The [CC routing study](../datasheets/CH32X035/notes/shared-pads.md#cc-comparator-routing-on-g8r6)
+finds no documented CC comparator path to a timer or UART. The
+[protected capture](../design/x035_delay.py) also leaves both CC leads
+open. Inspect `x035_delay.capture(KiCadLibraries.from_env())` for the
+[quoted variant](ci-quote.md#protected-1-mhz-x035-quote). For each
+`T0` through `T7`, the following connections hold on `CORE/U1`.
+
+| Lead | Connection             | Firmware use                     |
+| ---- | ---------------------- | -------------------------------- |
+| 4, 5 | No net                 | No access to either segment      |
+| 8    | Tile reset             | Keep PC3 under fixture control   |
+| 12   | AC/U1 pin 6, 74LVC2G17 | PA3, USART2 RX, TIM2 CH4 remap 0 |
+| 19   | AC/U1 pin 4, 74LVC2G17 | PB4, USART3 RX, TIM2 CH4 remap 2 |
+
+### Firmware-only comparison
+
+1. Outside service, drive the same [training pattern](x035-ac.md#acquire-from-silence)
+   from each neighbour in separate runs. Arrange a test transmitter on
+   the normally receiving end for the reverse test. Keep the production
+   [clock roles](two-ports.md#independent-link-clocks) unchanged.
+1. Stop TIM2 and disable its outputs and capture requests before each
+   [remap](../datasheets/CH32X035/notes/gpio-pinout.md#timer-and-usart-remap-tables-on-g8r6).
+   Keep PC3 as reset and complementary outputs off. Select only CH4 as
+   a direct input. Preserve unrelated AFIO fields. Keep USART2 TX DMA
+   idle while [DMA1 channel 7](../datasheets/CH32X035/notes/dma.md)
+   serves capture.
+1. Compare the [falling edges at bits 14 and 78](x035-ac-screen.md#capture-interval)
+   with the transmitter's measured interval. Count missing edges and
+   reject overcapture. As a negative control, leave the selected
+   transmitter silent and exercise the other path. Expect no training
+   sequence. Restore remap 0, clear stale capture and UART state and
+   reacquire before service.
+
+This measures digital timing after the Schmitt gate. It cannot measure
+analog margin at the gate input. For a later experiment use a breakout
+with accessible CC leads. Sweep a current-limited input within pad
+ratings and poll CC status at two thresholds. Separately disable PD and
+capture a logic-level waveform on the same lead. Compare with a known
+[general comparator](../datasheets/CH32X035/notes/opa.md#comparators)
+feeding TIM2 on a board with a spare reference input. Keep reset and
+link pins intact on this fixture.
+
+### Reversible T7 experiments
+
+Use one tile on a bench board. These are proposed experiments. References
+come from `annotate(x035_delay.capture(libs)).refs` in the
+[quote flow](../design/ci_quote.py). Check the assembly revision,
+pin 1 orientation and continuity against the delivered board first.
+Make changes unpowered, inspect U119 leads 3–6 for bridges and keep
+PA12/13 and PC14/15 floating with pulls off unless a step requires
+otherwise. Keep PC3 reset and both SDI pins. Leave R435/R436 fitted
+for ordinary traffic. Neither experiment needs a cut.
+
+**1. Measure the CC ladder with one resistor.** Tack 5.1 kΩ (1%)
+from U119 pin 4 (CC1) to local ground (R305 pad 2). With the PD
+transmitter off, select the 180 µA source and sweep the six CC
+thresholds. Log the port bit and measured pin voltage after settling.
+The nominal plateau is 0.918 V. The [specified current range](../datasheets/CH32X035/notes/shared-pads.md#cc-as-a-cable-interface)
+and resistor tolerance alone give 0.727–1.113 V before leakage.
+Expect opposite decisions at 0.66 and 1.23 V if the plateau is in
+range. Do not require a particular result at 0.96 V. Disable the
+source and verify the voltage falls to ground. A low plateau warrants
+checking the disputed pull-down and actual source current. This checks
+DC sensing on a powered MCU. It says nothing about cable bandwidth.
+
+**2. Timestamp both live receivers on one counter.** Remove the test
+resistor and disable USBPD. Start with A alone, then add B. Tack a
+short insulated wire through a 1 kΩ series resistor at each source.
+
+| Tap on T7                           | Jumper destination | TIM2 remap 6 |
+| ----------------------------------- | ------------------ | ------------ |
+| R305 pad 1 = U117.6 = U119.12 (PA3) | U119.4 (PC14)      | CH2          |
+| R306 pad 1 = U117.4 = U119.19 (PB4) | U119.5 (PC15)      | CH3          |
+
+Leave the 10 kΩ pull-downs fitted. Avoid U117 pins 1 and 3 (analog
+gates) and TP92/93 (segment side). These taps copy the regenerated
+logic signals into digital inputs while preserving both UART paths.
+The resistors limit stub loading. Measure added delay and check the
+original UARTs against an unmodified baseline. Use short bursts with
+known relative timing. First send on A alone, then B alone, then both.
+Check for swapped channels, missing edges and overcapture. Swap the
+two jumpers to separate input-path skew from timer-channel skew.
+
+Keep the other TIM2 channels, complementary outputs and brake off.
+Remap 6 also selects PC19 for CH1, so leave its SDI configuration intact.
+[DMA1](../datasheets/CH32X035/notes/dma.md) channel 7 serves CH2 and
+conflicts with USART2 TX. Channel 1 serves CH3 and conflicts with ADC.
+Quiesce those requests and suspend ordinary training on T7 during
+capture. The other tiles need no rework. Continuous ring service
+during this experiment is unverified. Remove both jumpers, restore
+normal routing and repeat the baseline before returning T7 to service.
+
 ## LED polarity
 
 View the front of the board with USB on the left. **All 34 cathodes
