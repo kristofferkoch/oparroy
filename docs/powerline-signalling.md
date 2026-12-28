@@ -781,3 +781,123 @@ Cheapest bench sequence:
    100 kHz vs 300–400 kHz) and PFM burst placement against RX period
    error rate and the [coupling model](#4-reference-2fsk-parameters-and-model-results) with switching current
    injected.
+
+## 11. Can the X035 drive the pair directly?
+
+Try the CH32X035G8R6 USB-PD peripheral as a half-duplex modem on the
+private pair. Keep [2FSK](#4-reference-2fsk-parameters-and-model-results)
+as the control. Its ngspice results cover only the GPIO transmitter.
+The CC driver, packet reception on a shared line and emissions all need
+bench evidence. Keep this experiment off USB connectors.
+
+[The CC routing study](https://github.com/kristofferkoch/oparroy/blob/349470c001eebccd60461a92e4a354b00d106745/datasheets/CH32X035/notes/shared-pads.md#cc-as-a-cable-interface)
+in [PR #407](https://github.com/kristofferkoch/oparroy/pull/407) identifies
+one packet engine shared by two CC pads. It handles edge shaping, BMC,
+4b5b, CRC and DMA. At 300 kbit/s a bit lasts 3.33 µs. BMC adds a
+mid-bit transition for a one. Repeated zeros and ones at the encoder
+input give 150 and 300 kHz respectively. Use these as impedance check
+points. Real packets occupy a wider band and framing, coding and
+turnaround reduce payload throughput.
+
+```text
+UNREG ────────┬──────────────────────────────┬──── onward
+              │                              │
+          DC block                       L_tap or R_tap
+              │                              │
+          series R                           ├──── local regulator
+              │                              │
+CC1 TX/RX ────┴── bias and protection       C_in
+                                             │
+GND ─────────────────────────────────────────┴──── onward
+```
+
+Start with two isolated boards and no bus DC. Establish idle bias,
+receive thresholds and TX release before adding power. Check pad
+current and voltage during connection, rail steps and loss of local
+VDD. The coupling capacitor passes steps. The 28 V tolerance and
+5.1 kΩ termination in the electrical table belong to the external
+CH211. Verify the disputed internal pull-down separately.
+
+The CC comparators expose six thresholds to software. Neither decision
+has a documented timer capture route. For timer-decoded FSK, use the
+[separate CMP2/3 paths](https://github.com/kristofferkoch/oparroy/blob/349470c001eebccd60461a92e4a354b00d106745/datasheets/CH32X035/notes/shared-pads.md#cc-comparator-routing-on-g8r6)
+and budget a reference pin.
+
+### How much load can CC drive?
+
+The specified 1.04–1.20 Vpp swing and 300–600 ns edges apply at 50 pF.
+Moving 1.1 V in 500 ns takes 0.11 mA there and 3.3 mA into the model's
+1.5 nF cable alone (`I = C ΔV / Δt`). A 1.1 Vpp swing across the
+47 Ω damper would also require 23 mApp. Measure swing and edge time
+against known loads before choosing the coupling resistor or reusing
+the FSK damper. Retune damping with the cable and taps fitted. Watch
+for the ringing that defeated the undamped FSK receiver.
+
+### Size the feed and each tap separately
+
+The feed choke carries the installation current. Each tap carries
+only its own regulator input current. At 12 V and assumed 85% buck
+efficiency, a 3.3 V, 30 mA node draws about 9.7 mA. Sixteen 3.3 V,
+100 mA nodes together draw 518 mA. Recalculate at minimum delivered
+voltage and include simultaneous reservoir charging.
+
+For N equal taps with AC-stiff reservoirs, the ideal parallel reactance
+is `2π f L_tap / N`. The last column shows the effect of retaining
+the original 100 µH feed choke in parallel with the taps.
+
+| Per tap | 16 taps at 150 kHz | 16 taps at 300 kHz | With feed at 150 kHz |
+| ------- | -----------------: | -----------------: | -------------------: |
+| 100 µH  |              5.9 Ω |             11.8 Ω |                5.5 Ω |
+| 470 µH  |             27.7 Ω |             55.4 Ω |               21.4 Ω |
+| 1 mH    |             58.9 Ω |            117.8 Ω |               36.2 Ω |
+| 2.2 mH  |            129.6 Ω |            259.2 Ω |               54.6 Ω |
+
+Even infinite tap impedance leaves the 94 Ω feed reactance at 150 kHz.
+Add the **complex admittances** of the feed, mixed taps, damper, cable
+and idle modems across the packet spectrum. Check both resonant peaks
+and the lowest impedance against measured drive and receive margins.
+
+- **Light nodes.** Screen small wirewound SMD parts up to 1–2.2 mH.
+  At 15 mA even 20 Ω winding resistance costs 0.30 V and 4.5 mW.
+  Check regulator headroom and ripple current before accepting that loss.
+- **Feed and heavy payloads.** Compare shielded SMD power inductors
+  with a toroid if current or heating forces a larger core. At 100 µH
+  stored energy rises from 50 µJ at 1 A to 1.25 mJ at 5 A. Price the
+  single feed separately from repeated tap cost. Compare fitted height,
+  mass, placement and assembly cost using actual parts before choosing
+  a package.
+- **Both.** Check inductance under DC bias, saturation during inrush,
+  RMS heating, hot winding resistance and impedance through self-resonance.
+  Keep the tap away from the buck's switching inductor and check coupling
+  under load.
+
+### Can a resistor replace the tap?
+
+Try 470 Ω or 1 kΩ ahead of the reservoir on light nodes. Sixteen
+1 kΩ taps present about 62.5 Ω, resistive rather than inductive.
+At 5 mA each drops 5 V and dissipates 25 mW. A buck draws more current
+as its input falls. With delivered voltage V and series resistance R,
+the maximum power reaching the buck is `V² / (4R)`, attained at half
+the delivered voltage. At 12 V and 1 kΩ that is only 36 mW, or about
+9.3 mA at 3.3 V after 85% conversion, even before startup margin.
+A 30 mA node fails this test. Check undervoltage lockout, recharge
+between bursts and cold start at the lowest rail. If winding size and
+resistor loss both rule out a passive tap, compare a current source
+feeding the reservoir and check its headroom and stability.
+
+### Bench decision
+
+1. Record CC waveforms and packet errors in both directions. Add the
+   feed, then 1, 2, 8 and 16 taps. Verify that silent nodes release the
+   line, all listeners decode the same poll and only one replies.
+   If drive falls short, compare a buffer that releases the bus on RX
+   against the original FSK circuit.
+1. Keep UNREG and GND twisted together through each branch. Compare
+   a chain and a closed loop on 1, 10 and 24 m cables. Exercise buck
+   startup, load steps and external ground paths through USB and payloads.
+1. Compare BMC and FSK at equal delivered traffic. Record differential
+   voltage, net RF current with a probe around **both** wires and magnetic
+   field around the loop. Include idle, continuous traffic and the MHz
+   harmonics. For FSK sweep GPIO slew and series resistance, switching
+   tones only on whole cycles. Lower pin swing alone cannot establish
+   lower radiation. Check radiated and conducted emissions separately.
