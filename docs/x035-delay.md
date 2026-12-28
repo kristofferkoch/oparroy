@@ -92,6 +92,56 @@ capture a logic-level waveform on the same lead. Compare with a known
 feeding TIM2 on a board with a spare reference input. Keep reset and
 link pins intact on this fixture.
 
+### Reversible T7 experiments
+
+Use one tile on a bench board. These are proposed experiments. References
+come from `annotate(x035_delay.capture(libs)).refs` in the
+[quote flow](../design/ci_quote.py). Check the assembly revision,
+pin 1 orientation and continuity against the delivered board first.
+Make changes unpowered, inspect U119 leads 3–6 for bridges and keep
+PA12/13 and PC14/15 floating with pulls off unless a step requires
+otherwise. Keep PC3 reset and both SDI pins. Leave R435/R436 fitted
+for ordinary traffic. Neither experiment needs a cut.
+
+**1. Measure the CC ladder with one resistor.** Tack 5.1 kΩ (1%)
+from U119 pin 4 (CC1) to local ground (R305 pad 2). With the PD
+transmitter off, select the 180 µA source and sweep the six CC
+thresholds. Log the port bit and measured pin voltage after settling.
+The nominal plateau is 0.918 V. The [specified current range](../datasheets/CH32X035/notes/shared-pads.md#cc-as-a-cable-interface)
+and resistor tolerance alone give 0.727–1.113 V before leakage.
+Expect opposite decisions at 0.66 and 1.23 V if the plateau is in
+range. Do not require a particular result at 0.96 V. Disable the
+source and verify the voltage falls to ground. A low plateau warrants
+checking the disputed pull-down and actual source current. This checks
+DC sensing on a powered MCU. It says nothing about cable bandwidth.
+
+**2. Timestamp both live receivers on one counter.** Remove the test
+resistor and disable USBPD. Start with A alone, then add B. Tack a
+short insulated wire through a 1 kΩ series resistor at each source.
+
+| Tap on T7                           | Jumper destination | TIM2 remap 6 |
+| ----------------------------------- | ------------------ | ------------ |
+| R305 pad 1 = U117.6 = U119.12 (PA3) | U119.4 (PC14)      | CH2          |
+| R306 pad 1 = U117.4 = U119.19 (PB4) | U119.5 (PC15)      | CH3          |
+
+Leave the 10 kΩ pull-downs fitted. Avoid U117 pins 1 and 3 (analog
+gates) and TP92/93 (segment side). These taps copy the regenerated
+logic signals into digital inputs while preserving both UART paths.
+The resistors limit stub loading. Measure added delay and check the
+original UARTs against an unmodified baseline. Use short bursts with
+known relative timing. First send on A alone, then B alone, then both.
+Check for swapped channels, missing edges and overcapture. Swap the
+two jumpers to separate input-path skew from timer-channel skew.
+
+Keep the other TIM2 channels, complementary outputs and brake off.
+Remap 6 also selects PC19 for CH1, so leave its SDI configuration intact.
+[DMA1](../datasheets/CH32X035/notes/dma.md) channel 7 serves CH2 and
+conflicts with USART2 TX. Channel 1 serves CH3 and conflicts with ADC.
+Quiesce those requests and suspend ordinary training on T7 during
+capture. The other tiles need no rework. Continuous ring service
+during this experiment is unverified. Remove both jumpers, restore
+normal routing and repeat the baseline before returning T7 to service.
+
 ## LED polarity
 
 View the front of the board with USB on the left. **All 34 cathodes
