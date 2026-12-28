@@ -1,7 +1,9 @@
 """Candidate two-port node. See docs/two-ports.md for assumptions and limits."""
 
+from bisect import bisect_right
 from dataclasses import dataclass, field
-from itertools import combinations, product
+from itertools import combinations, pairwise, product
+from math import ceil, floor
 from zlib import crc32
 
 import pytest
@@ -533,3 +535,125 @@ def test_unequal_branches_need_a_latch() -> None:
     markers = short.first + long.first
     assert max(completions) < _TARGET_US
     assert max(markers) - min(markers) < _SKEW_US
+
+
+# Aligned AC service. Round character times outwards to integer ns.
+_FAST = floor(10000 / (_MAX * _ratio_bound(_DRIFT)))
+_SLOW = ceil(10000 * _ratio_bound(_DRIFT) / _MIN)
+_FORWARD = 3000
+_PERIOD = _TARGET_US * 1000
+
+
+def _characters(depth: int) -> int:
+    return 1 + ceil(8 * (8 + 4 * depth) / 6)
+
+
+def _grid(time: int, width: int, phase: int) -> int:
+    return time + (phase - time) % width
+
+
+@dataclass(frozen=True)
+class Stream:
+    """Frame start times and peak completed RX characters awaiting TX start."""
+
+    starts: list[int]
+    peak: int
+
+
+def _prefill(size: int) -> int:
+    return 1 + ceil((size - 1) * (_SLOW - _FAST) / _SLOW)
+
+
+def _relay(
+    starts: list[int],
+    size: int,
+    link: tuple[int, int],
+    phase: int,
+    *,
+    fixed: bool = False,
+) -> Stream:
+    rx, tx = link
+    # Delay sync until even the tail can meet its continuous TX deadline.
+    lead = rx + _FORWARD + (size - 1) * max(0, rx - tx)
+    if fixed:
+        lead = _prefill(size) * rx + _FORWARD
+    output: list[int] = []
+    free = 0
+    for start in starts:
+        launch = _grid(max(free, start + lead), tx, phase)
+        output.append(launch)
+        free = launch + size * tx
+
+    # Count across frame boundaries. TX start frees a slot before a tied RX.
+    departures = [t + j * tx for t in output for j in range(size)]
+    peak = 0
+    for frame, start in enumerate(starts):
+        for j in range(size):
+            index = frame * size + j
+            arrival = start + (j + 1) * rx
+            assert departures[index] >= arrival + _FORWARD
+            peak = max(peak, index + 1 - bisect_right(departures, arrival))
+    return Stream(output, peak)
+
+
+def _capacity(size: int, grids: int, *, fixed: bool = False) -> int:
+    # Each preceding grid contributes less than one slow character of slip.
+    if fixed:
+        return max(
+            ceil(
+                (
+                    _prefill(size) * rx
+                    + _FORWARD
+                    + (size - 1) * max(0, tx - rx)
+                    + grids * _SLOW
+                )
+                / tx
+            )
+            for rx, tx in product((_FAST, _SLOW), repeat=2)
+        )
+    span = _SLOW + _FORWARD + (size - 1) * (_SLOW - _FAST)
+    return ceil((span + grids * _SLOW) / _FAST)
+
+
+@pytest.mark.parametrize(
+    ("depth", "size", "gap", "capacity"), [(4, 33, 3, 13), (8, 55, 5, 24)]
+)
+def test_sustained_forwarding(depth: int, size: int, gap: int, capacity: int) -> None:
+    assert _characters(depth) == size
+    assert _capacity(size, 2 * depth) == capacity
+    assert (size + gap - 1) * _FAST < size * _SLOW <= (size + gap) * _FAST
+    # A single overloaded relay defeats any finite queue.
+    for filler in (0, gap - 1, gap):
+        period = (size + filler) * _FAST
+        starts = [i * period for i in range(128)]
+        result = _relay(starts, size, (_FAST, _SLOW), 0)
+        growth = result.starts[-1] - starts[-1] - result.starts[0]
+        if filler < gap:
+            assert growth == (len(starts) - 1) * (size * _SLOW - period)
+        else:
+            assert abs(growth) < _SLOW
+        assert (result.peak > capacity) == (filler < gap)
+
+
+@pytest.mark.parametrize("depth", range(1, _N + 1))
+@pytest.mark.parametrize("fixed", [False, True])
+def test_periodic_forwarding(depth: int, *, fixed: bool) -> None:
+    size = _characters(depth)
+    assert size * _SLOW <= _PERIOD
+    mid = (_FAST + _SLOW) // 2
+    for first, second in product((_FAST, mid, _SLOW), repeat=2):
+        widths = (first, second) * depth
+        starts = [_grid(i * _PERIOD, first, 0) for i in range(128)]
+        for hop, (rx, tx) in enumerate(pairwise(widths), 1):
+            stream = _relay(starts, size, (rx, tx), hop * 7919 % tx, fixed=fixed)
+            assert stream.peak <= _capacity(size, hop + 1, fixed=fixed)
+            starts = stream.starts
+
+
+@pytest.mark.parametrize(("depth", "count", "capacity"), [(4, 4, 15), (8, 6, 27)])
+def test_fixed_prefill(depth: int, count: int, capacity: int) -> None:
+    size = _characters(depth)
+    assert _prefill(size) == count
+    assert _capacity(size, 2 * depth, fixed=True) == capacity
+    needed = (size - 1) * (_SLOW - _FAST)
+    assert (count - 2) * _SLOW < needed <= (count - 1) * _SLOW

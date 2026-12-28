@@ -130,6 +130,79 @@ is −151 ns untrained and +146 ns trained. Raising post-training drift
 to 3% fails. Measure drift to choose the retraining interval. Avoid
 periodic retraining on a schedule chosen without that measurement.
 
+## Sustained forwarding
+
+Budget **32 wire bytes per forwarding direction** for the streaming FIFO
+experiment. Start with **six received characters including sync** before
+forwarding a 55-character frame. Pace launches from the supervisor's
+625 µs clock and fill unused whole characters with 0x55. Strip filler
+at each relay and generate it locally. Requiring the same gap on every
+output would consume the slack that absorbs clock mismatch.
+
+Run `uv run pytest -q tests/test_two_ports.py -k 'forwarding or prefill'`.
+The [model](../tests/test_two_ports.py) uses the [balanced encoding](x035-ac.md#acquire-from-silence)
+and the [trained clock envelope](#independent-link-clocks). It rounds
+10/(1.022 × r) down and 10 × r/0.974 up to 9.622 and 10.440 µs per
+8N1 character. Call these F and S. Treat every serializer independently,
+even the supervisor and the return path. This overstates physically
+correlated extremes. Hold rates and phases fixed through the run.
+
+| Nodes | Characters N | Slow wire µs | Fast source gap µs | Whole fillers | Fixed prefill | Peak observed | FIFO bound |
+| ----: | -----------: | -----------: | -----------------: | ------------: | ------------: | ------------: | ---------: |
+|     4 |           33 |      344.520 |             26.994 |             3 |             4 |             7 |         15 |
+|     8 |           55 |      574.200 |             44.990 |             5 |             6 |            11 |         27 |
+
+**Throughput.** Each wire must finish N characters per period P, so
+P ≥ N × S suffices for aligned service. A source using a fixed filler
+count needs ceil(N × (S − F) / F) characters. Four fillers at the
+fastest eight-node source lose 6.502 µs per frame indefinitely.
+Five suffice but at the slowest source 60 × S = 626.4 µs. Use absolute
+periodic releases rounded up to the next local character boundary
+instead. At 625 µs even the slowest wire has 50.8 µs of average spare
+time at depth eight. Any mandatory per-frame rearm time also consumes
+this budget. The model charges none.
+
+**Underrun.** For input and output character times a and b, launch
+sync at least L = a + 3 µs + (N − 1) × max(0, a − b) after incoming
+sync starts. This covers both the first and last character and hence
+every character between. The 3 µs processing allowance overlaps
+serialization. Without exact rates use L = K × a + 3 µs, where
+K = 1 + ceil((N − 1) × (1 − F/S)). One fewer can underrun at S → F.
+Wait for both the previous frame to finish and the next TX character
+boundary. Never insert filler inside a frame.
+
+**FIFO bound.** Number wires from 1 through H = twice the depth,
+including the streaming turnaround. Without grid rounding each frame
+starts at its release plus accumulated leads. On wire h the actual
+start is less than h × S later. Induct over wires and frames. Rounding
+adds less than S, and if the previous frame blocks launch, its finish
+is already on the grid and inherits at most its previous slip since
+N × b ≤ P.
+
+At completion of input character j (zero based), its latest TX start
+is at most L + h × S + j × (b − a) − a later. Earlier queued characters
+start at least b apart, including across frames. Count the current
+character too and round up (L + h × S + (N − 1) × max(0, b − a)) / b.
+Use h = H. For fixed K the maximum occurs at a corner of the rate
+box (piecewise linear in a and in 1/b). For exact rates bound the
+numerator by S + 3 µs + H × S + (N − 1) × (S − F) and divide by F.
+This gives 13 and 24 slots respectively with exact rates. These are
+sufficient capacities. The 128-frame sweeps of alternating fast,
+midpoint and slow clocks with staggered phases peak at 4 and 6 with
+exact rates. Neither sweep establishes a minimum.
+
+**Latency and implementation.** At nominal clocks even with zero grid
+wait, fixed prefill costs 55 × 10 + 15 × 63 = 1,495 µs round trip at
+depth eight. This exceeds the illustrative 1,250 µs window. Exact rates
+give 745 µs. Pipeline cycles and check the
+separate [latch constraints](#latency-and-actuation-are-different-measurements).
+The FIFO counts completed RX characters until TX start, freeing ties
+first. Keep separate validation and DMA storage. The [block scheduler](../firmware/x035/README.md#scheduled-ac-link-blocks)
+still needs whole blocks. Measure duplex DMA contention, slot rewrite,
+CRC, drift and rearm before selecting a streaming implementation.
+A lost character invalidates the continuous input assumption. Abort,
+discard pending output and reacquire at a fresh mark.
+
 ## Timing screen
 
 Use the [existing 625 µs update and 160 µs skew reference](../DESIGN.md#2-physical-layer).
