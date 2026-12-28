@@ -215,6 +215,13 @@
 
 ## Shared peripherals
 
+- RM §§21.2.15–21.2.16 reserve bit 1 of both CC control registers.
+  The [SDK header](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/inc/ch32x035_usbpd.h)
+  defines it as `CC_PD`. The [sink example](shared-pads.md#cc-as-a-cable-interface)
+  sets it in `PD_SINK_Init`. Verify sink termination on hardware before
+  relying on it. The same header labels codes 3 and 6 as 0.45 and 0.95 V
+  where the RM gives 0.43 and 0.96 V. It programs TX 79 and RX 119
+  at 48 MHz, one less than the RM §21.2.3 clock counts.
 - RM §11.2 asks for L = 1 for a single touch conversion. RM §10.3.9
   encodes one conversion as **zero**. The [touch example](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/TOUCHKEY/TKey/User/main.c)
   requests one channel and [ADC_Init](https://github.com/openwch/ch32x035/blob/af1c85f9dada11d71ceaa8866b8874399567e97e/EVT/EXAM/SRC/Peripheral/src/ch32x035_adc.c)
