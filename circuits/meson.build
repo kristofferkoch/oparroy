@@ -3,8 +3,8 @@
 # its subcircuit's contract (engage timing, missed-pulse tolerance,
 # glitch behavior). scripts/sim-run runs one bench and propagates the
 # pass/fail exit status from its control block.
-# CI runs each sim-* target as its own matrix leg
-# (.github/workflows/ci.yml) — add new benches to that matrix too.
+# Redball expands one foreach stage per family so equal deck basenames
+# in different families get distinct stage names.
 #
 # DSL-captured DUTs (phy-segment, watchdog-chargepump — the hand-written
 # .cir files retired with the phy-segment port) are regenerated at build
