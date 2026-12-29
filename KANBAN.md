@@ -232,29 +232,6 @@ Reapply every release check to the X035 capture before selecting a layout.
   Include time to drain and restage and the cost of withholding service
   from a reachable node. Feed the bounds into the link contract.
   **Blocked by:** — · **Unblocks:** T79
-- **T86 — Stand up the Redball CI scheduler and build executor.** *Shape:
-  chore — needs a human.* Pull CI platform integration forward from
-  [DESIGN.md](DESIGN.md#8-verification-strategy) ahead of board fabrication;
-  keep `test-hw` as the local entry point and GitHub Actions `check` plus
-  Mergify merge conditions unchanged. Run Redball's Docker Compose
-  scheduler from a native arm64 Linux VM (2–4 vCPU, 4 GB RAM, 60 GB disk)
-  on `kek-studio`, with `/srv/redball` backed up, VM autostart, Mac Studio
-  sleep disabled and restart on power loss, and NTP discipline inside the
-  1 s clock-skew gate. Reach it over LAN on `8443` with a cluster CA SAN
-  for the VM hostname, `public_base_url` set, `ca.crt` on executors and
-  repo polling (`poll_interval`, 30 s default) posting advisory GitHub
-  commit statuses via token or App; keep Cloudflare Tunnel optional for
-  push webhooks. Fix or work around the arm64 host build of
-  `Dockerfile.scheduler` whose `bin` stage labels a host-native executor
-  binary as `x86_64-linux`: cross-compile it or serve a native x86_64
-  binary plus `.zst` via `served_bin_dir` so `enforce_git_sha`
-  self-upgrade never hands `stasjon` arm64 bytes, and verify both served
-  ELFs with `file`. Run a native systemd executor on `stasjon`
-  (`linux,oparroy-build`, modelled on Redball's `host-runner.md`) running
-  `nix develop -c` stages with `private_workspace` and stage-local
-  `UV_PROJECT_ENVIRONMENT` so uv never writes a shared `.venv`. Lint
-  `redball.toml` (`redball lint`) in CI. **Blocked by:** — · **Unblocks:**
-  T88
 - **T87 — Build the two-Pico supervisor test rig.** *Shape:
   implementation.* Wire two Raspberry Pi Pico modules at 3.3 V GPIO with
   common GND on a per-port power-switchable USB hub verified with
@@ -465,16 +442,15 @@ Reapply every release check to the X035 capture before selecting a layout.
   Pico S via `picotool` and runs `test-hw`, uploading logic-analyzer
   traces and logs as stage artifacts on failure. Support an arm64 USB
   node with host-installed `python3` + `pyserial`, `picotool` and
-  `uhubctl` on those bundles rather than `nix develop` (the
-  [dev shell](flake.nix) is `x86_64-linux` only). Add a
+  `uhubctl` on those bundles. Add a
   `[tags.pico-hil]` janitor block: health checks expected Pico serials
   and the Pico G protocol handshake; repair runs `uhubctl` paired power
   cycles and reflashes a known-good Pico G image. Declare `dry_run` for
   hardware commands, run a nightly soak (`triggers = ["nightly"]`) of
   reset, ROM-recovery and fault loops, and restrict hardware stages to
-  trusted refs. Keep the commit status advisory until runtime and flake
-  rate justify queue serialization. Proves the Redball HIL loop ahead of
-  full-board integration. **Blocked by:** T86, T87, T12 · **Unblocks:** —
+  trusted refs. Keep hardware outside the merge gate until runtime and
+  flake rate justify queue serialization. Proves the Redball HIL loop ahead of
+  full-board integration. **Blocked by:** T87, T12 · **Unblocks:** —
 - **T82 — Exercise all eight CI tiles.** Flash the full board through
   the harness, inject every supported fault and check ring behaviour
   and recovery. CI-platform integration is a later card.

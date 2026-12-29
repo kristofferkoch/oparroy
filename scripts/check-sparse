@@ -39,14 +39,13 @@ def arguments() -> tuple[
     parser.add_argument("--list", action="store_true", dest="listing")
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("gate")
-    parser.add_argument("args", nargs=argparse.REMAINDER)
-    args = parser.parse_args()
-    rest = args.args
-    bench = None
-    if args.gate == "sim" and rest and rest[0] != "--":
-        bench = rest.pop(0)
-    rest = rest[1:] if rest[:1] == ["--"] else rest
-    return parser, args, bench, rest
+    parser.add_argument("bench", nargs="?")
+    argv = sys.argv[1:]
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = parser.parse_args(argv[:split])
+    if args.bench and args.gate != "sim":
+        parser.error("only sim takes a bench argument")
+    return parser, args, args.bench, argv[split + 1 :]
 
 
 def main() -> None:
