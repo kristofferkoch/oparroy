@@ -34,6 +34,8 @@ case "$1" in
         LYCHEE_OFFLINE=true pre-commit run --all-files --show-diff-on-failure
         ;;
     firmware)
+        cmake -S firmware/supervisor -B build/supervisor -G Ninja
+        cmake --build build/supervisor
         host_setup
         ninja -C build/host
         meson test -C build/host --print-errorlogs
