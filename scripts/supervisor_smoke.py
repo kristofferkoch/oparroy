@@ -50,10 +50,13 @@ def main() -> None:
     if path := os.getenv("LIBUSB_PATH"):
         usb1.loadLibrary(ctypes.CDLL(path))
     with usb1.USBContext() as context:
+        # Shared ID for in-house testing only. Never manufacture, sell or
+        # redistribute devices with it. See https://pid.codes/1209/0001/
         devices = [
             device
             for device in context.getDeviceIterator()
-            if (device.getVendorID(), device.getProductID()) == (0xCAFE, 0x0350)
+            if (device.getVendorID(), device.getProductID()) == (0x1209, 0x0001)
+            and device.getProduct() == "oparroy supervisor"
             and (args.serial is None or device.getSerialNumber() == args.serial)
         ]
         if len(devices) != 1:

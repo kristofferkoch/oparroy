@@ -17,6 +17,8 @@ constexpr uint16_t config_size = TUD_CONFIG_DESC_LEN + TUD_VENDOR_DESC_LEN;
 constexpr lib::Array<uint8_t, config_size> config{
     TUD_CONFIG_DESCRIPTOR(1, 1, 0, config_size, 0, 100),
     TUD_VENDOR_DESCRIPTOR(0, 0, out, in, supervisor::packet_size)};
+// Shared, non-unique ID for in-house tests only. Never manufacture,
+// redistribute or sell devices with it. https://pid.codes/1209/0001/
 constexpr tusb_desc_device_t device{sizeof(tusb_desc_device_t),
                                     TUSB_DESC_DEVICE,
                                     0x0200,
@@ -24,13 +26,13 @@ constexpr tusb_desc_device_t device{sizeof(tusb_desc_device_t),
                                     0,
                                     0,
                                     CFG_TUD_ENDPOINT0_SIZE,
-                                    0xcafe,
-                                    0x0350,
+                                    0x1209,
+                                    0x0001,
                                     0x0100,
                                     0,
-                                    0,
+                                    2,
                                     1,
-                                    1}; // Bench IDs only.
+                                    1};
 
 supervisor::Exchange exchange;
 lib::Array<uint8_t, supervisor::packet_size> packet{};
@@ -136,6 +138,18 @@ extern "C" const uint16_t* tud_descriptor_string_cb(uint8_t index, uint16_t) {
     static lib::Array<uint16_t, 17> serial{};
     if (index == 0) {
         return language.data();
+    }
+    if (index == 2) {
+        static constexpr auto product = [] {
+            constexpr char name[] = "oparroy supervisor";
+            lib::Array<uint16_t, sizeof(name)> descriptor{};
+            descriptor[0] = (TUSB_DESC_STRING << 8) | (2 * descriptor.size());
+            for (unsigned i = 1; i < descriptor.size(); ++i) {
+                descriptor[i] = name[i - 1];
+            }
+            return descriptor;
+        }();
+        return product.data();
     }
     if (index != 1) {
         return nullptr;
