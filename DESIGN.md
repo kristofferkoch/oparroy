@@ -1840,11 +1840,20 @@ unknown, malformed and oversized messages return 0xff alone. Drain through
 the delimiter before replying. TinyUSB's application class callbacks own
 the boundaries so queued bytes cannot suppress a ZLP.
 
-Reserve EP0 for recovery even during a partial bulk transfer. Send a
-vendor device OUT request (0x40), request 1, index and length zero.
-Value 0 restarts the application through the watchdog and value 1 enters
-ROM BOOTSEL. Complete the status stage before reset. Reopen the device
-after enumeration. See [build and bench checks](docs/ci-bringup.md#supervisor-recovery).
+Use EP0 for discovery and recovery even during a partial bulk transfer.
+Both use vendor device IN (0xc0), index zero and a 64-byte read. Each
+reply starts with ASCII `OPARROY`, then protocol version 0x01 and one
+byte per supported bulk request type (0x01, 0x02). The transfer length
+delimits the list. Reserve 0xff for errors.
+
+- DISCOVER (request 0, value 0) has no side effects. Check the magic and
+  version before sending bulk commands or RESET.
+- RESET (request 1) returns the same reply. After the status stage, value
+  0 restarts the application through the watchdog and value 1 enters ROM
+  BOOTSEL. Reopen the device after enumeration.
+- Stall other vendor requests, including short reads and the old OUT reset.
+
+See [build and bench checks](docs/ci-bringup.md#supervisor-recovery).
 
 ## 9. Open design questions
 

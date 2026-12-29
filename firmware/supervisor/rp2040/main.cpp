@@ -107,16 +107,23 @@ extern "C" const usbd_class_driver_t* usbd_app_driver_get_cb(uint8_t* count) {
 
 extern "C" bool tud_vendor_control_xfer_cb(uint8_t port, uint8_t stage,
                                            const tusb_control_request_t* request) {
-    if (!supervisor::valid_reset(request->bmRequestType, request->bRequest, request->wValue,
-                                 request->wIndex, request->wLength)) {
+    using supervisor::Control;
+    const auto command = supervisor::control({.type = request->bmRequestType,
+                                              .request = request->bRequest,
+                                              .value = request->wValue,
+                                              .index = request->wIndex,
+                                              .length = request->wLength});
+    if (command == Control::Stall) {
         return false;
     }
     if (stage == CONTROL_STAGE_SETUP) {
-        return tud_control_status(port, request);
+        // TinyUSB keeps this buffer through the control transfer.
+        static auto reply = supervisor::capabilities;
+        return tud_control_xfer(port, request, reply.data(), reply.size());
     }
-    if (stage == CONTROL_STAGE_ACK) {
+    if (stage == CONTROL_STAGE_ACK && command != Control::Discover) {
         disarm();
-        if (request->wValue == 1) {
+        if (command == Control::Bootsel) {
             reset_usb_boot(0, 0);
         }
         watchdog_reboot(0, 0, 1);

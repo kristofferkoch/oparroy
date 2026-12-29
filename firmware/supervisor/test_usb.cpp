@@ -72,15 +72,30 @@ TEST_CASE(usb_invalid_requests) {
         EXPECT(exchange.sent(1) == Action::Receive);
     }
 }
-TEST_CASE(usb_reset_only_accepts_known_device_requests) {
-    using supervisor::valid_reset;
-    EXPECT(valid_reset(0x40, 1, 0, 0, 0));
-    EXPECT(valid_reset(0x40, 1, 1, 0, 0));
-    EXPECT(!valid_reset(0xc0, 1, 0, 0, 0));
-    EXPECT(!valid_reset(0x41, 1, 0, 0, 0));
-    EXPECT(!valid_reset(0x40, 2, 0, 0, 0));
-    EXPECT(!valid_reset(0x40, 1, 256, 0, 0));
-    EXPECT(!valid_reset(0x40, 1, 0, 1, 0));
-    EXPECT(!valid_reset(0x40, 1, 0, 0, 1));
+
+TEST_CASE(usb_discovery_and_reset_share_the_capability_reply) {
+    using supervisor::Control;
+    using supervisor::control;
+    EXPECT(control({0xc0, 0, 0, 0, 64}) == Control::Discover);
+    EXPECT(control({0xc0, 1, 0, 0, 64}) == Control::Restart);
+    EXPECT(control({0xc0, 1, 1, 0, 64}) == Control::Bootsel);
+    constexpr lib::Array<uint8_t, 10> expected{'O', 'P', 'A', 'R', 'R', 'O', 'Y', 1, 1, 2};
+    static_assert(expected.size() == supervisor::capabilities.size());
+    for (unsigned i = 0; i < expected.size(); ++i) {
+        EXPECT(supervisor::capabilities[i] == expected[i]);
+    }
+}
+
+TEST_CASE(usb_malformed_control_requests_stall) {
+    using supervisor::Control;
+    using supervisor::control;
+    EXPECT(control({0x40, 1, 0, 0, 0}) == Control::Stall);
+    EXPECT(control({0x40, 1, 0, 0, 64}) == Control::Stall);
+    EXPECT(control({0xc1, 1, 0, 0, 64}) == Control::Stall);
+    EXPECT(control({0xc0, 0, 1, 0, 64}) == Control::Stall);
+    EXPECT(control({0xc0, 2, 0, 0, 64}) == Control::Stall);
+    EXPECT(control({0xc0, 1, 256, 0, 64}) == Control::Stall);
+    EXPECT(control({0xc0, 1, 0, 1, 64}) == Control::Stall);
+    EXPECT(control({0xc0, 1, 0, 0, 9}) == Control::Stall);
 }
 } // namespace
