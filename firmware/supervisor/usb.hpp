@@ -12,9 +12,40 @@ inline constexpr unsigned message_limit = 1024;
 enum class Type : uint8_t { Info = 1, Echo = 2, Error = 255 };
 enum class Action : uint8_t { Receive, Reply, Terminate };
 
-[[nodiscard]] constexpr bool valid_reset(uint8_t type, uint8_t request, uint16_t value,
-                                         uint16_t index, uint16_t length) {
-    return type == 0x40 && request == 1 && value <= 1 && index == 0 && length == 0;
+// Wire order: magic, protocol version, accepted bulk request types.
+inline constexpr lib::Array<uint8_t, 10> capabilities{'O',
+                                                      'P',
+                                                      'A',
+                                                      'R',
+                                                      'R',
+                                                      'O',
+                                                      'Y',
+                                                      1,
+                                                      static_cast<uint8_t>(Type::Info),
+                                                      static_cast<uint8_t>(Type::Echo)};
+static_assert(capabilities.size() <= packet_size);
+
+enum class Control : uint8_t { Stall, Discover, Restart, Bootsel };
+
+struct Setup {
+    uint8_t type;
+    uint8_t request;
+    uint16_t value;
+    uint16_t index;
+    uint16_t length;
+};
+
+[[nodiscard]] constexpr Control control(Setup setup) {
+    if (setup.type != 0xc0 || setup.index != 0 || setup.length != packet_size) {
+        return Control::Stall;
+    }
+    if (setup.request == 0 && setup.value == 0) {
+        return Control::Discover;
+    }
+    if (setup.request == 1 && setup.value <= 1) {
+        return setup.value == 0 ? Control::Restart : Control::Bootsel;
+    }
+    return Control::Stall;
 }
 
 // One outstanding request. The endpoint driver leaves OUT unarmed until

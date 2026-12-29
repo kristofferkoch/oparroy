@@ -13,6 +13,15 @@ import usb1
 PACKET = 64
 LIMIT = 1024
 TIMEOUT_MS = 2000
+MAGIC_VERSION = b"OPARROY\x01"
+
+
+def discover(handle: usb1.USBDeviceHandle) -> bytes:
+    """Verify the EP0 signature before sending any bulk or reset request."""
+    reply = handle.controlRead(0xC0, 0, 0, 0, PACKET, TIMEOUT_MS)
+    if not reply.startswith(MAGIC_VERSION):
+        raise ValueError(f"unexpected supervisor signature {reply!r}")
+    return reply[len(MAGIC_VERSION) :]
 
 
 def exchange(handle: usb1.USBDeviceHandle, message: bytes) -> bytes:
@@ -26,6 +35,10 @@ def exchange(handle: usb1.USBDeviceHandle, message: bytes) -> bytes:
 
 def smoke(handle: usb1.USBDeviceHandle) -> None:
     """Check identity, both sides of packet boundaries and error recovery."""
+    supported = discover(handle)
+    if not {1, 2}.issubset(supported):
+        raise ValueError(f"missing smoke commands in {supported!r}")
+    sys.stdout.write(f"Bulk request types {supported.hex(' ')}\n")
     info = exchange(handle, b"\x01")
     if not re.fullmatch(rb"\x01[0-9a-f]{64}", info):
         raise ValueError(f"unexpected identity {info!r}")
@@ -34,7 +47,7 @@ def smoke(handle: usb1.USBDeviceHandle) -> None:
         message = b"\x02" + bytes(i % 256 for i in range(size - 1))
         if exchange(handle, message) != message:
             raise ValueError(f"echo mismatch at {size} bytes")
-    for invalid in (b"\x01extra", b"\x03", b"\x02" + bytes(LIMIT)):
+    for invalid in (b"\x01extra", b"\xff", b"\x02" + bytes(LIMIT)):
         if exchange(handle, invalid) != b"\xff":
             raise ValueError("expected error reply")
     if exchange(handle, b"\x01") != info:
@@ -65,7 +78,10 @@ def main() -> None:
             handle.claimInterface(0)
             if args.reset:
                 mode = int(args.reset == "bootsel")
-                handle.controlWrite(0x40, 1, mode, 0, b"", TIMEOUT_MS)
+                supported = discover(handle)
+                reply = handle.controlRead(0xC0, 1, mode, 0, PACKET, TIMEOUT_MS)
+                if reply != MAGIC_VERSION + supported:
+                    raise ValueError(f"unexpected reset reply {reply!r}")
             else:
                 smoke(handle)
                 sys.stdout.write("Bulk smoke passed\n")
