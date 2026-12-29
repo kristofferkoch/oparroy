@@ -32,13 +32,15 @@ repos:
       name: clang-format
       entry: clang-format -i
       # Kept byte-identical to the board generator by test_efuse_route.
-      exclude: ^firmware/supervisor/x035_scan\.hpp$
+      exclude: ^firmware/supervisor/x035_(scan|program)\.hpp$
       language: system
       types_or: [c++, c]
 
     - id: clang-tidy
       name: clang-tidy (host compile_commands.json)
       entry: scripts/pre-commit/clang-tidy-changed
+      # Pico SDK headers require the Arm build in scripts/ci firmware.
+      exclude: ^firmware/supervisor/rp2040/
       language: script
       files: ^firmware/
       types_or: [c++, c]

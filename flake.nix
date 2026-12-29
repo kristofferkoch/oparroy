@@ -45,6 +45,9 @@
         in
         {
           default = pkgs.mkShell {
+            PICO_SDK_PATH = (pkgs.pico-sdk.override { withSubmodules = true; }).src;
+            picotool_DIR = "${pkgs.picotool}/lib/cmake/picotool";
+            LIBUSB_PATH = "${pkgs.libusb1}/lib/libusb-1.0.so";
             packages = [
               # Node toolchain (CH32V003, RV32EC) — smoke-tested with
               # -march=rv32ec -mabi=ilp32e.
@@ -54,7 +57,10 @@
               # (PD1) — flashing per DESIGN.md §6.
               self.packages.${system}.minichlink
               # Supervisor toolchain (RP2040).
-              pkgs.pkgsCross.arm-embedded.buildPackages.gcc
+              pkgs.gcc-arm-embedded
+              pkgs.cmake
+              pkgs.picotool
+              pkgs.libusb1
               # Host bitcode build (KLEE input) + static analysis +
               # libFuzzer (-fsanitize=fuzzer).
               llvmPkgs.clang
