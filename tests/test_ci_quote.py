@@ -62,6 +62,23 @@ def test_placement_coverage(tmp_path: Path, count: int) -> None:
         _assembly(pos, tmp_path, {"R1": "C25190"}, [])
 
 
+def _check_rings(archive: ZipFile) -> None:
+    # RV1 mounting tab, signal via and RV1 ground pin on the fixture.
+    isolated = (b"X82000000Y-21100000D03*", b"X32725000Y-35100000D03*")
+    ground = b"X75000000Y-28000000D03*"
+    for layer in ("ci-In1_Cu.g1", "ci-In2_Cu.g2"):
+        copper = archive.read(layer)
+        assert b"G36*" in copper
+        assert all(flash not in copper for flash in isolated)
+        assert (ground in copper) == (layer == "ci-In1_Cu.g1")
+    for layer in ("ci-F_Cu.gtl", "ci-B_Cu.gbl"):
+        copper = archive.read(layer)
+        assert all(flash in copper for flash in (*isolated, ground))
+    plated = archive.read("ci-PTH.drl")
+    assert b"X81.85Y-21.1G85X82.15Y-21.1" in plated
+    assert b"X32.725Y-35.1" in plated
+
+
 @pytest.mark.skipif(not shutil.which("kicad-cli"), reason="needs nix develop")
 def test_export_quote(tmp_path: Path) -> None:
     board = tmp_path / "candidate.kicad_pcb"
@@ -95,6 +112,7 @@ def test_export_quote(tmp_path: Path) -> None:
     assert "J2" in refs
     assert not {"J1", "J3", "RV1", "TP1", "U87"}.intersection(refs)
     review = (out / "review.txt").read_text()
+    assert "Through-via pairs below 0.60 mm pitch" in review
     assert "603 total, 0 undersized before plotting." in review
     assert "Trial foil 120 um, 0 openings for review" in review
     assert "CHECK U28 56 x 0.200 by 0.875 mm R0.05 area 0.558 aspect 1.333" in review
@@ -114,8 +132,7 @@ def test_export_quote(tmp_path: Path) -> None:
         assert len(archive.namelist()) == _FAB_FILES
         for layer in ("ci-F_Cu.gtl", "ci-F_Mask.gts", "ci-F_Paste.gtp"):
             _check_split_flashes(archive.read(layer))
-        for layer in ("ci-In1_Cu.g1", "ci-In2_Cu.g2"):
-            assert b"G36*" in archive.read(layer)
+        _check_rings(archive)
         for drill in ("ci-NPTH.drl", "ci-PTH.drl"):
             assert b"M30" in archive.read(drill)
     with pytest.raises(FileExistsError):
