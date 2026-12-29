@@ -4,3 +4,7 @@
 # -O1 in firmware/protocol would otherwise shadow -Dcpp_args="-O2".
 option('fuzz_optimization', type: 'string', value: '-O1',
   description: 'Optimization flag for the fuzz harnesses (-O1 normally; -O2 under scripts/coverage-release)')
+
+# CI bench packs omit firmware and run on either Nix architecture.
+option('sim_only', type: 'boolean', value: false,
+  description: 'Configure only ngspice simulation targets')
