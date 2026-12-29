@@ -73,10 +73,17 @@ graph TD
     T82 --> T22b
     T15 --> T22b
     T41 --> T22b
-    T32[T32 supervisor firmware] --> T12
+    T89[T89 Scan transport] --> T90[T90 Tile startup]
+    T90 --> T12
+    T90 --> T91[T91 Two link endpoints]
+    T91 --> T72
+    T91 --> T92[T92 Timed faults]
+    T92 --> T82
+    T90 --> T93[T93 X035 programmer]
+    T93 --> T81
     T87[T87 Two-Pico supervisor rig] --> T12
     T72 --> T41[T41 Tile power measurements]
-    T32 --> T41
+    T93 --> T41
 ```
 
 ______________________________________________________________________
@@ -120,18 +127,31 @@ V003 board.
   time between blocks and compare with a continuous receive path.
   Check the timer handoff and UART error retention on silicon.
   **Blocked by:** — · **Unblocks:** T72
-- **T32 — Prepare RP2040 supervisor firmware.** Build a
-  [safe USB smoke image](docs/ci-bringup.md#supervisor-recovery).
-  Connect the existing [startup controller](docs/x035-operating.md#supervisor-startup)
-  to USB power permission, a timer and the physical scan transport. Verify the
-  two-pass echo with storage clear before the first COMMIT and preserve the
-  1 µs shift spacing. Use the delay candidate's generated scan and programmer
-  headers. Default to disarmed with both data and clock floating. Provide USB
-  commands, two link endpoints, timestamped capture and fault injection. Test
-  pre-edge SDI sampling, settling and earliest valid response in frame N+2.
-  Use the X035 debug pair for programming. Keep one-wire SWIO only in the V003
-  comparison.
-  **Blocked by:** — · **Unblocks:** T12, T41
+- **T89 — Shift and observe the protected X035 scan chain.** Add
+  [bulk commands](DESIGN.md#supervisor-usb-protocol) for disarmed scan tests
+  using the delay candidate's paired headers. Keep OE released. Capture SDI
+  before each rising edge, preserve 1 µs shift spacing and check two-pass
+  echoes. Verify settling and the earliest valid response in frame N+2
+  with a simulated chain. **Blocked by:** — · **Unblocks:** T90
+- **T90 — Start tiles under explicit power permission.** Connect the
+  [startup controller](docs/x035-operating.md#supervisor-startup) to USB
+  permission, a timer and physical scan. Verify storage clear at the first
+  gated edge and two-pass echo before deliberate COMMIT. Test permission
+  loss, safe shutdown and fault latching. Keep debug disarmed.
+  **Blocked by:** T89 · **Unblocks:** T12, T91, T93
+- **T91 — Exchange and timestamp frames on both supervisor ports.**
+  Allocate PIO, DMA and buffers, expose independent endpoints over USB
+  and report capture overflow. Verify simultaneous traffic and timestamp
+  ordering with digital peers. **Blocked by:** T90 · **Unblocks:** T72, T92
+- **T92 — Execute bounded fault experiments.** Validate a host-supplied
+  operation list before running it locally. Schedule link and tile faults,
+  capture effects, enforce interlocks and test abort and timeout recovery.
+  **Blocked by:** T91 · **Unblocks:** T82
+- **T93 — Program one qualified X035 tile through the supervisor.**
+  Use the [debug pair](docs/ci-program.md#programmer-wiring) and generated
+  selectors. Verify exclusive ownership, readback and disconnect on failure.
+  Float data and clock when disarmed. Keep one-wire SWIO in the V003
+  comparison only. **Blocked by:** T90 · **Unblocks:** T81, T41
 
 ### Shared CI and DSL work
 
@@ -305,7 +325,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   Check cold and warm RAM markers, reset flags and watchdog restart. Compare
   all three UID words across starts and tiles and log each UID by serial.
   Qualify discharge, backfeed and safe detach before commanded power cuts.
-  **Blocked by:** T10c, T70, T12 · **Unblocks:** T72
+  **Blocked by:** T10c, T70, T12, T93 · **Unblocks:** T72
 - **T72 — Run two independent links through one CI tile.** Verify
   local loopback and DMA handover before connecting independently
   clocked neighbours. Stream different sequences on all four DMA
@@ -314,7 +334,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   while checking every byte on the healthy port. Measure queue high
   water, relay delay, payload headroom and current. Retain a digital
   PWM comparison path.
-  **Blocked by:** T81, T76, T85 · **Unblocks:** T73, T74, T82, T15, T41
+  **Blocked by:** T81, T76, T85, T91 · **Unblocks:** T73, T74, T82, T15, T41
 - **T73 — Measure link training and latch skew.** Train PA3 in
   parallel on each span, verify the [timing assumptions](docs/two-ports.md#timing-screen)
   at 48 and 36 ticks per bit and sweep drift, supply, 3 m wiring and
@@ -432,7 +452,7 @@ Reapply every release check to the X035 capture before selecting a layout.
 - **T12 — `test-hw` harness.** Script local runs against the supervisor.
   Check command sequencing, timeouts, traces and safe shutdown against
   the T87 Pico G simulated chain before enabling tile power.
-  **Blocked by:** T32, T87 · **Unblocks:** T81, T88
+  **Blocked by:** T90, T87 · **Unblocks:** T81, T88
 - **T88 — Run the supervisor test rig under Redball.** *Shape:
   implementation.* Add `redball.toml` stages on a single USB-node
   executor tagged `pico-hil` (its one-stage-at-a-time work loop
@@ -441,7 +461,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   `test-hw` bundle as content-addressed outputs; the USB node flashes
   Pico S via `picotool` and runs `test-hw`, uploading logic-analyzer
   traces and logs as stage artifacts on failure. Support an arm64 USB
-  node with host-installed `python3` + `pyserial`, `picotool` and
+  node with host-installed `python3` + `libusb1`, `pyserial` for Pico G, `picotool` and
   `uhubctl` on those bundles. Add a
   `[tags.pico-hil]` janitor block: health checks expected Pico serials
   and the Pico G protocol handshake; repair runs `uhubctl` paired power
@@ -454,7 +474,7 @@ Reapply every release check to the X035 capture before selecting a layout.
 - **T82 — Exercise all eight CI tiles.** Flash the full board through
   the harness, inject every supported fault and check ring behaviour
   and recovery. CI-platform integration is a later card.
-  **Blocked by:** T72 · **Unblocks:** T22b
+  **Blocked by:** T72, T92 · **Unblocks:** T22b
 - **T15 — Verify the 3 m X035 segment target.** *Shape: research.*
   Sweep cable length, skew, far-end rail voltage, overshoot and errors
   with independent endpoints. If the design retains bypass, test two
@@ -464,4 +484,4 @@ Reapply every release check to the X035 capture before selecting a layout.
   Calibrate the measurement chain. Compare boot, two-wire programming,
   idle, concurrent relay, inrush and cut-state currents with the budget.
   Measure clamp paths separately from the supply shunt.
-  **Blocked by:** T72, T32 · **Unblocks:** T22b
+  **Blocked by:** T72, T93 · **Unblocks:** T22b
