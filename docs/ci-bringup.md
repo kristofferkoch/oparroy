@@ -95,8 +95,10 @@ regulator stability and supply cuts during first-article bring-up.
 
 Build the [USB smoke image](../DESIGN.md#supervisor-usb-protocol) in
 the Nix dev shell. Use a stock RP2040 Pico for the first check. The
-bench VID/PID `cafe:0350` is provisional. Select a specific board with
-`--serial` when more than one is present.
+[shared test ID `1209:0001`](https://pid.codes/1209/0001/) permits in-house
+testing only. Never manufacture, redistribute or sell devices using this ID.
+The host also checks the product string `oparroy supervisor` before sending
+commands. Select a board with `--serial` when several match.
 
 ```sh
 cmake -S firmware/supervisor -B build/supervisor -G Ninja
