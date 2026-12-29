@@ -4,8 +4,12 @@
 
 - **All changes land via pull request.** Never commit directly to
   `main`; open a PR, even for one-line fixes.
-- **Each PR gets its own git worktree.** From the main checkout:
-  `git worktree add ../oparroy-wt-<name> -b <branch>`, then work
+- **Each PR gets its own git worktree.** From the main checkout,
+  run `scripts/new-worktree ../oparroy-wt-<name> <branch>` for every
+  new PR, including the first in a fresh session. This fetches the latest
+  `origin/main`, fast-forwards a clean primary `main` or `work` when
+  possible, and branches from the fetched commit. If fetching fails,
+  resolve the error and retry before creating the worktree. Work
   entirely inside that directory. Worktrees keep simultaneous agents
   from stomping on each other's checkout — never share a working tree
   between tasks. When the PR merges, remove the worktree
