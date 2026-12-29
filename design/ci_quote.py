@@ -150,6 +150,20 @@ def integrated_parts(
     return mapping, orders
 
 
+def _trim_inner_rings(board: pcbnew.BOARD) -> None:
+    """Let KiCad omit unconnected inner lands when it refills and plots."""
+    mode = pcbnew.UNCONNECTED_LAYER_MODE_REMOVE_EXCEPT_START_AND_END
+    for pad in board.GetPads():
+        if pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH:
+            pad.Padstack().SetUnconnectedLayerMode(mode)
+    for via in board.GetTracks():
+        if (
+            isinstance(via, pcbnew.PCB_VIA)
+            and via.GetViaType() == pcbnew.VIATYPE_THROUGH
+        ):
+            via.Padstack().SetUnconnectedLayerMode(mode)
+
+
 def _stage(
     source: Path,
     target: Path,
@@ -205,7 +219,9 @@ def _stage(
             mask.removeLayer(pcbnew.F_Paste)
             mask.removeLayer(pcbnew.B_Paste)
             pad.SetLayerSet(mask)
-    pcbnew.SaveBoard(str(target), board)
+    _trim_inner_rings(board)
+    if not pcbnew.SaveBoard(str(target), board):
+        raise OSError(f"Cannot save staged board {target}")
     return fitted
 
 

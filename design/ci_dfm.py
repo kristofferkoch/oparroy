@@ -21,6 +21,7 @@ _MIN_SLOT_MM = 0.35
 _MIN_SLOT_RATIO = 2
 
 # docs/ci-quote.md#fabrication-and-assembly-review
+_VIA_PITCH_MM = 0.60
 _MIN_HEIGHT_MM = 1.0
 _MIN_STROKE_MM = 0.15
 
@@ -217,6 +218,34 @@ def patch_review(board: pcbnew.BOARD) -> list[str]:
     return sorted(issues)
 
 
+def via_pitch_review(board: pcbnew.BOARD) -> list[str]:
+    """Report close through drills, including same-net pairs that pass DRC."""
+    points = sorted(
+        (via.GetPosition().x, via.GetPosition().y, via.GetNetname())
+        for via in board.GetTracks()
+        if isinstance(via, pcbnew.PCB_VIA)
+        and via.GetViaType() == pcbnew.VIATYPE_THROUGH
+    )
+    limit = pcbnew.FromMM(_VIA_PITCH_MM)
+    issues = []
+    for i, (x, y, net) in enumerate(points):
+        for j in range(i + 1, len(points)):
+            u, v, other = points[j]
+            if u - x >= limit:
+                break
+            distance = math.hypot(u - x, v - y)
+            if distance < limit:
+                issues.append(
+                    f"  CHECK via pitch {distance / pcbnew.FromMM(1):.4f} mm "
+                    f"{net} ({pcbnew.ToMM(x):g}, {pcbnew.ToMM(y):g}) to "
+                    f"{other} ({pcbnew.ToMM(u):g}, {pcbnew.ToMM(v):g}) mm"
+                )
+    return [
+        f"Through-via pairs below {_VIA_PITCH_MM:.2f} mm pitch: {len(issues)}",
+        *issues,
+    ]
+
+
 def fabrication_review(board: Path, plots: Path) -> list[str]:
     """Compare both paste layers with the board after assembly exclusions."""
     staged = pcbnew.LoadBoard(str(board))
@@ -227,6 +256,7 @@ def fabrication_review(board: Path, plots: Path) -> list[str]:
     )
     report = (
         slot_review(staged)
+        + via_pitch_review(staged)
         + legend_review(staged)
         + board_text_review(staged)
         + patch_review(staged)

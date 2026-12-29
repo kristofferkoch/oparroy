@@ -188,6 +188,17 @@ footprint before accepting that change.
 
 ## Fabrication and assembly review
 
+The staged copy asks KiCad to remove unconnected inner rings on
+through vias and plated through-hole pads. KiCad keeps both outer lands
+and connected plane pads. Inspect the refilled plots and compare drills
+with the source before release. Leave tooling holes to the fab.
+
+Review through-via pairs below 0.60 mm centre spacing in `review.txt`.
+This local target catches same-net pairs that can pass hole clearance
+DRC. On the protected board JLCPCB spread the two `T3/txb_drv` vias
+near U81 from 0.492 to 0.592 mm. Check the drill web and nearby copper
+before moving vias in the route. Staging leaves their positions alone.
+
 - Run the [routing score](ci-layout.md#autorouted-baseline-and-score) and open the exported
   layers together in a local Gerber viewer. Check the outline, copper layer
   order, paste and mask polarity, and drill registration. Compare the

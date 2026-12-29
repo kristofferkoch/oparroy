@@ -15,6 +15,7 @@ from design.ci_dfm import (
     patch_review,
     slot_review,
     stencil_review,
+    via_pitch_review,
 )
 from design.ci_quote import BOARD
 
@@ -137,3 +138,23 @@ def test_legend_patch_via() -> None:
     ]
     via.SetPosition(pcbnew.VECTOR2I_MM(188, 95))
     assert not patch_review(board)
+
+
+def test_via_pitch_review() -> None:
+    board = pcbnew.BOARD()
+    net = pcbnew.NETINFO_ITEM(board, "T3/txb_drv")
+    board.Add(net)
+    for x, y in [(194.5, 41.9), (194.05, 41.7)]:
+        via = pcbnew.PCB_VIA(board)
+        via.SetNet(net)
+        via.SetPosition(pcbnew.VECTOR2I_MM(x, y))
+        board.Add(via)
+    assert via_pitch_review(board) == [
+        "Through-via pairs below 0.60 mm pitch: 1",
+        (
+            "  CHECK via pitch 0.4924 mm T3/txb_drv (194.05, 41.7) to "
+            "T3/txb_drv (194.5, 41.9) mm"
+        ),
+    ]
+    via.SetPosition(pcbnew.VECTOR2I_MM(194.5, 41.3))
+    assert via_pitch_review(board) == ["Through-via pairs below 0.60 mm pitch: 0"]
