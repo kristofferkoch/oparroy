@@ -17,7 +17,14 @@ repos:
       exclude: '^\.clang-format$|^\.clang-tidy$'
     - id: check-added-large-files
       args: ['--maxkb=512']
-      exclude: '^datasheets/'
+      # A fresh Redball index sees every file as added. Keep the limit
+      # on new layouts while admitting these three existing boards.
+      exclude: |
+        (?x)^(
+          datasheets/ |
+          boards/ci/oparroy-ci\.kicad_pcb$ |
+          boards/ci/candidates/interactive(-t0)?\.kicad_pcb$
+        )
 
 - repo: local
   hooks:
