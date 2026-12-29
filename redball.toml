@@ -1,29 +1,32 @@
 # Advisory Redball pipeline alongside GitHub Actions `check` and Mergify.
-# Runs `nix develop -c` stages on executors tagged `nix` and `oparroy-cachix`.
+# Runs `nix develop -c` stages on `x86_64` executors tagged `nix` and `oparroy-cachix` (the devShell is `x86_64`-only today).
 # uv writes a stage-local environment so parallel stages never share a `.venv`.
 [redball-lint]
 command = "/usr/local/bin/redball lint --check --print-diff redball.toml"
-labels  = "linux"
+labels  = "linux && x86_64"
 inputs  = ["source"]
 source  = ["redball.toml"]
 
 [lint]
 command = "nix develop -c bash -c 'export UV_PROJECT_ENVIRONMENT=$PWD/.uv-venv && uv sync --frozen && uv run --frozen ruff check --force-exclude && uv run --frozen ruff format --check --force-exclude'"
-labels  = "nix && oparroy-cachix"
+labels  = "nix && oparroy-cachix && x86_64"
 inputs  = ["source"]
 
 [pytest]
 command = "nix develop -c bash -c 'export UV_PROJECT_ENVIRONMENT=$PWD/.uv-venv && uv sync --frozen && uv run --frozen pytest -n 4 --dist=worksteal --max-worker-restart=0 --durations=20'"
-labels  = "nix && oparroy-cachix"
+labels  = "nix && oparroy-cachix && x86_64"
 inputs  = ["source"]
 
 [laws]
 command = "nix develop -c bash -c 'export UV_PROJECT_ENVIRONMENT=$PWD/.uv-venv && uv sync --frozen && uv run --frozen python tests/dsl_laws.py'"
-labels  = "nix && oparroy-cachix"
+labels  = "nix && oparroy-cachix && x86_64"
 inputs  = ["source"]
 
 [tags.linux]
 health = "uname -s | grep -qw Linux"
+
+[tags.x86_64]
+health = 'test "$(uname -m)" = "x86_64"'
 
 [tags.nix]
 health = "nix --version >/dev/null 2>&1"
