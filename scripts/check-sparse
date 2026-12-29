@@ -125,7 +125,7 @@ case $gate in
         (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen python tests/dsl_laws.py')
         ;;
     pytest)
-        (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest -n 4 --dist=worksteal --max-worker-restart=0 --durations=20')
+        (cd "$wt" && nix develop -c sh -c 'uv sync --frozen && uv run --frozen pytest -n auto --dist=worksteal --max-worker-restart=0 --durations=20')
         ;;
     firmware)
         (
