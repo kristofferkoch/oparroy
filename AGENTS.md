@@ -18,7 +18,7 @@
   drafts, so a draft PR sits until someone flips it manually —
   plain `gh pr create` skips that step.
 - **Queue by author.** When a ready, conflict-free PR
-  by `kristofferkoch` targets `main` and passes `check`, Mergify
+  by `kristofferkoch` targets `main` and passes `redball`, Mergify
   queues it automatically. Other authors need a maintainer to comment
   `@mergifyio queue`. Mergify rebases and tests against the
   latest `main` (`.mergify.yml`) — no session needs to stay open
@@ -33,12 +33,10 @@
   its version, the model name/version, and the model settings that
   shaped the work (thinking effort, etc.), e.g.:
   `Co-authored-by: Kimi Code CLI 2.2.0 (kimi-code/k3-256k, effort: high) <noreply@moonshot.ai>`
-- **Rehearse CI input declarations locally.** Every CI gate
-  sparse-checks-out only its declared inputs, so an undeclared
-  dependency passes locally and fails CI. After adding files or
-  editing the `changes` filters in `.github/workflows/ci.yml`, run
-  `scripts/check-sparse <gate>` to rehearse the gate against a sparse
-  worktree before pushing.
+- **Rehearse CI input declarations locally.** Redball exports each
+  scoped stage's declared files without Git metadata. After adding files
+  or changing `source` in `redball.toml`, run `scripts/check-sparse <gate>`
+  from the committed tree before pushing. See [the CI guide](docs/ci.md).
 - **Evidence over assertion.** Tool and check output is derived from
   verified state, never echoed from inputs or assumed — a check that
   didn't run reports "not checked", never "passed". Every guard

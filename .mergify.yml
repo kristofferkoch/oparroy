@@ -1,30 +1,14 @@
-# Mergify merge queue — GitHub's native merge queue requires an
-# organization-owned repository, and this repo lives on a personal
-# account, so Mergify provides the queue instead (free for public
-# repos).
-#
-# Flow: a PR by kristofferkoch against main whose `check`
-# job is green enters the queue automatically. Other authors need a
-# manual queue request. The queue rebases each PR onto main plus
-# everything ahead of it, waits for `check` to pass on the rebased
-# head, and merges — so main is green after every merge without anyone
-# manually updating stale branches.
-#
-# Test up to three PRs at once in temporary draft PRs. Serial mode tests
-# each PR on top of every PR ahead of it and merges them in order.
-# Keep GitHub's required `check`, but leave "Require branches to be up
-# to date before merging" off. GitHub checks the original PR branch,
-# while Mergify tests the combined changes on a separate branch.
-
+# Match Redball's commit status on both the PR and Mergify's rebased
+# temporary PR. Branch protection requires the same context on main.
 merge_queue:
   max_parallel_checks: 3
 
 queue_rules:
   - name: default
     queue_conditions:
-      - check-success=check
+      - check-success=redball
     merge_conditions:
-      - check-success=check
+      - check-success=redball
     merge_method: rebase
     update_method: rebase
     batch_size: 1
@@ -35,6 +19,6 @@ merge_protections_settings:
   auto_merge_conditions:
     - author=kristofferkoch
     - base=main
-    - check-success=check
+    - check-success=redball
     - -draft
     - -conflict

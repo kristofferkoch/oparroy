@@ -131,16 +131,10 @@ infrastructure, by contrast, may cost freely.
   nix-pinned tools, so the flake stays the single tool source.
   Local pre-commit checks external URLs. CI runs lychee offline to
   check local files and anchors even when external sites are down.
-- **CI** (`.github/workflows/ci.yml`): GitHub Actions runs every gate
-  — pytest, firmware host build + unit tests, KLEE proofs, bounded
-  fuzz runs, ngspice benches, the rv32ec cross build, the
-  reproducibility gate, and the pre-commit suite — inside the nix dev
-  shell, so CI exercises byte-identical tools to a laptop. Each gate
-  sparse-checks-out only its declared inputs, so an undeclared
-  dependency fails CI even when the full tree builds locally;
-  `scripts/check-sparse <gate>` rehearses a gate against a sparse
-  worktree before pushing (file content comes from `HEAD` — commit
-  source edits first).
+- **CI** runs on [Redball](redball.toml). Mergify checks the `redball`
+  status on the PR and again on the rebased queue head. See the
+  [CI guide](docs/ci.md) for sparse rehearsals, firmware artifacts and
+  runner requirements.
 
 ## Repository layout
 
