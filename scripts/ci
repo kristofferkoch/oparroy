@@ -1,0 +1,59 @@
+#!/bin/sh
+# Run inside the pinned dev shell in a fresh Redball source pack.
+set -eu
+export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+
+host_setup() {
+    meson setup build/host --native-file meson/native/clang.ini
+}
+
+case "$1" in
+    lint)
+        uv sync --frozen
+        uv run --frozen ruff check --force-exclude
+        uv run --frozen ruff format --check --force-exclude
+        ;;
+    pytest)
+        uv sync --frozen
+        # Missing project footprints would silently skip KiCad tests.
+        uv run --frozen python -c 'import pcbnew; from oparroy.dsl import KiCadLibraries; KiCadLibraries.from_env()'
+        uv run --frozen pytest -n auto --dist=worksteal --max-worker-restart=0 --durations=20
+        ;;
+    laws)
+        uv sync --frozen
+        uv run --frozen python tests/dsl_laws.py
+        ;;
+    hooks)
+        # Source packs have no .git. Never stage files in a developer checkout.
+        if git rev-parse --git-dir >/dev/null 2>&1; then
+            echo "hooks requires an isolated source pack" >&2
+            exit 1
+        fi
+        git init -q
+        git add -f -- .
+        LYCHEE_OFFLINE=true pre-commit run --all-files --show-diff-on-failure
+        ;;
+    firmware)
+        host_setup
+        ninja -C build/host
+        meson test -C build/host --print-errorlogs
+        ninja -C build/host klee-proofs fuzz
+        ;;
+    reproducibility)
+        host_setup
+        ninja -C build/host check-reproducible
+        ;;
+    rv32ec)
+        meson setup build/x035 --cross-file meson/cross/rv32imac.ini
+        ninja -C build/x035
+        meson setup build/rv32ec --cross-file meson/cross/rv32ec.ini
+        ninja -C build/rv32ec
+        ;;
+    sim)
+        # Redball supplies circuits/<family>/tb_<case>.cir via foreach.
+        family=$(basename "$(dirname "$2")")
+        meson setup build/host --native-file meson/native/clang.ini -Dsim_only=true
+        ninja -C build/host "sim-$family-$(basename "$2" .cir)"
+        ;;
+    *) echo "unknown gate: $1" >&2; exit 1 ;;
+esac
