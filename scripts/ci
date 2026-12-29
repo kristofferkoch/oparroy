@@ -48,6 +48,21 @@ case "$1" in
         ninja -C build/x035
         meson setup build/rv32ec --cross-file meson/cross/rv32ec.ini
         ninja -C build/rv32ec
+        mkdir images
+        for ext in elf bin; do
+            cp "build/rv32ec/firmware/node/node.$ext" \
+                "build/x035/firmware/x035/x035-smoke.$ext" \
+                "build/x035/firmware/x035/x035-loopback.$ext" images/
+        done
+        ;;
+    verify-images)
+        mkdir flash
+        for target in node x035-smoke x035-loopback; do
+            test -s "images/$target.bin"
+            riscv64-none-elf-objcopy -O binary "images/$target.elf" "flash/$target.bin"
+            cmp "images/$target.bin" "flash/$target.bin"
+        done
+        (cd flash && sha256sum node.bin x035-smoke.bin x035-loopback.bin > SHA256SUMS)
         ;;
     sim)
         # Redball supplies circuits/<family>/tb_<case>.cir via foreach.

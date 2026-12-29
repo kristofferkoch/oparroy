@@ -1,0 +1,31 @@
+#!/bin/sh
+# Unpack the selected Redball run and hand the checked image to the bench.
+# Usage: scripts/with-firmware RUN TARGET HARNESS [ARG ...]
+set -eu
+run=${1:?expected Redball run ID}
+target=${2:?expected node, x035-smoke or x035-loopback}
+shift 2
+: "${1:?expected harness executable}"
+case "$target" in
+    node|x035-smoke|x035-loopback) ;;
+    *) echo "unknown firmware target: $target" >&2; exit 1 ;;
+esac
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+redball status "$run" --raw > "$work/status.json"
+python3 - "$run" "$work/status.json" <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[2]) as status:
+    run = json.load(status)["run"]
+if (run["id"], run["repo"], run["branch"], run["state"]) != (
+    sys.argv[1], "kristofferkoch/oparroy", "main", "pass"
+):
+    sys.exit("expected a passing oparroy main run with that exact ID")
+PYTHON
+redball artifacts "$run" --files flash-bundle --unpack "$work"
+(cd "$work/flash" && sha256sum node.bin x035-smoke.bin x035-loopback.bin > ../actual)
+cmp "$work/actual" "$work/flash/SHA256SUMS"
+test -s "$work/flash/$target.bin"
+"$@" "$work/flash/$target.bin"
