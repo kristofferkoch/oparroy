@@ -12,17 +12,27 @@ inline constexpr unsigned message_limit = 1024;
 enum class Type : uint8_t { Info = 1, Echo = 2, Error = 255 };
 enum class Action : uint8_t { Receive, Reply, Terminate };
 
-// Wire order: magic, protocol version, accepted bulk request types.
-inline constexpr lib::Array<uint8_t, 10> capabilities{'O',
-                                                      'P',
-                                                      'A',
-                                                      'R',
-                                                      'R',
-                                                      'O',
-                                                      'Y',
-                                                      1,
-                                                      static_cast<uint8_t>(Type::Info),
-                                                      static_cast<uint8_t>(Type::Echo)};
+// Type n occupies bit n % 8 of bitmap byte n / 8. Omit high zero bytes.
+template <uint8_t... Commands> consteval auto capability_reply() {
+    constexpr lib::Array<uint8_t, sizeof...(Commands)> ids{Commands...};
+    constexpr auto width = [ids] {
+        unsigned bytes = 0;
+        for (auto id : ids) {
+            if (id / 8U >= bytes) {
+                bytes = id / 8U + 1;
+            }
+        }
+        return bytes;
+    }();
+    lib::Array<uint8_t, 8 + width> reply{'O', 'P', 'A', 'R', 'R', 'O', 'Y', 2};
+    for (auto id : ids) {
+        reply[8 + (id / 8U)] |= static_cast<uint8_t>(1U << (id % 8U));
+    }
+    return reply;
+}
+
+inline constexpr auto capabilities =
+    capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo)>();
 static_assert(capabilities.size() <= packet_size);
 
 enum class Control : uint8_t { Stall, Discover, Restart, Bootsel };

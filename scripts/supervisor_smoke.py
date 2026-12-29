@@ -13,7 +13,8 @@ import usb1
 PACKET = 64
 LIMIT = 1024
 TIMEOUT_MS = 2000
-MAGIC_VERSION = b"OPARROY\x01"
+MAGIC_VERSION = b"OPARROY\x02"
+MAX_BITMAP_BYTES = 32
 
 
 def discover(handle: usb1.USBDeviceHandle) -> bytes:
@@ -21,7 +22,10 @@ def discover(handle: usb1.USBDeviceHandle) -> bytes:
     reply = handle.controlRead(0xC0, 0, 0, 0, PACKET, TIMEOUT_MS)
     if not reply.startswith(MAGIC_VERSION):
         raise ValueError(f"unexpected supervisor signature {reply!r}")
-    return reply[len(MAGIC_VERSION) :]
+    bitmap = bytes(reply[len(MAGIC_VERSION) :])
+    if len(bitmap) > MAX_BITMAP_BYTES:
+        raise ValueError("oversized bulk request bitmap")
+    return bitmap
 
 
 def exchange(handle: usb1.USBDeviceHandle, message: bytes) -> bytes:
@@ -35,10 +39,12 @@ def exchange(handle: usb1.USBDeviceHandle, message: bytes) -> bytes:
 
 def smoke(handle: usb1.USBDeviceHandle) -> None:
     """Check identity, both sides of packet boundaries and error recovery."""
-    supported = discover(handle)
+    mask = int.from_bytes(discover(handle), "little")
+    supported = [n for n in range(mask.bit_length()) if mask & (1 << n)]
     if not {1, 2}.issubset(supported):
         raise ValueError(f"missing smoke commands in {supported!r}")
-    sys.stdout.write(f"Bulk request types {supported.hex(' ')}\n")
+    types = " ".join(f"{n:02x}" for n in supported)
+    sys.stdout.write(f"Bulk request types {types}\n")
     info = exchange(handle, b"\x01")
     if not re.fullmatch(rb"\x01[0-9a-f]{64}", info):
         raise ValueError(f"unexpected identity {info!r}")

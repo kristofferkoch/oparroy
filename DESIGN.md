@@ -1842,9 +1842,11 @@ the boundaries so queued bytes cannot suppress a ZLP.
 
 Use EP0 for discovery and recovery even during a partial bulk transfer.
 Both use vendor device IN (0xc0), index zero and a 64-byte read. Each
-reply starts with ASCII `OPARROY`, then protocol version 0x01 and one
-byte per supported bulk request type (0x01, 0x02). The transfer length
-delimits the list. Reserve 0xff for errors.
+reply starts with ASCII `OPARROY`, protocol version 0x02 and a bitmap of
+up to 32 bytes. Bulk request type `n` sets bit `n % 8` in bitmap byte
+`n / 8`, counting from bit zero (LSB) of byte zero. Omit trailing zero
+bytes. The transfer length delimits the bitmap and absent bits are clear.
+GET_INFO and ECHO give one byte `0x06`. Reserve 0xff for error replies.
 
 - DISCOVER (request 0, value 0) has no side effects. Check the magic and
   version before sending bulk commands or RESET.

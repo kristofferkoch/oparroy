@@ -79,11 +79,22 @@ TEST_CASE(usb_discovery_and_reset_share_the_capability_reply) {
     EXPECT(control({0xc0, 0, 0, 0, 64}) == Control::Discover);
     EXPECT(control({0xc0, 1, 0, 0, 64}) == Control::Restart);
     EXPECT(control({0xc0, 1, 1, 0, 64}) == Control::Bootsel);
-    constexpr lib::Array<uint8_t, 10> expected{'O', 'P', 'A', 'R', 'R', 'O', 'Y', 1, 1, 2};
+    constexpr lib::Array<uint8_t, 9> expected{'O', 'P', 'A', 'R', 'R', 'O', 'Y', 2, 0x06};
     static_assert(expected.size() == supervisor::capabilities.size());
     for (unsigned i = 0; i < expected.size(); ++i) {
         EXPECT(supervisor::capabilities[i] == expected[i]);
     }
+}
+
+TEST_CASE(usb_bitmap_spans_sparse_and_high_request_types) {
+    constexpr auto reply = supervisor::capability_reply<254, 7, 8, 0>();
+    static_assert(reply.size() == 40);
+    EXPECT(reply[8] == 0x81);
+    EXPECT(reply[9] == 0x01);
+    for (unsigned i = 10; i < 39; ++i) {
+        EXPECT(reply[i] == 0);
+    }
+    EXPECT(reply[39] == 0x40);
 }
 
 TEST_CASE(usb_malformed_control_requests_stall) {
