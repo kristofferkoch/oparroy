@@ -93,6 +93,28 @@ regulator stability and supply cuts during first-article bring-up.
 
 ## Supervisor recovery
 
+Build the [USB smoke image](../DESIGN.md#supervisor-usb-protocol) in
+the Nix dev shell. Use a stock RP2040 Pico for the first check. The
+bench VID/PID `cafe:0350` is provisional. Select a specific board with
+`--serial` when more than one is present.
+
+```sh
+cmake -S firmware/supervisor -B build/supervisor -G Ninja
+cmake --build build/supervisor
+# With the target in ROM BOOTSEL
+picotool load -x build/supervisor/supervisor.uf2
+uv run python scripts/supervisor_smoke.py
+uv run python scripts/supervisor_smoke.py --reset run
+# Wait for re-enumeration and compare the build ID
+uv run python scripts/supervisor_smoke.py
+uv run python scripts/supervisor_smoke.py --reset bootsel
+picotool info
+```
+
+Check for short and aligned echoes, error recovery and the same build ID
+after a cold boot. The smoke image requests 100 mA and never starts tiles.
+On the CI board verify flash compatibility and power limits first.
+
 1. Hold SW9 while releasing TP99. Repeat with a TP96–TP97 closure
    for automation. Expect the
    [ROM volume RPI-RP2](../datasheets/RP2040/notes/flash-crystal.md#rom-usb-loading).
@@ -101,8 +123,7 @@ regulator stability and supply cuts during first-article bring-up.
    Y1 startup and USB continuity. For one-sided failure check J2 CC
    pulls and both D pairs. Use SWD at TP98 and TP100–TP102 if USB fails.
 1. Load a board-specific flash UF2 that reports a build identifier over
-   USB, leaves stimulus and debug idle and keeps OE released. A supervisor
-   image with this behaviour still needs to be written. Verify U40
+   USB, leaves stimulus and debug idle and keeps OE released. Verify U40
    persistence after cold start and RUN reset, then force ROM recovery
    again with valid flash. A successful ROM mount alone proves neither
    flash operation nor application USB.
