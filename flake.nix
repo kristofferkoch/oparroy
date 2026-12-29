@@ -6,11 +6,13 @@
   outputs =
     { self, nixpkgs, ... }:
     let
+      # klee and aflplusplus are x86_64-linux only in nixpkgs; they are
+      # included in the devShell on x86_64-linux only.
       systems = [
-        # klee is x86_64-linux only in nixpkgs; single-platform until a
-        # second dev machine forces the question.
         "x86_64-linux"
+        "aarch64-linux"
       ];
+      hasKlee = system: system == "x86_64-linux";
       forAllSystems = nixpkgs.lib.genAttrs systems;
       pkgsFor = system: import nixpkgs { inherit system; };
     in
@@ -64,8 +66,6 @@
               # Firmware build system (DESIGN.md §8).
               pkgs.meson
               pkgs.ninja
-              pkgs.klee
-              pkgs.aflplusplus
               # Subcircuit simulation unit tests (DESIGN.md §7).
               pkgs.ngspice
               # KiCad: symbol/footprint libraries — the DSL validates
@@ -90,6 +90,10 @@
               mdformatGfm
               pkgs.markdownlint-cli2
               pkgs.lychee
+            ]
+            ++ pkgs.lib.optionals (hasKlee system) [
+              pkgs.klee
+              pkgs.aflplusplus
             ];
             shellHook = ''
               # Pin discovery as well as the check: nixpkgs' python3 alias
@@ -125,8 +129,7 @@
               llvm-ar --version | grep -E 'LLVM version' | head -1
               meson --version
               ninja --version
-              klee --version | head -2
-              afl-cc --version | head -1
+              ${pkgs.lib.optionalString (hasKlee system) "klee --version | head -2\nafl-cc --version | head -1"}
               ngspice --version | grep -i ngspice | head -1
               JAVA_TOOL_OPTIONS=-Djava.awt.headless=true DISPLAY= WAYLAND_DISPLAY= freerouting --gui.enabled=false --help 2>&1 | grep -E 'Freerouting v' | head -1
               uv --version
