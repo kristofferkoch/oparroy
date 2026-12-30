@@ -52,14 +52,28 @@ finishes. A late disagreement can turn a run red. Check
 mismatch. The independent [two-directory check](../scripts/check-reproducible)
 runs synchronously on every build.
 
+Stages without `outputs` (`lint`, `laws`) verify pass/fail outcome only;
+stages with `outputs` (`rv32ec`, `verify-images`) verify output bytes.
+Run `redball repro STAGE` to inspect a stage's trust ledger,
+`redball breach RUN STAGE --out DIR` to fetch both sides of a mismatch
+for local diffing (the CLI serves one blob per side on multi-blob
+outputs), and `redball repro forgive STAGE` after investigating a
+nondeterminism entry to drop ledger entries so the stage re-earns trust.
+Declaring `source` implies the `"source"` input, so stages with `source`
+list only other inputs such as artifact tokens.
+
 ## Firmware handoff
 
 The `rv32ec` stage exports node, X035 smoke and X035 loopback ELF and
-binary pairs as `riscv-images`. The uncached `verify-images` stage
+binary pairs as `riscv-images`. The `reproducible` `verify-images` stage
 recreates each binary with objcopy, compares bytes and exports
-`flash-bundle` with a checksum list. To rehearse the consumer, enter the
-directory printed by `scripts/check-sparse --keep rv32ec` and run
-`nix develop -c scripts/ci verify-images`.
+`flash-bundle` with a checksum list. Redball compares `flash-bundle`
+bytes across nodes and caches matching bundles keyed by `riscv-images`
+digests and `source`. Both `rv32ec` and `verify-images` track
+`redball.toml` in `source` because `outputs` edits do not change the
+input digest on their own and must re-key the cache. To rehearse the
+consumer, enter the directory printed by `scripts/check-sparse --keep rv32ec`
+and run `nix develop -c scripts/ci verify-images`.
 
 Use `scripts/with-firmware RUN TARGET HARNESS [ARG ...]` for a passing
 oparroy main run. Choose `node`, `x035-smoke` or `x035-loopback`.
