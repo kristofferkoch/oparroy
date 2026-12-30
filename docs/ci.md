@@ -22,9 +22,8 @@ segment-local `*` only, substitutes every `{}` in the raw command and
 runs it via `bash -c`. A `--` command override substitutes `{}` per
 argument. Stage `inputs` tokens other than `"source"` rehearse their
 `outputs` token producer first and unpack matching output files before
-the consumer's source pack overlays them, so
-`scripts/check-sparse verify-images` runs `rv32ec` first and works
-directly; stage-name and group inputs are unsupported locally.
+the consumer's source pack overlays them. Local rehearsal does not
+support stage-name or group inputs.
 
 A `source` list matching zero files produces an empty pack as on the
 server, but a rehearsal where zero instances run (or a `sim` bench filter
@@ -39,8 +38,7 @@ scripts/check-sparse laws
 scripts/check-sparse pytest
 scripts/check-sparse hooks
 scripts/check-sparse firmware
-scripts/check-sparse reproducibility
-scripts/check-sparse verify-images
+scripts/check-sparse supervisor
 scripts/check-sparse sim watchdog-chargepump-tb_glitch
 scripts/check-sparse --commit HEAD~1 hooks
 scripts/check-sparse --keep rv32ec
@@ -59,27 +57,27 @@ on each architecture. Configure the oparroy Cachix substituter on the
 host to avoid compiling KLEE locally. The full hooks gate also needs Git
 and access to the pinned pre-commit hooks or a warm hook cache.
 
-Host tests, KLEE, fuzzing, the two-directory reproducibility check and
-clang-tidy configuration require `nix && x86_64`. Simulation configures
-only the circuit targets. The RISC-V cross builds, Python checks and
-simulations can run on either Nix architecture.
+The uncached `firmware` stage runs host tests, KLEE proofs and randomized
+fuzzing on `nix && x86_64`. Only one executor matches, so Redball cannot
+compare host objects or bitcode across nodes. The hooks gate also needs
+x86-64 for clang-tidy. Both cross builds, Python checks and simulations
+can run on either Nix architecture.
 
 Keep at least two matching executors for every stage marked
 `reproducible`. Redball compares results on different nodes and caches
 matching outcomes. It can report success before background verification
 finishes. A late disagreement can turn a run red. Check
 `redball status RUN` and `redball repro rv32ec` when investigating a
-mismatch. The independent [two-directory check](../scripts/check-reproducible)
-runs synchronously on every build and also compares RP2040 supervisor
-`.bin`, `.hex` and `.uf2` images built in two CMake directories at
-different paths.
+mismatch. Both firmware producers track `redball.toml` in `source` so
+changes to output declarations invalidate cached results.
 
-Stages without `outputs` (`lint`, `laws`, `sim-measurement-tile`) verify
-pass/fail outcome only; stages with `outputs` (`rv32ec`, `verify-images`)
-verify output bytes. `sim-measurement-tile` pilots `reproducible` for a
-simulation family: redball checks pass/fail on a second node and caches
-passes keyed by `source` identity, command and labels, without
-byte-comparing sim outputs.
+- `supervisor` requires nonempty BIN, HEX and UF2 images for both
+  `supervisor` and `supervisor-tps22919` and publishes all six as
+  `supervisor-images`. Pico SDK debug files and maps embed build paths.
+- `rv32ec` publishes RISC-V objects and archives as `cross-objects` and
+  the images in [Firmware handoff](#firmware-handoff).
+- `lint`, `laws` and `sim-measurement-tile` declare no outputs. Redball
+  compares pass/fail only for these stages.
 
 `pytest` writes `build/pytest-results.xml` and uploads it as the
 `pytest-report` JUnit XML artifact on both pass and fail. It reports
@@ -97,16 +95,12 @@ list only other inputs such as artifact tokens.
 
 ## Firmware handoff
 
-The `rv32ec` stage exports node, X035 smoke and X035 loopback ELF and
-binary pairs as `riscv-images`. The `reproducible` `verify-images` stage
-recreates each binary with objcopy, compares bytes and exports
-`flash-bundle` with a checksum list. Redball compares `flash-bundle`
-bytes across nodes and caches matching bundles keyed by `riscv-images`
-digests and `source`. Both `rv32ec` and `verify-images` track
-`redball.toml` in `source` because `outputs` edits do not change the
-input digest on their own and must re-key the cache. Rehearse the consumer
-directly with `scripts/check-sparse verify-images` (see
-[Rehearse a gate](#rehearse-a-gate)).
+The `rv32ec` stage builds node, X035 smoke and X035 loopback ELF and
+binary pairs. It rejects empty binaries, recreates each binary from
+its ELF with objcopy and compares the bytes before writing the checksum
+list. Redball compares both the original pairs (`riscv-images`) and
+the checked binaries with their checksum list (`flash-bundle`) across
+nodes. Run `scripts/check-sparse --keep rv32ec` to inspect both outputs.
 
 Use `scripts/with-firmware RUN TARGET HARNESS [ARG ...]` for a passing
 oparroy main run. Choose `node`, `x035-smoke` or `x035-loopback`.

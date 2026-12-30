@@ -624,7 +624,7 @@ design.
 - **Checklist-gated releases** (mined from i2cjak/Backplane's Review
   tab): a checked-in release checklist plus machine-readable custom
   checks, with release outputs via `git archive` and a manifest.
-  Oparroy has `scripts/check-reproducible` but no release gate at all
+  Redball checks reproducibility but Oparroy has no release gate
   yet — file until the first board release is on the horizon.
 - **Snapshot-per-action design-history diffing** (mined from
   i2cjak/Backplane): a board/netlist file is text no one reviews by

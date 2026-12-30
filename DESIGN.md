@@ -1789,8 +1789,9 @@ are the foundation; on top of it: no `__DATE__`/`__TIME__`/
 matching §7's board-version rule), `-ffile-prefix-map`/
 `-fdebug-prefix-map` on every compile so no build paths leak into
 outputs, deterministic archive mode, content-derived linker build-id.
-A check target builds twice and compares hashes — a reproducibility
-failure is red like a failing test.
+[Redball](docs/ci.md#executors-and-cache) compares declared build outputs
+across executors asynchronously. A mismatch fails the run even if it
+already reported success.
 
 Tool provisioning: **nix flake + uv, each in its lane**. Exotic tools
 will accumulate (provers, cross-compilers, ngspice, KiCad, SDCC), so:
