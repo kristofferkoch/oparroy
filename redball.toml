@@ -1,28 +1,25 @@
 [redball-lint]
 command = "/usr/local/bin/redball lint --check --print-diff redball.toml"
 labels  = "linux"
-inputs  = ["source"]
+inputs  = []
 source  = ["redball.toml"]
 
 [lint]
 command      = "nix develop -c scripts/ci lint"
 labels       = "nix"
-inputs       = ["source"]
 reproducible = true
 source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "scripts/ci", "boards/**.py", "firmware/**.py", "scripts/**.py"]
 
 [laws]
 command      = "nix develop -c scripts/ci laws"
 labels       = "nix"
-inputs       = ["source"]
 reproducible = true
 source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "scripts/ci"]
 
 [pytest]
 command = "nix develop -c scripts/ci pytest"
 labels  = "nix"
-inputs  = ["source"]
-source  = ["redball.toml", "scripts/ci", "flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "circuits/**", "scripts/sim-run", "scripts/check-sparse", "scripts/with-firmware", "firmware/node/pins.hpp", "firmware/supervisor/pins.hpp", "firmware/supervisor/x035_scan.hpp", "firmware/supervisor/x035_program.hpp", "firmware/supervisor/pins.py", "firmware/x035/check_image.py", "boards/lib/**", "boards/node/**", "boards/ci/**", "docs/t0-layout.md", "docs/t0-*.svg", "datasheets/**"]
+source  = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "circuits/**", "scripts/**", "firmware/**", "boards/**", "docs/t0-layout.md", "docs/t0-*.svg", "datasheets/**"]
 
 [hooks]
 command = "nix develop -c scripts/ci hooks"
@@ -32,29 +29,27 @@ inputs  = ["source"]
 [firmware]
 command = "nix develop -c scripts/ci firmware"
 labels  = "nix && x86_64"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
 
 [reproducibility]
 command = "nix develop -c scripts/ci reproducibility"
 labels  = "nix && x86_64"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
 
 [rv32ec]
 command      = "nix develop -c scripts/ci rv32ec"
 labels       = "nix"
-inputs       = ["source"]
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
+source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
 [rv32ec.outputs]
 riscv-images = "images/**"
 
 [verify-images]
-command = "nix develop -c scripts/ci verify-images"
-labels  = "nix"
-inputs  = ["source", "riscv-images"]
-source  = ["flake.nix", "flake.lock", "nix/**", "scripts/ci"]
+command      = "nix develop -c scripts/ci verify-images"
+labels       = "nix"
+inputs       = ["riscv-images"]
+reproducible = true
+source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "scripts/ci"]
 [verify-images.outputs]
 flash-bundle = "flash/**"
 
@@ -62,52 +57,43 @@ flash-bundle = "flash/**"
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/cable-reach/tb_*.cir"
 labels  = "nix"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/cable-reach/**"]
 
 [sim-measurement-tile]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/measurement-tile/tb_*.cir"
 labels  = "nix"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/measurement-tile/**"]
 
 [sim-phy-segment]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/phy-segment/tb_*.cir"
 labels  = "nix"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/phy-segment/**"]
 
 [sim-scan-plane]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/scan-plane/tb_*.cir"
 labels  = "nix"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/scan-plane/**"]
 
 [sim-watchdog-chargepump]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/watchdog-chargepump/tb_*.cir"
 labels  = "nix"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-chargepump/**"]
 
 [sim-watchdog-supervisor]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/watchdog-supervisor/tb_*.cir"
 labels  = "nix"
-inputs  = ["source"]
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-supervisor/**"]
 
 [tags.linux]
-health = "uname -s | grep -qw Linux"
+health = 'test "$(uname -s)" = "Linux" && test -x /usr/local/bin/redball'
 
 [tags.x86_64]
 health = 'test "$(uname -m)" = "x86_64"'
 
 [tags.nix]
 health = "nix --version >/dev/null 2>&1"
-
-[tags.oparroy-cachix]
-health = "curl -fsS --max-time 15 https://oparroy.cachix.org/nix-cache-info >/dev/null 2>&1"
