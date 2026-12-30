@@ -657,3 +657,104 @@ def test_fixed_prefill(depth: int, count: int, capacity: int) -> None:
     assert _capacity(size, 2 * depth, fixed=True) == capacity
     needed = (size - 1) * (_SLOW - _FAST)
     assert (count - 2) * _SLOW < needed <= (count - 1) * _SLOW
+
+
+def _return_dependencies(depth: int) -> tuple[int, ...]:
+    """Index of the last required input character, including the sync at zero."""
+    size = _characters(depth)
+    body_bits = 8 * (_OVERHEAD - 4 + _SLOT * depth)
+    # Re-encode from whole decoded bytes, including the cached slot rewrite.
+    # Any output symbol touching CRC (even a mixed body/CRC symbol) waits
+    # for the complete inbound frame so a corrupt child trailer cannot gain
+    # a fresh valid CRC on the way back to the supervisor.
+    dependencies = [0]
+    for symbol in range(1, size):
+        symbol_end = 6 * symbol
+        last_byte_end = 8 * ceil(symbol_end / 8)
+        dependencies.append(
+            ceil(last_byte_end / 6) if symbol_end <= body_bits else size - 1
+        )
+    return tuple(dependencies)
+
+
+def _branch_deadlines(
+    depth: int, rates: tuple[int, ...], *, boundary_wait: bool
+) -> tuple[int, int]:
+    """Latest command and early telemetry wire completion from launch, in ns."""
+    if depth == 0:
+        return 0, 0
+    size = _characters(depth)
+    command = tuple(range(size))
+    reply = _return_dependencies(depth)
+    # Latest start on the preceding wire, indexed by its character duration.
+    latest = dict.fromkeys(rates, 0)
+    command_end = 0
+    for hop in range(1, 2 * depth):
+        if hop == depth:
+            command_end = max(start + size * width for width, start in latest.items())
+            # The endpoint triggers from command sync and sends an already
+            # sampled reply. Each return relay rewrites and checks the CRC.
+            dependencies = (0,)
+        else:
+            dependencies = command if hop < depth else reply
+        latest = {
+            tx: max(
+                start
+                + max(
+                    (required + 1) * rx - index * tx
+                    for index, required in enumerate(dependencies)
+                )
+                for rx, start in latest.items()
+            )
+            + _FORWARD
+            + (tx if boundary_wait else 0)
+            for tx in rates
+        }
+    return command_end, max(start + size * width for width, start in latest.items())
+
+
+@pytest.mark.parametrize("depth", range(1, _N + 1))
+def test_streamed_return_crc_gates_mixed_and_trailer_symbols(depth: int) -> None:
+    dependencies = _return_dependencies(depth)
+    body_bytes = _OVERHEAD - 4 + _SLOT * depth
+    first_crc_symbol = 1 + (8 * body_bytes) // 6
+    assert dependencies[0] == 0
+    assert dependencies[first_crc_symbol - 1] < len(dependencies) - 1
+    assert dependencies[first_crc_symbol:] == (len(dependencies) - 1,) * (
+        len(dependencies) - first_crc_symbol
+    )
+    # The first 6-bit symbol cannot be re-encoded until byte zero has
+    # arrived, even though a transparent command relay can copy it sooner.
+    first_byte_ready = 2
+    assert dependencies[1] == first_byte_ready
+
+
+def test_streamed_return_deadlines_retain_independent_branches() -> None:
+    nominal = (10_000,)
+    envelope = (_FAST, _SLOW)
+    balanced = _branch_deadlines(4, envelope, boundary_wait=True)
+    short = _branch_deadlines(2, envelope, boundary_wait=True)
+    long = _branch_deadlines(6, envelope, boundary_wait=True)
+    deepest = _branch_deadlines(8, envelope, boundary_wait=True)
+    assert _branch_deadlines(0, envelope, boundary_wait=True) == (0, 0)
+    assert short[1] < _PERIOD < balanced[1] < long[1] < deepest[1]
+    assert short[0] < balanced[0] < _PERIOD < long[0] < deepest[0]
+    assert long[1] < 2 * _PERIOD < deepest[1]
+    assert _branch_deadlines(4, nominal, boundary_wait=False)[1] < _PERIOD
+    assert _branch_deadlines(8, nominal, boundary_wait=False)[1] > _PERIOD
+
+
+@pytest.mark.parametrize(
+    ("depth", "nominal", "envelope"),
+    [
+        (2, (243_000, 319_000), (264_000, 380_320)),
+        (4, (369_000, 571_000), (440_700, 717_360)),
+        (6, (505_000, 833_000), (645_836, 1_083_654)),
+        (8, (641_000, 1_095_000), (868_968, 1_467_944)),
+    ],
+)
+def test_streamed_return_documented_deadlines(
+    depth: int, nominal: tuple[int, int], envelope: tuple[int, int]
+) -> None:
+    assert _branch_deadlines(depth, (10_000,), boundary_wait=False) == nominal
+    assert _branch_deadlines(depth, (_FAST, _SLOW), boundary_wait=True) == envelope
