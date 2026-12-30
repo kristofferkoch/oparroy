@@ -94,3 +94,29 @@ def test_pair(
     with pytest.raises(SystemExit):
         main()
     assert not capsys.readouterr().out
+
+
+def test_expected_uid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    cold = _save(tmp_path / "cold")
+    warm = _save(tmp_path / "warm", words=(0x10000000, *_WORDS[1:]))
+    other = _save(tmp_path / "other", uid=_UID[:-1] + b"\x01")
+    args = ["readback", str(cold), str(warm), str(other), "--expected-uid"]
+    monkeypatch.setattr(sys, "argv", [*args, "000b0a090807060504030201"])
+    main()
+    output = capsys.readouterr().out
+    assert "first uid=000B0A090807060504030201" in output
+    assert "repeat uid=000B0A090807060504030201" in output
+
+    for value, error in (
+        ("010B0A090807060504030201", "expected UID 010B0A090807060504030201"),
+        ("00", "expected 24 hexadecimal UID digits"),
+        ("000g0a090807060504030201", "expected 24 hexadecimal UID digits"),
+    ):
+        monkeypatch.setattr(sys, "argv", [*args, value])
+        with pytest.raises(SystemExit):
+            main()
+        captured = capsys.readouterr()
+        assert error in captured.err
+        assert not captured.out

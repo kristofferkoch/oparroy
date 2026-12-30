@@ -1,6 +1,7 @@
 """Compare raw X035 probe reads. See firmware/x035/README.md#probe-snapshot."""
 
 import argparse
+import re
 import struct
 import sys
 from dataclasses import dataclass
@@ -50,7 +51,9 @@ def read_capture(folder: Path) -> Reading:
     return Reading(int.from_bytes(uid, "little"), capacity, reset, options, protection)
 
 
-def compare(first: Path, repeat: Path, other: Path) -> tuple[Reading, Reading, Reading]:
+def compare(
+    first: Path, repeat: Path, other: Path, *, expected_uid: int | None = None
+) -> tuple[Reading, Reading, Reading]:
     """Require stable identity and options plus a distinct control."""
     if first.samefile(repeat):
         raise ValueError("repeat requires a separate capture directory")
@@ -62,9 +65,17 @@ def compare(first: Path, repeat: Path, other: Path) -> tuple[Reading, Reading, R
         b.write_protection,
     ):
         raise ValueError("identity, capacity or options changed on the same board")
+    if expected_uid is not None and a.uid != expected_uid:
+        raise ValueError(f"expected UID {expected_uid:024X}, read {a.uid:024X}")
     if a.uid == c.uid:
         raise ValueError("control board has the same UID")
     return a, b, c
+
+
+def _parse_uid(value: str) -> int:
+    if re.fullmatch(rf"[0-9A-Fa-f]{{{2 * _UID_BYTES}}}", value) is None:
+        raise argparse.ArgumentTypeError("expected 24 hexadecimal UID digits")
+    return int(value, 16)
 
 
 def main() -> None:
@@ -72,9 +83,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("first", "repeat", "other"):
         parser.add_argument(arg, type=Path)
+    parser.add_argument(
+        "--expected-uid", type=_parse_uid, help="recorded target UID, high word first"
+    )
     args = parser.parse_args()
     try:
-        readings = compare(args.first, args.repeat, args.other)
+        readings = compare(
+            args.first, args.repeat, args.other, expected_uid=args.expected_uid
+        )
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
     for name, item in zip(("first", "repeat", "other"), readings, strict=True):
