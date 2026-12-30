@@ -64,6 +64,10 @@ XML
     esac
     exit "${STUB_PYTEST_RC:-0}"
 fi
+if [ "$tool" = python ] && [ "${1:-}" = scripts/pytest_workers.py ]; then
+    echo 3
+    exit 0
+fi
 if [ "$tool" = python ] && [ "${1:-}" = - ]; then
     exec python3 "$@"
 fi
@@ -230,6 +234,7 @@ def test_ci_pytest_emits_junit_flag_metrics_and_propagates_pass(
     assert result.returncode == PASS_RC, result.stderr
     args = (tmp_path / "state" / "pytest-args").read_text().strip()
     assert "--junitxml=build/pytest-results.xml" in args.split()
+    assert "--maxprocesses=3" in args.split()
     assert (work / "build" / "pytest-results.xml").is_file()
     assert rb_log.read_text().splitlines() == [
         "metric pytest_tests 25",
