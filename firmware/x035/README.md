@@ -155,9 +155,10 @@ of the reads. Validate the register values separately.
 ## Compare probe dumps
 
 Save three directories of **raw little-endian bytes**. Capture the
-first board twice across an observed power cycle, then a different
-board once. On each halt use the matching ELF for the first two
-locations and independent probe reads for the remaining four.
+first board after an observed power cycle and again after a warm
+reset, then a different board once. On each halt use the matching ELF
+for the first two locations and independent probe reads for the
+remaining four.
 Read only the widths listed. Do not derive direct reads from the
 snapshot or read through the reserved gap after FLACAP.
 
@@ -177,6 +178,11 @@ all-zero or all-one identity or capacity fields, a changing UID,
 capacity or options on the same board, and a duplicate control UID.
 Treat blank patterns as inconclusive reads. Reset flags may differ.
 Verify capacity and protection against the intended part separately.
+
+For a tile with a recorded UID, add `--expected-uid` followed by all
+24 hexadecimal digits in the printed `uid=` order, high word first.
+Use the UID from the independent identification read before flashing.
+The option checks that both target captures match that UID.
 
 The output is a comparison of files. It cannot attest to probe
 addresses, freshness, electrical conditions, reset order or the
