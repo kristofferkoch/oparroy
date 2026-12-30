@@ -9,11 +9,31 @@ Redball too. A missing status blocks the queue.
 ## Rehearse a gate
 
 Run `redball lint --check --print-diff redball.toml` to check the pipeline.
-[check-sparse](../scripts/check-sparse) reads the working TOML with
-Python 3.11 or newer and exports matching files from HEAD to a fresh
-directory without Git metadata. Commit source edits before rehearsing.
-Use simple paths and wildcards in source lists. The local matcher uses
-Python fnmatch and does not expand brace alternatives.
+[check-sparse](../scripts/check-sparse) reads the working-tree
+`redball.toml` with Python 3.11 or newer and exports files from a commit
+(`--commit REV`, default `HEAD`) to a fresh directory without Git
+metadata. `--commit` accepts any commit, but uncommitted working-tree
+files never enter the source pack. `source` globs follow Redball's
+globset semantics: `*` and `?` cross `/`, `**` handles recursive segments
+(including zero directories in `a/**/b` and leading `**/`), `{a,b}`
+alternation and `[...]` classes work, and `!` is literal. `foreach`
+expands over all commit files (not just `source` matches) with
+segment-local `*` only, substitutes every `{}` in the raw command and
+runs it via `bash -c`. A `--` command override substitutes `{}` per
+argument. Stage `inputs` tokens other than `"source"` rehearse their
+`outputs` token producer first and unpack matching output files before
+the consumer's source pack overlays them, so
+`scripts/check-sparse verify-images` runs `rv32ec` first and works
+directly (superseding the two-step note in
+[Firmware handoff](#firmware-handoff)); stage-name and group inputs are
+unsupported locally.
+
+A `source` list matching zero files produces an empty pack as on the
+server, but a rehearsal where zero instances run (or a `sim` bench filter
+matches nothing) exits non-zero. `--keep` keeps and prints producer and
+consumer directories for inspection. Local rehearsal runs unsandboxed
+on the host. Put global options before the gate name, for example
+`scripts/check-sparse --commit HEAD~1 hooks`.
 
 ```sh
 scripts/check-sparse --list laws
@@ -22,7 +42,9 @@ scripts/check-sparse pytest
 scripts/check-sparse hooks
 scripts/check-sparse firmware
 scripts/check-sparse reproducibility
+scripts/check-sparse verify-images
 scripts/check-sparse sim watchdog-chargepump-tb_glitch
+scripts/check-sparse --commit HEAD~1 hooks
 scripts/check-sparse --keep rv32ec
 ```
 
