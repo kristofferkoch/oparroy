@@ -121,11 +121,11 @@ V003 board.
   reject incomplete reads. For optional stock-board captures, check
   the [pin allocation](design/x035_pins.py) against the board wiring first.
   **Blocked by:** — · **Unblocks:** T81
-- **T76 — Exercise two X035 USARTs with DMA.** Extend the
-  [bounded block diagnostic](firmware/x035/README.md#scheduled-ac-link-blocks)
-  to independent receive streams and transmit queues. Measure service
-  time between blocks and compare with a continuous receive path.
-  Check the timer handoff and UART error retention on silicon.
+- **T76 — Measure service between X035 USART DMA blocks.** Start from
+  the [bounded block diagnostic](firmware/x035/README.md#scheduled-ac-link-blocks).
+  Measure service time between blocks with staggered receive streams and
+  queued transmits. Compare with a continuous receive path. Check the
+  timer handoff and UART error retention on silicon.
   **Blocked by:** — · **Unblocks:** T72
 - **T89 — Shift and observe the protected X035 scan chain.** Add
   [bulk commands](DESIGN.md#supervisor-usb-protocol) for disarmed scan tests
