@@ -1849,13 +1849,25 @@ the transmitted word and 0 otherwise. A mismatch still returns both
 captures. Reject bad length, nonzero reserved bits and failed pin
 guards with 0xff. SCAN never grants permission to start tiles.
 
+Only the [TPS22919 image](docs/x035-operating.md#usb-power-commands)
+advertises tile power control. Its USB configuration requests 500 mA.
+START (0x04) takes the two bytes `f4 01`, explicit host permission for
+500 mA on a configured, active connection. STATUS (0x05) and STOP (0x06)
+take no payload. Each reply repeats the request type followed by the
+commanded state. Values 0 through 5 mean waiting, starting, running,
+fault, stopping and stopped. Poll STATUS for completion. STOP while
+waiting leaves the board waiting. Reject repeated START, malformed
+requests, unavailable commands and SCAN outside waiting with 0xff.
+A USB reset cannot clear a latched fault or restart the sequence.
+
 Use EP0 for discovery and recovery even during a partial bulk transfer.
 Both use vendor device IN (0xc0), index zero and a 64-byte read. Each
 reply starts with ASCII `OPARROY`, protocol version 0x02 and a bitmap of
 up to 32 bytes. Bulk request type `n` sets bit `n % 8` in bitmap byte
 `n / 8`, counting from bit zero (LSB) of byte zero. Omit trailing zero
 bytes. The transfer length delimits the bitmap and absent bits are clear.
-GET_INFO, ECHO and SCAN give one byte `0x0e`. Reserve 0xff for error replies.
+GET_INFO, ECHO and SCAN give one byte `0x0e`. The TPS22919 image
+returns `0x7e`. Reserve 0xff for error replies.
 
 - DISCOVER (request 0, value 0) has no side effects. Check the magic and
   version before sending bulk commands or RESET.

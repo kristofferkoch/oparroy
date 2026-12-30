@@ -115,6 +115,8 @@ picotool info
 
 Check for short and aligned echoes, error recovery and the same build ID
 after a cold boot. The smoke image requests 100 mA and never starts tiles.
+Keep the separate [500 mA image](x035-operating.md#usb-power-commands)
+for attended TPS22919 trials after individual qualification.
 On the CI board verify flash compatibility and power limits first.
 
 1. Hold SW9 while releasing TP99. Repeat with a TP96–TP97 closure

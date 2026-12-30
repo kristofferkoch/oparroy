@@ -6,6 +6,7 @@ import ctypes
 import os
 import re
 import sys
+import time
 from contextlib import closing
 
 import usb1
@@ -18,6 +19,14 @@ MAX_BITMAP_BYTES = 32
 SCAN_COMMAND = 0x03
 SCAN_PATTERN = bytes.fromhex("00 00 a5 5a 01 80 33 cc 11 22 44 88 81")
 SCAN_REPLY_SIZE = 1 + 2 * len(SCAN_PATTERN) + 1
+POWER_START = 0x04
+POWER_STATUS = 0x05
+POWER_STOP = 0x06
+POWER_STATES = ("waiting", "starting", "running", "fault", "stopping", "stopped")
+POWER_REPLY_SIZE = 2
+POWER_FAULT_STATE = 3
+POWER_TIMEOUT_SECONDS = 10.0
+POWER_POLL_INTERVAL_SECONDS = 0.1
 
 
 def discover(handle: usb1.USBDeviceHandle) -> bytes:
@@ -88,10 +97,90 @@ def smoke(handle: usb1.USBDeviceHandle) -> None:
         raise ValueError("lost framing after invalid request")
 
 
+def _parse_power_reply(reply: bytes, command: int) -> int:
+    if (
+        len(reply) != POWER_REPLY_SIZE
+        or reply[0] != command
+        or reply[1] >= len(POWER_STATES)
+    ):
+        raise ValueError(f"unexpected power reply {reply!r}")
+    state = reply[1]
+    if state == POWER_FAULT_STATE:
+        raise ValueError("power controller reported fault")
+    if command == POWER_START and state != 1:
+        raise ValueError("unexpected START acknowledgment")
+    if command == POWER_STOP and state not in (0, 4, 5):
+        raise ValueError("unexpected STOP acknowledgment")
+    return state
+
+
+def _power_status(handle: usb1.USBDeviceHandle) -> int:
+    reply = exchange(handle, bytes([POWER_STATUS]))
+    return _parse_power_reply(reply, POWER_STATUS)
+
+
+def power(handle: usb1.USBDeviceHandle, action: str) -> None:
+    """Send one tile command and poll its reported state."""
+    bitmap = int.from_bytes(discover(handle), "little")
+    required = {
+        "start": (POWER_START, POWER_STATUS),
+        "status": (POWER_STATUS,),
+        "stop": (POWER_STOP, POWER_STATUS),
+    }[action]
+    missing = [command for command in required if not bitmap & (1 << command)]
+    if missing:
+        types = ", ".join(f"0x{command:02x}" for command in missing)
+        raise ValueError(f"supervisor does not advertise power command(s) {types}")
+
+    if action == "status":
+        state = _power_status(handle)
+        sys.stdout.write(f"Power state {POWER_STATES[state]}\n")
+        return
+
+    if action == "start":
+        reply = exchange(handle, bytes([POWER_START]) + (500).to_bytes(2, "little"))
+        _parse_power_reply(reply, POWER_START)
+        target = 2
+    else:
+        reply = exchange(handle, bytes([POWER_STOP]))
+        ack_state = _parse_power_reply(reply, POWER_STOP)
+        if ack_state == 0:
+            sys.stdout.write("Power state waiting\n")
+            return
+        target = 5
+
+    deadline = time.monotonic() + POWER_TIMEOUT_SECONDS
+    while True:
+        state = _power_status(handle)
+        if state == target:
+            sys.stdout.write(f"Power state {POWER_STATES[state]}\n")
+            return
+        if time.monotonic() >= deadline:
+            raise TimeoutError(
+                f"power {action} timed out in state {POWER_STATES[state]}"
+            )
+        time.sleep(POWER_POLL_INTERVAL_SECONDS)
+
+
+def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.reset and (args.scan or args.expect_scan_echo):
+        parser.error("--reset cannot be combined with --scan")
+    if args.power and (args.scan or args.expect_scan_echo):
+        parser.error("--power cannot be combined with --scan")
+    if args.allow_500ma and args.power != "start":
+        parser.error("--allow-500ma requires --power start")
+    if args.power and not args.serial:
+        parser.error("--power requires --serial")
+    if args.power == "start" and not args.allow_500ma:
+        parser.error("--power start requires --allow-500ma")
+
+
 def main() -> None:
     """Run the smoke test or issue a recovery request independent of bulk."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--reset", choices=("run", "bootsel"))
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--reset", choices=("run", "bootsel"))
+    modes.add_argument("--power", choices=("start", "status", "stop"))
     parser.add_argument("--serial")
     parser.add_argument(
         "--scan", action="store_true", help="exercise disarmed SCAN 0x03"
@@ -101,9 +190,13 @@ def main() -> None:
         action="store_true",
         help="require the fixture to echo the pattern on the second pass",
     )
+    parser.add_argument(
+        "--allow-500ma",
+        action="store_true",
+        help="explicitly authorize a 500 mA power start",
+    )
     args = parser.parse_args()
-    if args.reset and (args.scan or args.expect_scan_echo):
-        parser.error("--reset cannot be combined with --scan")
+    _validate_args(parser, args)
     if path := os.getenv("LIBUSB_PATH"):
         usb1.loadLibrary(ctypes.CDLL(path))
     with usb1.USBContext() as context:
@@ -126,6 +219,8 @@ def main() -> None:
                 reply = handle.controlRead(0xC0, 1, mode, 0, PACKET, TIMEOUT_MS)
                 if reply != MAGIC_VERSION + supported:
                     raise ValueError(f"unexpected reset reply {reply!r}")
+            elif args.power:
+                power(handle, args.power)
             else:
                 smoke(handle)
                 if args.scan or args.expect_scan_echo:
