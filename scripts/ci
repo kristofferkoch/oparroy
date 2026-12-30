@@ -7,6 +7,71 @@ host_setup() {
     meson setup build/host --native-file meson/native/clang.ini
 }
 
+group_run() {
+    title=$1
+    shift
+    echo "::group::$title"
+    if "$@"; then
+        rc=0
+    else
+        rc=$?
+    fi
+    echo "::endgroup::"
+    return "$rc"
+}
+
+rb_metric() {
+    if command -v redball >/dev/null 2>&1; then
+        redball metric "$@" || true
+    fi
+}
+
+supervisor_build() {
+    cmake -S firmware/supervisor -B build/supervisor -G Ninja &&
+        cmake --build build/supervisor
+}
+
+host_build_and_test() {
+    host_setup &&
+        ninja -C build/host &&
+        meson test -C build/host --print-errorlogs
+}
+
+hooks_run() {
+    # Source packs have no .git. Never stage files in a developer checkout.
+    if git rev-parse --git-dir >/dev/null 2>&1; then
+        echo "hooks requires an isolated source pack" >&2
+        return 1
+    fi
+    git init -q &&
+        git add -f -- . &&
+        LYCHEE_OFFLINE=true pre-commit run --all-files --show-diff-on-failure
+}
+
+pytest_metrics() {
+    uv run --frozen python - build/pytest-results.xml <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    sys.exit(1)
+suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
+if not suites:
+    sys.exit(1)
+try:
+    totals = [
+        (key, sum(int(s.attrib.get(key, "0")) for s in suites))
+        for key in ("tests", "failures", "errors", "skipped")
+    ]
+except ValueError:
+    sys.exit(1)
+for key, value in totals:
+    print(f"pytest_{key} {value}")
+PY
+}
+
 case "$1" in
     lint)
         uv sync --frozen
@@ -16,30 +81,32 @@ case "$1" in
     pytest)
         uv sync --frozen
         # Missing project footprints would silently skip KiCad tests.
-        uv run --frozen python -c 'import pcbnew; from oparroy.dsl import KiCadLibraries; KiCadLibraries.from_env()'
-        uv run --frozen pytest -n auto --dist=worksteal --max-worker-restart=0 --durations=20
+        group_run "KiCad footprints" uv run --frozen python -c 'import pcbnew; from oparroy.dsl import KiCadLibraries; KiCadLibraries.from_env()'
+        mkdir -p build
+        pytest_rc=0
+        group_run "pytest" uv run --frozen pytest -n auto --dist=worksteal --max-worker-restart=0 --durations=20 --junitxml=build/pytest-results.xml || pytest_rc=$?
+        if [ -f build/pytest-results.xml ]; then
+            if metrics=$(pytest_metrics); then
+                if [ -n "$metrics" ]; then
+                    printf '%s\n' "$metrics" | while IFS=' ' read -r key value; do
+                        rb_metric "$key" "$value"
+                    done
+                fi
+            fi
+        fi
+        exit "$pytest_rc"
         ;;
     laws)
         uv sync --frozen
         uv run --frozen python tests/dsl_laws.py
         ;;
     hooks)
-        # Source packs have no .git. Never stage files in a developer checkout.
-        if git rev-parse --git-dir >/dev/null 2>&1; then
-            echo "hooks requires an isolated source pack" >&2
-            exit 1
-        fi
-        git init -q
-        git add -f -- .
-        LYCHEE_OFFLINE=true pre-commit run --all-files --show-diff-on-failure
+        group_run "pre-commit" hooks_run
         ;;
     firmware)
-        cmake -S firmware/supervisor -B build/supervisor -G Ninja
-        cmake --build build/supervisor
-        host_setup
-        ninja -C build/host
-        meson test -C build/host --print-errorlogs
-        ninja -C build/host klee-proofs fuzz
+        group_run "supervisor cmake build" supervisor_build
+        group_run "host build and meson test" host_build_and_test
+        group_run "klee-proofs and fuzz" ninja -C build/host klee-proofs fuzz
         ;;
     reproducibility)
         host_setup
