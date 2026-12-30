@@ -107,10 +107,11 @@ V003 board.
   TVS capacitance and residual voltage. Extract vendor limits and model
   uncertainty. Compare the two package reductions separately.
   **Blocked by:** — · **Unblocks:** T69, T39, T77
-- **T85 — Integrate balanced UART framing and reacquisition.** Bind
-  the [block scheduler](firmware/x035/link_scheduler.hpp) to the board's
-  capture and mark events. Check stale-DMA flush on break and qualify
-  the mark before arming. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
+- **T85 — Integrate balanced UART framing and reacquisition.** Feed
+  [reacquisition](firmware/x035/link_scheduler.hpp) from board timer
+  events. Verify edge numbering, continuous high detection, stale-DMA
+  flush on break and the arm deadline on silicon. Allow for a
+  [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
   Bound the 64-bit capture error, mark droop, UART rearming and drift.
   Recompute both branch deadlines with streamed CRC and slot updates.
   **Blocked by:** — · **Unblocks:** T72

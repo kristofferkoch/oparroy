@@ -204,6 +204,42 @@ public:
         EXPECT(west.arm_receive({.launch = 0, .bytes = 1}, SyncBoundary::AfterMark));
     }
 
+    void break_discards_partial_dma_and_pending_uart_data() {
+        EXPECT(west.complete_training(timer_dma, {0, 3072, false}));
+        EXPECT(west.arm_receive({.launch = 0, .bytes = 1}, SyncBoundary::AfterMark));
+        left_model.observe_rx_arm();
+        left_model.receive(x035::ac::sync);
+        EXPECT(left_model.service_rx());
+        EXPECT(west.poll_receive(1) == RxProgress::Receiving);
+        left_model.receive(0xff);
+        west.abort_receive();
+        EXPECT(!left_model.service_rx());
+        EXPECT(!west.arm_receive({.launch = 2, .bytes = 1}, SyncBoundary::Aligned));
+
+        const x035::TrainingMark mark{.falling = {.first = 100, .last = 3172, .overcapture = false},
+                                      .rising = 3220,
+                                      .uninterrupted_high = true};
+        EXPECT(west.reacquire(timer_dma, mark, {.launch = 3412, .bytes = 1}));
+        left_model.observe_rx_arm();
+        EXPECT(!left_model.service_rx());
+        const lib::Array<uint8_t, 3> frame{{x035::ac::sync, 0x17u, 0x17u}};
+        for (auto byte : frame) {
+            left_model.receive(byte);
+            EXPECT(left_model.service_rx());
+        }
+        EXPECT(west.finish_receive(5000, [](lib::Span<const uint8_t> bytes) {
+            return bytes.size() == 1 && bytes[0] == 0;
+        }) == RxResult::Accepted);
+    }
+
+    void check_mark(x035::TrainingMark mark, uint32_t launch, bool expected) {
+        EXPECT(west.reacquire(timer_dma, mark, {.launch = launch, .bytes = 1}) == expected);
+        EXPECT(((left.ctlr1 & 0x04u) != 0) == expected);
+        EXPECT(((left.ctlr3 & 0x40u) != 0) == expected);
+        EXPECT(timer_dma == 1);
+        west.abort_receive();
+    }
+
     void training_mark_starts_after_wire_completion() {
         EXPECT(east.set_nominal_clock(48));
         EXPECT(east.send_training(10));
@@ -249,6 +285,36 @@ TEST_CASE(training_handoff_excludes_late_timer_request) {
 
 TEST_CASE(overcapture_and_excessive_capture_interval_cannot_arm_rx) {
     Board().overcapture_and_excessive_capture_interval_cannot_arm_rx();
+}
+
+TEST_CASE(break_discards_partial_dma_and_pending_uart_data) {
+    Board().break_discards_partial_dma_and_pending_uart_data();
+}
+
+TEST_CASE(reacquire_within_mark_only) {
+    Board board;
+    // 3073 ticks over 64 bits. BRR rounds down to 48. The final
+    // falling edge precedes timer wrap by 16 ticks.
+    constexpr uint32_t last = 0xfffffff0u;
+    constexpr x035::TrainingCapture capture{
+        .first = last - 3073u, .last = last, .overcapture = false};
+    constexpr x035::TrainingMark mark{
+        .falling = capture, .rising = last + 48u, .uninterrupted_high = true};
+    board.check_mark(mark, last + 240u, false);
+    board.check_mark(mark, last + 241u, true);
+    board.check_mark(mark, last + 432u, true);
+    board.check_mark(mark, last + 433u, false);
+    board.check_mark(mark, last - 1u, false);
+    board.check_mark({.falling = capture, .rising = last + 48u, .uninterrupted_high = false},
+                     last + 300u, false);
+    board.check_mark({.falling = capture, .rising = last + 24u, .uninterrupted_high = true},
+                     last + 300u, false);
+    board.check_mark({.falling = capture, .rising = last + 73u, .uninterrupted_high = true},
+                     last + 300u, false);
+    board.check_mark({.falling = {.first = last - 3073u, .last = last, .overcapture = true},
+                      .rising = last + 48u,
+                      .uninterrupted_high = true},
+                     last + 300u, false);
 }
 
 TEST_CASE(training_mark_starts_after_wire_completion) {

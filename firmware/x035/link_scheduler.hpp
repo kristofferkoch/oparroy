@@ -18,6 +18,12 @@ struct TrainingCapture {
     bool overcapture;
 };
 
+struct TrainingMark {
+    TrainingCapture falling; // Bits 14 and 78, in extended timer ticks.
+    uint32_t rising;         // Start of the last stop bit (79).
+    bool uninterrupted_high; // Board latches any subsequent low until launch.
+};
+
 enum class RxProgress : uint8_t { Idle, Receiving, Ready, Fault };
 enum class TxProgress : uint8_t { Idle, Sending, Complete, Fault };
 
@@ -93,6 +99,29 @@ public:
         }
         configure_clock(static_cast<uint16_t>(divisor));
         return true;
+    }
+
+    // Call abort_receive on break. At window.launch, hand off the
+    // timer and sample the latched mark before enabling DMA. Use the
+    // unrounded 64-bit interval to avoid accumulating BRR rounding.
+    [[nodiscard]] bool reacquire(volatile uint16_t& timer_dma_enable, TrainingMark mark,
+                                 oparroy::RxWindow window)
+        requires(Side == Port::Left)
+    {
+        if (!complete_training(timer_dma_enable, mark.falling)) {
+            return false;
+        }
+        const uint32_t interval = mark.falling.last - mark.falling.first;
+        const uint32_t low = mark.rising - mark.falling.last;
+        const uint32_t elapsed = window.launch - mark.falling.last;
+        // Expect the stop edge within half a bit of bit 79. Sample
+        // in [83, 87), leaving at least one bit before sync at 88.
+        if (!mark.uninterrupted_high || low < (interval + 127u) / 128u ||
+            low > (3u * interval) / 128u || elapsed < (5u * interval + 63u) / 64u ||
+            elapsed >= (9u * interval + 63u) / 64u) {
+            return false;
+        }
+        return arm_receive(window, ac::SyncBoundary::AfterMark);
     }
 
     // Arm before sync. Aligned blocks also start at sync, after the
