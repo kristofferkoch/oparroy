@@ -13,7 +13,7 @@ Settled:
   (per-segment open/short, per-node power cut, keep-alive cut — all scriptable)
 - CI: **local script first** (`test-hw` style target), CI platform
   integration deferred until the board exists
-- Firmware language: **freestanding C++ — no standard library**,
+- Node firmware language: **freestanding C++ — no standard library**,
   zero-cost abstractions only (RAII, typed volatile structs over
   memory-mapped I/O), under an aviation-grade rule set (§8)
 - Tool provisioning: **nix flake** for everything non-Python (SDCC/GCC
@@ -23,7 +23,7 @@ Settled:
   scaffold: `src/oparroy/` layout, ruff `ALL` (formatter-conflicts
   off), ty, pytest wired via pre-commit
 - **Node MCU — [CH32X035](#5-mcu-platform)**. Target the G8R6 for
-  bring-up. Retain the RP2040 supervisor.
+  bring-up. Use the [RP2040 supervisor](#rp2040-supervisor) on the bench.
 - **Links under test** — [two independent ports](docs/two-ports.md)
   per node. Prototype [single-ended AC coupling](docs/x035-ac.md) with
   balanced UART characters and five ground returns.
@@ -1650,7 +1650,7 @@ hardware-in-the-loop testing with fault injection. **Local script first**
 platform integration (self-hosted runner attached to the board) deferred
 until the board exists.
 
-Firmware: **rigorous and statically checked from the start** — strict
+Node firmware: **rigorous and statically checked from the start** — strict
 compiler warnings, static analysis, and symbolic execution (KLEE-class
 provers) wired in from the first firmware commit,
 not retrofitted. Language: **freestanding C++, no standard library**
@@ -1760,9 +1760,8 @@ the parts that transfer to oparroy firmware and the DSL:
   complements the above by exhausting small state spaces (frame
   grammar, ring state machine) rather than sampling them.
 
-Firmware build system: **Meson + ninja**. The build matrix is wide
-even though the file count is small: three toolchains (riscv
-GCC node, arm GCC supervisor, clang host) × build flavours (host
+Node and host build system: **Meson + ninja**. The build matrix spans
+two toolchains (RISC-V GCC node, clang host) × build flavours (host
 objects, LLVM bitcode for KLEE, fuzzers, coverage-instrumented release)
 plus custom outputs (KLEE runs, DSL-generated headers per §7). Meson
 covers that natively — one cross/native file per toolchain, per-target
@@ -1803,6 +1802,60 @@ will accumulate (provers, cross-compilers, ngspice, KiCad, SDCC), so:
   project venv, and its own standalone CPython builds (static, run fine
   under nix — no nixpkgs Python in the loop). Rule: Python packages
   come *only* from uv; everything else comes *only* from nix.
+
+### RP2040 supervisor
+
+The supervisor is a bench instrument. Use C++23 and our
+[foundation library](firmware/lib) for application code. Allow the Pico SDK
+runtime, hardware drivers and bundled TinyUSB. Disable exceptions and RTTI.
+Use static buffers and a single polling context. Keep timing on the RP2040
+with PIO and DMA where needed. Python chooses experiments and evaluates
+observations. Report capture losses and distinguish commands from measurements.
+
+Nix supplies the pinned SDK source with its dependencies, Arm GCC, CMake,
+Ninja and picotool. Build only the selected SDK targets with the application
+in a persistent CMake build directory. Keep portable tests in Meson. Apply
+the node's formal methods selectively when a small proof protects a useful
+invariant. Require host tests for protocol and state transitions, cross-build
+the image in CI and check electrical behaviour on the rig and board.
+
+Start disarmed. Release OE, hold the programming request low and float
+both X035 debug wires. USB enumeration never authorizes tile power.
+Use the [startup contract](docs/x035-operating.md#supervisor-startup)
+before enabling any experiment. Give the scan chain one owner at a time.
+
+#### Supervisor USB protocol
+
+Use one vendor-specific interface with bulk OUT 0x01 and IN 0x81.
+Each message starts with a one-byte type followed by type-specific data.
+Use little-endian integers. Omit the length. A short packet ends the
+message in either direction. Send a zero-length packet (ZLP) when the
+total including the type is a multiple of 64 bytes. Read beyond the
+maximum message size to consume that ZLP. Allow one outstanding request.
+
+The smoke image accepts up to 1024 bytes including the type. GET_INFO
+(0x01, no payload) returns 0x01 and 64 ASCII hex digits identifying the
+build inputs. ECHO (0x02) returns the entire message unchanged. Empty,
+unknown, malformed and oversized messages return 0xff alone. Drain through
+the delimiter before replying. TinyUSB's application class callbacks own
+the boundaries so queued bytes cannot suppress a ZLP.
+
+Use EP0 for discovery and recovery even during a partial bulk transfer.
+Both use vendor device IN (0xc0), index zero and a 64-byte read. Each
+reply starts with ASCII `OPARROY`, protocol version 0x02 and a bitmap of
+up to 32 bytes. Bulk request type `n` sets bit `n % 8` in bitmap byte
+`n / 8`, counting from bit zero (LSB) of byte zero. Omit trailing zero
+bytes. The transfer length delimits the bitmap and absent bits are clear.
+GET_INFO and ECHO give one byte `0x06`. Reserve 0xff for error replies.
+
+- DISCOVER (request 0, value 0) has no side effects. Check the magic and
+  version before sending bulk commands or RESET.
+- RESET (request 1) returns the same reply. After the status stage, value
+  0 restarts the application through the watchdog and value 1 enters ROM
+  BOOTSEL. Reopen the device after enumeration.
+- Stall other vendor requests, including short reads and the old OUT reset.
+
+See [build and bench checks](docs/ci-bringup.md#supervisor-recovery).
 
 ## 9. Open design questions
 

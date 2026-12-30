@@ -193,6 +193,10 @@ def _check_board(path: Path, *, delayed: bool = False) -> None:
             b"boards.ci.x035_efuse_route", b"boards.ci.x035_delay_route"
         )
     assert path.with_name("x035_scan.hpp").read_bytes() == expected
+    assert (
+        path.with_name("x035_program.hpp").read_bytes()
+        == header.with_name("x035_program.hpp").read_bytes()
+    )
     pcb = pcbnew.LoadBoard(str(path))
     mapping = json.loads(path.with_suffix(".json").read_text())
     capture = x035_delay.capture if delayed else x035_efuse.capture
