@@ -112,7 +112,8 @@ V003 board.
   capture and mark events. Check stale-DMA flush on break and qualify
   the mark before arming. Allow for a [missed first high](docs/x035-ac-screen.md#recovery-and-timing).
   Bound the 64-bit capture error, mark droop, UART rearming and drift.
-  Recompute both branch deadlines with streamed CRC and slot updates.
+  Measure the per-character service bound and compare with the
+  [packed branch estimates](docs/two-ports.md#packed-branch-deadlines).
   **Blocked by:** — · **Unblocks:** T72
 - **T70 — Prepare G8R6 boot and recovery tools.** Check the link map
   and RAM bounds. Script two-wire flash, identity read, watchdog restart
