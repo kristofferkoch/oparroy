@@ -104,13 +104,19 @@ case "$1" in
         group_run "pre-commit" hooks_run
         ;;
     firmware)
-        group_run "supervisor cmake build" supervisor_build
         group_run "host build and meson test" host_build_and_test
         group_run "klee-proofs and fuzz" ninja -C build/host klee-proofs fuzz
         ;;
-    reproducibility)
-        host_setup
-        ninja -C build/host check-reproducible
+    supervisor)
+        group_run "supervisor cmake build" supervisor_build
+        mkdir supervisor-images
+        for target in supervisor supervisor-tps22919; do
+            for ext in bin hex uf2; do
+                image="build/supervisor/$target.$ext"
+                test -s "$image"
+                cp "$image" supervisor-images/
+            done
+        done
         ;;
     rv32ec)
         meson setup build/x035 --cross-file meson/cross/rv32imac.ini
@@ -123,8 +129,6 @@ case "$1" in
                 "build/x035/firmware/x035/x035-smoke.$ext" \
                 "build/x035/firmware/x035/x035-loopback.$ext" images/
         done
-        ;;
-    verify-images)
         mkdir flash
         for target in node x035-smoke x035-loopback; do
             test -s "images/$target.bin"

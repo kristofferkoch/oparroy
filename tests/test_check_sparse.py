@@ -37,7 +37,7 @@ SENTINELS = {
     "firmware": ["flake.nix", "firmware/**", "scripts/**"],
     "sim": ["flake.nix", "circuits/lib/**", "scripts/sim-run"],
     "rv32ec": ["flake.nix", "firmware/**", "meson/**"],
-    "reproducibility": ["flake.nix", "firmware/**", "meson/**"],
+    "supervisor": ["flake.nix", "firmware/supervisor/**", "firmware/lib/**"],
 }
 
 

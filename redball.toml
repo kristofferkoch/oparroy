@@ -33,10 +33,13 @@ command = "nix develop -c scripts/ci firmware"
 labels  = "nix && x86_64"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
 
-[reproducibility]
-command = "nix develop -c scripts/ci reproducibility"
-labels  = "nix && x86_64"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
+[supervisor]
+command      = "nix develop -c scripts/ci supervisor"
+labels       = "nix"
+reproducible = true
+source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "firmware/supervisor/**", "firmware/lib/**", "scripts/ci"]
+[supervisor.outputs]
+supervisor-images = "supervisor-images/**"
 
 [rv32ec]
 command      = "nix develop -c scripts/ci rv32ec"
@@ -44,16 +47,9 @@ labels       = "nix"
 reproducible = true
 source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "design/__init__.py", "design/node_pins.py", "src/**", "firmware/**", "scripts/**", "circuits/meson.build"]
 [rv32ec.outputs]
-riscv-images = "images/**"
-
-[verify-images]
-command      = "nix develop -c scripts/ci verify-images"
-labels       = "nix"
-inputs       = ["riscv-images"]
-reproducible = true
-source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "scripts/ci"]
-[verify-images.outputs]
-flash-bundle = "flash/**"
+cross-objects = "build/{rv32ec,x035}/firmware/**/*.{a,o}"
+flash-bundle  = "flash/**"
+riscv-images  = "images/**"
 
 [sim-cable-reach]
 command = "nix develop -c scripts/ci sim {}"

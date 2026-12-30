@@ -340,6 +340,11 @@ def _firmware_env(tmp_path: Path) -> tuple[dict[str, str], Path]:
     work = tmp_path / "work"
     for d in (bin_dir, state, work):
         d.mkdir()
+    supervisor = work / "build" / "supervisor"
+    supervisor.mkdir(parents=True)
+    for target in ("supervisor", "supervisor-tps22919"):
+        for ext in ("bin", "hex", "uf2"):
+            (supervisor / f"{target}.{ext}").write_text(f"{target}.{ext}")
     for name in ("cmake", "meson", "ninja"):
         p = bin_dir / name
         p.write_text(TOOL_LOGGER)
@@ -363,8 +368,6 @@ def test_firmware_groups_all_close_on_success(tmp_path: Path) -> None:
     assert result.returncode == PASS_RC, result.stderr
     lines = result.stdout.splitlines()
     assert lines == [
-        "::group::supervisor cmake build",
-        "::endgroup::",
         "::group::host build and meson test",
         "::endgroup::",
         "::group::klee-proofs and fuzz",
@@ -376,16 +379,17 @@ def test_firmware_groups_all_close_on_success(tmp_path: Path) -> None:
     ("fail_step", "expected_rc", "expected_groups"),
     [
         ("cmake", 7, 1),
-        ("meson_test", 5, 2),
-        ("klee", 9, 3),
+        ("meson_test", 5, 1),
+        ("klee", 9, 2),
     ],
 )
 def test_firmware_group_closes_and_stops_on_failure(
     tmp_path: Path, fail_step: str, expected_rc: int, expected_groups: int
 ) -> None:
     env, work = _firmware_env(tmp_path)
+    gate = "supervisor" if fail_step == "cmake" else "firmware"
     result = subprocess.run(  # noqa: S603 — runs repo scripts/ci directly
-        ["/bin/sh", str(CI_SCRIPT), "firmware"],
+        ["/bin/sh", str(CI_SCRIPT), gate],
         cwd=work,
         env={**env, "FAKE_FAIL_STEP": fail_step},
         capture_output=True,
@@ -415,3 +419,49 @@ def test_sim_measurement_tile_pilot_is_pass_fail_reproducible_only() -> None:
     for name, stage in config.items():
         if name.startswith("sim-") and name != "sim-measurement-tile":
             assert not stage.get("reproducible", False)
+
+
+@pytest.mark.parametrize("target", ["supervisor", "supervisor-tps22919"])
+@pytest.mark.parametrize("ext", ["bin", "hex", "uf2"])
+def test_empty_supervisor_image_fails(tmp_path: Path, target: str, ext: str) -> None:
+    env, work = _firmware_env(tmp_path)
+    (work / "build" / "supervisor" / f"{target}.{ext}").write_bytes(b"")
+    result = subprocess.run(  # noqa: S603 — local build stubs
+        [str(CI_SCRIPT), "supervisor"], cwd=work, env=env, check=False
+    )
+    assert result.returncode != 0
+
+
+@pytest.mark.parametrize("damage", ["", "mismatch", "empty"])
+def test_riscv_producer_checks_images(tmp_path: Path, damage: str) -> None:
+    env, work = _firmware_env(tmp_path)
+    cmp_tool = shutil.which("cmp")
+    assert cmp_tool is not None
+    (tmp_path / "tools" / "cmp").symlink_to(cmp_tool)
+    objcopy = tmp_path / "tools" / "riscv64-none-elf-objcopy"
+    objcopy.write_text('#!/bin/sh\ncp "$3" "$4"\n')
+    objcopy.chmod(0o755)
+    targets = ("node", "x035-smoke", "x035-loopback")
+    for target in targets:
+        cross, subdir = ("rv32ec", "node") if target == "node" else ("x035", "x035")
+        out = work / "build" / cross / "firmware" / subdir
+        out.mkdir(parents=True, exist_ok=True)
+        data = "" if damage == "empty" and target == "node" else target
+        (out / f"{target}.elf").write_text(data)
+        if damage == "mismatch" and target == "x035-loopback":
+            data = "wrong"
+        (out / f"{target}.bin").write_text(data)
+    result = subprocess.run(  # noqa: S603 — local build stubs
+        [str(CI_SCRIPT), "rv32ec"], cwd=work, env=env, check=False
+    )
+    manifest = work / "flash" / "SHA256SUMS"
+    if damage:
+        assert result.returncode != 0
+        assert not manifest.exists()
+    else:
+        assert result.returncode == 0
+        assert [line.split()[1] for line in manifest.read_text().splitlines()] == [
+            f"{target}.bin" for target in targets
+        ]
+        for target in targets:
+            assert (work / "flash" / f"{target}.bin").read_text() == target
