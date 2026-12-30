@@ -176,9 +176,11 @@ On the CI board verify flash compatibility and power limits first.
    recovery. Before automatic operation run the
    [bank checks](ci-reset-bank.md#electrical-qualification) with debug
    detached. Never drive PC3 high against an active sink.
-1. Read ID and flash size. Program and verify the
+1. Read and record UID and flash size. Program and verify the
    [smoke image](../firmware/x035/README.md) in user flash. Require
    status `0x600D0350` and stable UID words after warm and cold starts.
+   Check the captures against the recorded UID with
+   [the readback tool](../firmware/x035/README.md#compare-probe-dumps).
    Keep option bytes and system flash intact. Prove recovery from a
    nonresponsive test image. Repeat locally on each tile before blaming
    address selection or the common probe.
