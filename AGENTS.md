@@ -28,6 +28,15 @@
   commit, but when it carries separable changes — a parser feature,
   a rule built on it, a doc note — split it into one commit per
   concept so review, cherry-pick, and revert stay cheap.
+- **Every commit in a PR must pass CI.** Redball's `redball` gate folds
+  over every commit's run on the branch (`pr_needs_all_commits`), not
+  just the head: an intermediate commit that fails a gate (such as
+  `hooks`) keeps `redball` red after the head goes green. Fold fixes
+  into the commit that introduced the breakage (rebase/`fixup` and
+  `--force-with-lease` the PR branch), and order commits so a link's
+  target exists before the commit that links it. Check `hooks` on each
+  commit with `scripts/check-sparse hooks`. See
+  [the CI guide](docs/ci.md).
 - **Agent-authored commits carry a provenance trailer.** End the
   commit message with a `Co-authored-by` line naming the harness with
   its version, the model name/version, and the model settings that
