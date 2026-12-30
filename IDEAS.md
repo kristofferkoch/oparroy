@@ -617,8 +617,10 @@ design.
   module that no check imports fails loudly. Oparroy's analogue: a
   conftest/pytest-collected manifest over `src/oparroy/dsl/` modules
   (and the `design/` captures), self-audited against git ls-files.
-  Companion to `scripts/check-sparse`, which already audits CI's
-  declared inputs the same way.
+  Companion to `scripts/check-sparse`, which rehearses gates against
+  their declared `source` subsets and declared artifact inputs, catching
+  hard missing-file dependencies without proving manifest completeness
+  against `git ls-files`.
 - **Checklist-gated releases** (mined from i2cjak/Backplane's Review
   tab): a checked-in release checklist plus machine-readable custom
   checks, with release outputs via `git archive` and a manifest.

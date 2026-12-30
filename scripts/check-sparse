@@ -1,43 +1,416 @@
 #!/usr/bin/env python3
-"""Rehearse Redball's Git-free source packs from HEAD using working TOML."""
+"""Rehearse Redball's Git-free source packs from a commit with working TOML."""
 
 # Local CLI runs the same trusted repository commands and PATH tools as CI.
 # ruff: noqa: S603, S607
 import argparse
-import fnmatch
-import os
+import functools
+import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import tomllib
 from pathlib import Path
+from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def rehearse(paths: list[str], command: list[str], *, keep: bool) -> None:
-    """Export selected files without the working tree or Git metadata."""
-    work = Path(tempfile.mkdtemp(prefix="oparroy-"))
-    sys.stdout.write(f"{work} {shlex.join(command)}\n")
-    sys.stdout.flush()
+class TreeEntry(NamedTuple):
+    """One non-tree entry from `git ls-tree -r`."""
+
+    path: str
+    mode: str
+    kind: str
+
+
+def _escape(char: str) -> str:
+    if char.isascii() and char.isalnum():
+        return char
+    return "\\" + char
+
+
+def _char_class(pattern: str, start: int) -> tuple[str, int]:
+    i = start + 1
+    prefix = "["
+    if i < len(pattern) and pattern[i] == "!":
+        prefix = "[^"
+        i += 1
+    body: list[str] = []
+    first = True
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "]":
+            return prefix + "".join(body) + "]", i + 1
+        if ch == "\\" and i + 1 < len(pattern):
+            body.append(pattern[i : i + 2])
+            i += 2
+            first = False
+            continue
+        body.append("\\^" if ch == "^" and first else ch)
+        first = False
+        i += 1
+    raise ValueError(f"unclosed character class in glob {pattern!r}")
+
+
+def _alternates(pattern: str, start: int) -> tuple[str, int]:
+    alternatives: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    i = start + 1
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "\\" and i + 1 < len(pattern):
+            buf.append(pattern[i : i + 2])
+            i += 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            if depth == 0:
+                alternatives.append("".join(buf))
+                rendered = [
+                    translated
+                    for alt in alternatives
+                    if (translated := _glob_body(alt))
+                ]
+                body = f"(?:{'|'.join(rendered)})" if rendered else ""
+                return body, i + 1
+            depth -= 1
+        elif ch == "," and depth == 0:
+            alternatives.append("".join(buf))
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    raise ValueError(f"unclosed brace alternation in glob {pattern!r}")
+
+
+def _double_star(parts: list[str], rest: str) -> tuple[str, int]:
+    if rest == "**" and not parts:
+        return ".*", 2
+    if rest.startswith("**/") and not parts:
+        return "(?:/?|.*/)", 3
+    if rest == "**" and parts and parts[-1] == "/":
+        parts.pop()
+        return "/.*", 2
+    if rest.startswith("**/") and parts and parts[-1] == "/":
+        parts.pop()
+        return "(?:/|/.*/)", 3
+    return ".*.*", 2
+
+
+_SIMPLE_TOKENS = {"*": ".*", "?": ".", "/": "/"}
+
+
+def _glob_body(pattern: str) -> str:
+    parts: list[str] = []
+    i = 0
+    while i < len(pattern):
+        rest = pattern[i:]
+        if rest.startswith("**"):
+            fragment, advance = _double_star(parts, rest)
+            parts.append(fragment)
+            i += advance
+            continue
+        ch = pattern[i]
+        if ch in _SIMPLE_TOKENS:
+            parts.append(_SIMPLE_TOKENS[ch])
+        elif ch == "[":
+            fragment, i = _char_class(pattern, i)
+            parts.append(fragment)
+            continue
+        elif ch == "{":
+            fragment, i = _alternates(pattern, i)
+            parts.append(fragment)
+            continue
+        elif ch == "}":
+            raise ValueError(f"unopened brace in glob {pattern!r}")
+        elif ch == "\\":
+            if i + 1 >= len(pattern):
+                raise ValueError(f"trailing backslash in glob {pattern!r}")
+            parts.append(_escape(pattern[i + 1]))
+            i += 2
+            continue
+        else:
+            parts.append(_escape(ch))
+        i += 1
+    return "".join(parts)
+
+
+@functools.cache
+def compile_source_glob(pattern: str) -> re.Pattern[str]:
+    """Compile a Redball `source` glob with globset's default semantics."""
+    if not pattern:
+        raise ValueError("empty source glob")
     try:
-        archive = subprocess.check_output(["git", "archive", "HEAD", "--", *paths])
-        subprocess.run(["tar", "-xf", "-"], input=archive, cwd=work, check=True)
-        subprocess.run(command, cwd=work, check=True)
-    finally:
-        if not keep:
-            shutil.rmtree(work)
+        return re.compile(_glob_body(pattern))
+    except re.error as exc:
+        raise ValueError(f"invalid source glob {pattern!r}: {exc}") from exc
+
+
+def filter_source(paths: list[str], globs: list[str]) -> list[str]:
+    """Select repo-root-relative paths matching any Redball `source` glob."""
+    regexes = [compile_source_glob(g) for g in (globs or ["**"])]
+    return [p for p in paths if any(r.fullmatch(p) for r in regexes)]
+
+
+@functools.cache
+def _foreach_segment_regex(segment: str) -> re.Pattern[str]:
+    body = "".join(".*" if ch == "*" else re.escape(ch) for ch in segment)
+    return re.compile(body)
+
+
+def _segment_match(pattern: str, segment: str) -> bool:
+    return _foreach_segment_regex(pattern).fullmatch(segment) is not None
+
+
+def match_foreach(pattern: str, files: list[str]) -> list[str]:
+    """Match a Redball `foreach` pattern segment-by-segment over commit files."""
+    pattern_segments = pattern.split("/")
+    out = []
+    for path in files:
+        segments = path.split("/")
+        if len(segments) != len(pattern_segments):
+            continue
+        if all(
+            _segment_match(p, s)
+            for p, s in zip(pattern_segments, segments, strict=True)
+        ):
+            out.append(path)
+    return out
+
+
+def resolve_commit(repo: Path, rev: str) -> str:
+    """Resolve a revision to a commit SHA."""
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", f"{rev}^{{commit}}"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise ValueError(f"cannot resolve commit {rev!r}: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def list_tree(repo: Path, sha: str) -> list[TreeEntry]:
+    """List blob/gitlink entries of a commit tree without Git metadata."""
+    raw = subprocess.check_output(["git", "ls-tree", "-rz", sha], cwd=repo)
+    entries: list[TreeEntry] = []
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        meta, path_b = record.split(b"\t", 1)
+        mode, kind, _obj = meta.decode().split(" ")
+        entries.append(TreeEntry(path_b.decode(), mode, kind))
+    return entries
+
+
+def select_source_paths(stage: dict[str, Any], tree: list[TreeEntry]) -> list[str]:
+    """Compute a stage's source pack paths from a commit tree."""
+    inputs = stage.get("inputs", ["source"])
+    if "source" not in inputs:
+        return []
+    globs = stage.get("source") or ["**"]
+    selected = set(filter_source([e.path for e in tree], globs))
+    matched = [e for e in tree if e.path in selected]
+    bad = [e.path for e in matched if e.kind != "blob" or e.mode == "160000"]
+    if bad:
+        joined = ", ".join(bad)
+        raise ValueError(f"source pack refuses non-blob/gitlink entries: {joined}")
+    return [e.path for e in matched]
+
+
+def export_source(repo: Path, sha: str, paths: list[str], dest: Path) -> None:
+    """Extract matched commit paths (and only those) into `dest`."""
+    if not paths:
+        return
+    archive = subprocess.check_output(["git", "archive", sha, "--", *paths], cwd=repo)
+    subprocess.run(["tar", "-xf", "-"], input=archive, cwd=dest, check=True)
+
+
+def resolve_producer(
+    token: str, config: dict[str, Any], group_names: frozenset[str] = frozenset()
+) -> tuple[str, dict[str, Any]]:
+    """Find the first stage producing an output token key."""
+    producers = [
+        (name, stage)
+        for name, stage in config.items()
+        if isinstance(stage, dict)
+        and isinstance(stage.get("outputs"), dict)
+        and token in stage["outputs"]
+    ]
+    if producers:
+        return producers[0]
+    if token in config or token in group_names:
+        raise ValueError(
+            f"unsupported input {token!r} in local rehearsal: "
+            "stage/group inputs are not supported (only 'source' and output tokens)"
+        )
+    raise ValueError(
+        f"unsupported input {token!r} in local rehearsal: no stage outputs this token"
+    )
+
+
+def collect_outputs(work: Path, pattern: str) -> dict[str, tuple[bytes, int]]:
+    """Collect files matching a Redball output glob as path -> (bytes, mode)."""
+    regex = compile_source_glob(pattern)
+    collected: dict[str, tuple[bytes, int]] = {}
+    for path in sorted(work.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        rel = path.relative_to(work).as_posix()
+        if regex.fullmatch(rel):
+            collected[rel] = (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
+    return collected
+
+
+class Rehearser:
+    """Run selected stages in isolated source-pack workspaces for one commit."""
+
+    def __init__(
+        self,
+        config: dict[str, Any],
+        sha: str,
+        repo: Path,
+        tree: list[TreeEntry],
+        *,
+        keep: bool = False,
+    ) -> None:
+        self.config = config
+        self.sha = sha
+        self.repo = repo
+        self.tree = tree
+        self.files = [e.path for e in tree]
+        self.keep = keep
+        self.group_names = frozenset(
+            stage["group"]
+            for stage in config.values()
+            if isinstance(stage, dict) and isinstance(stage.get("group"), str)
+        )
+        self.outputs_cache: dict[str, dict[str, tuple[bytes, int]]] = {}
+        self.active_tokens: list[str] = []
+
+    def stage_paths(self, stage: dict[str, Any]) -> list[str]:
+        """Return source-pack paths for a stage."""
+        return select_source_paths(stage, self.tree)
+
+    def matches_for(self, stage: dict[str, Any]) -> list[str]:
+        """Expand a stage's `foreach` over all commit files, or one unexpanded run."""
+        if "foreach" not in stage:
+            return [""]
+        return match_foreach(stage["foreach"], self.files)
+
+    def _write_artifacts(self, stage: dict[str, Any], dest: Path) -> None:
+        for input_name in stage.get("inputs", ["source"]):
+            if input_name == "source":
+                continue
+            for rel, (data, mode) in self.producer_outputs(input_name).items():
+                target = dest / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                target.chmod(mode)
+
+    def producer_outputs(self, token: str) -> dict[str, tuple[bytes, int]]:
+        """Rehearse a token's producer (cached per invocation) and collect outputs."""
+        if token in self.outputs_cache:
+            return self.outputs_cache[token]
+        if token in self.active_tokens:
+            chain = " -> ".join([*self.active_tokens, token])
+            raise ValueError(f"artifact input cycle in local rehearsal: {chain}")
+        prod_name, prod_stage = resolve_producer(token, self.config, self.group_names)
+        self.active_tokens.append(token)
+        work = Path(tempfile.mkdtemp(prefix="oparroy-producer-"))
+        sys.stdout.write(f"producer {token} ({prod_name}) in {work}\n")
+        sys.stdout.flush()
+        try:
+            self._write_artifacts(prod_stage, work)
+            export_source(self.repo, self.sha, self.stage_paths(prod_stage), work)
+            matches = self.matches_for(prod_stage)
+            if not matches:
+                raise ValueError(f"producer {prod_name!r} foreach matched no files")
+            for match in matches:
+                command = prod_stage.get("command", match).replace("{}", match)
+                subprocess.run(["bash", "-c", command], cwd=work, check=True)
+            glob = prod_stage["outputs"][token]
+            if not isinstance(glob, str):
+                raise TypeError(f"output token {token!r} glob must be a string")
+            result = collect_outputs(work, glob)
+            self.outputs_cache[token] = result
+            return result
+        finally:
+            self.active_tokens.pop()
+            if self.keep:
+                sys.stdout.write(f"kept producer workspace {token}: {work}\n")
+                sys.stdout.flush()
+            else:
+                shutil.rmtree(work, ignore_errors=True)
+
+    def run_consumer(self, stage: dict[str, Any], command: list[str]) -> None:
+        """Run one consumer instance with artifacts then source overlay."""
+        work = Path(tempfile.mkdtemp(prefix="oparroy-"))
+        sys.stdout.write(f"{work} {shlex.join(command)}\n")
+        sys.stdout.flush()
+        try:
+            self._write_artifacts(stage, work)
+            export_source(self.repo, self.sha, self.stage_paths(stage), work)
+            subprocess.run(command, cwd=work, check=True)
+        finally:
+            if self.keep:
+                sys.stdout.write(f"kept workspace: {work}\n")
+                sys.stdout.flush()
+            else:
+                shutil.rmtree(work, ignore_errors=True)
+
+    def run_selected(
+        self,
+        stages: list[tuple[str, dict[str, Any]]],
+        *,
+        bench: str | None = None,
+        override: list[str] | None = None,
+    ) -> bool:
+        """Run all selected consumer instances and report whether any ran."""
+        ran = False
+        for name, stage in stages:
+            matches = self.matches_for(stage)
+            if not matches:
+                sys.stderr.write(
+                    f"check-sparse: foreach {stage['foreach']!r} "
+                    f"matched 0 files for {name}\n"
+                )
+            for match in matches:
+                if bench and bench != f"{Path(match).parent.name}-{Path(match).stem}":
+                    continue
+                command = (
+                    [arg.replace("{}", match) for arg in override]
+                    if override
+                    else ["bash", "-c", stage["command"].replace("{}", match)]
+                )
+                self.run_consumer(stage, command)
+                ran = True
+        return ran
 
 
 def arguments() -> tuple[
     argparse.ArgumentParser, argparse.Namespace, str | None, list[str]
 ]:
-    """Parse the gate, optional bench and command override."""
+    """Parse the commit, listing flags, gate, optional bench and override."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true", dest="listing")
     parser.add_argument("--keep", action="store_true")
+    parser.add_argument(
+        "--commit",
+        default="HEAD",
+        help=(
+            "commit/rev to export (default HEAD); redball.toml comes from working tree"
+        ),
+    )
     parser.add_argument("gate")
     parser.add_argument("bench", nargs="?")
     argv = sys.argv[1:]
@@ -49,53 +422,38 @@ def arguments() -> tuple[
 
 
 def main() -> None:
-    """Rehearse all selected stages."""
+    """Rehearse all selected stages and fail loudly if nothing ran."""
     parser, args, bench, rest = arguments()
-    config = tomllib.loads((ROOT / "redball.toml").read_text())
+    repo = ROOT
+    config = tomllib.loads((repo / "redball.toml").read_text())
     stages = [
-        stage
+        (name, stage)
         for name, stage in config.items()
-        if "command" in stage
+        if isinstance(stage, dict)
+        and "command" in stage
         and (name == args.gate or (args.gate == "sim" and name.startswith("sim-")))
     ]
     if not stages:
         parser.error(f"unknown gate '{args.gate}'")
     if args.listing:
         for pattern in dict.fromkeys(
-            p for stage in stages for p in stage.get("source", ["**"])
+            p for _, stage in stages for p in (stage.get("source") or ["**"])
         ):
             sys.stdout.write(pattern + "\n")
         return
 
-    os.chdir(ROOT)
-    files = (
-        subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", "HEAD"])
-        .decode()
-        .split("\0")[:-1]
-    )
-    ran = False
-    for stage in stages:
-        paths = [
-            f
-            for f in files
-            if any(fnmatch.fnmatchcase(f, p) for p in stage.get("source", ["**"]))
-        ]
-        matches = (
-            fnmatch.filter(paths, stage["foreach"]) if "foreach" in stage else [""]
-        )
-        if not paths or not matches:
-            parser.error(f"empty source or foreach for {stage['command']}")
-        for match in matches:
-            if bench and bench != f"{Path(match).parent.name}-{Path(match).stem}":
-                continue
-            command = rest or [
-                match if word == "{}" else word
-                for word in shlex.split(stage["command"])
-            ]
-            rehearse(paths, command, keep=args.keep)
-            ran = True
-    if not ran:
-        parser.error(f"unknown bench '{bench}'")
+    try:
+        sha = resolve_commit(repo, args.commit)
+        rehearser = Rehearser(config, sha, repo, list_tree(repo, sha), keep=args.keep)
+        ran = rehearser.run_selected(stages, bench=bench, override=rest)
+        if not ran:
+            detail = f"bench '{bench}' matched nothing" if bench else "0 instances"
+            parser.error(f"nothing ran for gate '{args.gate}' ({detail} at {sha[:12]})")
+    except (ValueError, TypeError) as exc:
+        parser.error(str(exc))
+    except subprocess.CalledProcessError as exc:
+        sys.stderr.write(f"check-sparse: rehearsal command failed: {exc}\n")
+        sys.exit(exc.returncode or 1)
 
 
 if __name__ == "__main__":
