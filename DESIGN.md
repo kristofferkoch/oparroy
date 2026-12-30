@@ -1840,13 +1840,22 @@ unknown, malformed and oversized messages return 0xff alone. Drain through
 the delimiter before replying. TinyUSB's application class callbacks own
 the boundaries so queued bytes cannot suppress a ZLP.
 
+SCAN (0x03) shifts a [disarmed diagnostic](docs/ci-bringup.md#disarmed-scan)
+without a COMMIT pulse. Send 13 bytes after the type, earliest clock
+first, bit zero first within each byte. Keep clocks 0–15 and 98 zero.
+The 28-byte reply contains 0x03, two 13-byte SDI captures in the same
+order and one comparison byte. It is 1 if the second capture equals
+the transmitted word and 0 otherwise. A mismatch still returns both
+captures. Reject bad length, nonzero reserved bits and failed pin
+guards with 0xff. SCAN never grants permission to start tiles.
+
 Use EP0 for discovery and recovery even during a partial bulk transfer.
 Both use vendor device IN (0xc0), index zero and a 64-byte read. Each
 reply starts with ASCII `OPARROY`, protocol version 0x02 and a bitmap of
 up to 32 bytes. Bulk request type `n` sets bit `n % 8` in bitmap byte
 `n / 8`, counting from bit zero (LSB) of byte zero. Omit trailing zero
 bytes. The transfer length delimits the bitmap and absent bits are clear.
-GET_INFO and ECHO give one byte `0x06`. Reserve 0xff for error replies.
+GET_INFO, ECHO and SCAN give one byte `0x0e`. Reserve 0xff for error replies.
 
 - DISCOVER (request 0, value 0) has no side effects. Check the magic and
   version before sending bulk commands or RESET.

@@ -9,7 +9,7 @@ pico_sdk_init()
 
 # Source packs have no .git. Identify the smoke image by its inputs.
 set(inputs CMakeLists.txt rp2040/main.cpp rp2040/tusb_config.h usb.hpp
-    pins.hpp x035_program.hpp ../lib/array.hpp ../lib/span.hpp)
+    pins.hpp scan.hpp x035_scan.hpp x035_program.hpp ../lib/array.hpp ../lib/span.hpp)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${inputs})
 set(identity "${PICO_BOARD}-${PICO_SDK_VERSION_STRING}-${CMAKE_CXX_COMPILER_VERSION}")
 foreach(input IN LISTS inputs)
