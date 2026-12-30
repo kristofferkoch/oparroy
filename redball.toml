@@ -20,6 +20,8 @@ source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.tom
 command = "nix develop -c scripts/ci pytest"
 labels  = "nix"
 source  = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "circuits/**", "scripts/**", "firmware/**", "boards/**", "docs/t0-layout.md", "docs/t0-*.svg", "datasheets/**"]
+[pytest.outputs]
+pytest-report = "build/pytest-results.xml"
 
 [hooks]
 command = "nix develop -c scripts/ci hooks"
