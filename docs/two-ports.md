@@ -203,6 +203,58 @@ CRC, drift and rearm before selecting a streaming implementation.
 A lost character invalidates the continuous input assumption. Abort,
 discard pending output and reacquire at a fresh mark.
 
+## Packed branch deadlines
+
+For an aligned steady-state train, charge the established 3 µs
+receive-to-output allowance per character. Treat this as a required
+implementation bound covering decode and encode, streamed CRC updates,
+cached slot insertion and contention with the opposite direction and
+DMA. It is about 144 core cycles at nominal 48 MHz. Neither the
+allowance nor the contention has been measured.
+
+Forward command symbols with their end-to-end CRC intact. The endpoint
+starts telemetry after receiving sync, using the previous validated
+sequence and cached samples. On the return stream, a relay decodes
+whole bytes, replaces its own four-byte slot and streams the outgoing
+CRC. Conservatively wait for the incoming bytes even at the replaced
+slot. Hold every symbol containing a CRC bit until the incoming trailer
+has passed its checks. If a child frame is invalid, suppress the trailer
+and expire the incomplete return. Otherwise a relay could turn damage
+from downstream into a valid new checksum.
+
+For output symbol index I, let J be the index of the last incoming
+character it needs, with sync at index zero. A relay cannot launch
+earlier than the maximum of (J + 1) × RX character time minus
+I × TX character time over the whole train, plus the service allowance.
+This prefill covers the tail without inserting filler inside the
+packet. The [host model](../tests/test_two_ports.py) propagates the
+largest launch delay at each possible output rate. The delay is a
+maximum of linear functions of the individual wire times. With one
+additional TX character charged per relay for grid alignment, it
+suffices to test the fast and slow corners on every wire.
+
+| Branch depth | Nominal command µs | Nominal return µs | Envelope command µs | Envelope return µs |
+| -----------: | -----------------: | ----------------: | ------------------: | -----------------: |
+|            2 |                243 |               319 |             264.000 |            380.320 |
+|            4 |                369 |               571 |             440.700 |            717.360 |
+|            6 |                505 |               833 |             645.836 |           1083.654 |
+|            8 |                641 |              1095 |             868.968 |           1467.944 |
+
+Nominal assumes 1 Mbaud and zero grid wait. Envelope uses the
+independent wire bounds above and includes grid wait. Each entry
+measures through the last stop bit from that branch's launch.
+For a healthy 4+4 split, each branch can finish the command within
+625 µs in this screen, but the envelope extends early telemetry
+beyond that period. A degraded 2+6 split also exceeds 625 µs for
+the longer branch's command. The depth-eight envelope exceeds the
+illustrative 1,250 µs receive window even for early telemetry.
+These are separate from validated acknowledgements and sustained
+throughput. The screen excludes acquisition, rearming, cable transit,
+destination checks after arrival and latch jitter.
+
+Reproduce with
+`uv run pytest -q tests/test_two_ports.py -k 'streamed_return'`.
+
 ## Timing screen
 
 Use the [existing 625 µs update and 160 µs skew reference](../DESIGN.md#2-physical-layer).
