@@ -62,10 +62,11 @@ labels  = "nix"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/cable-reach/**"]
 
 [sim-measurement-tile]
-command = "nix develop -c scripts/ci sim {}"
-foreach = "circuits/measurement-tile/tb_*.cir"
-labels  = "nix"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/measurement-tile/**"]
+command      = "nix develop -c scripts/ci sim {}"
+foreach      = "circuits/measurement-tile/tb_*.cir"
+labels       = "nix"
+reproducible = true
+source       = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/measurement-tile/**"]
 
 [sim-phy-segment]
 command = "nix develop -c scripts/ci sim {}"
