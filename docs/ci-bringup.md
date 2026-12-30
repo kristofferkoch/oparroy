@@ -134,6 +134,32 @@ On the CI board verify flash compatibility and power limits first.
    no unintended shunts, drive overlap or rail collapse. Do not infer
    cleared latch contents from disabled outputs.
 
+## Disarmed scan
+
+Run `uv run python scripts/supervisor_smoke.py --scan` with external
+pull-ups on GPIO22 and raw COMMIT. Keep the debug wires floating and
+the programming request low. The [diagnostic](../firmware/supervisor/scan.hpp)
+drives only SDO and SRCLK. It shifts the same tagged word twice and
+flushes zeros for 104 more clocks before releasing the pins. It samples
+SDI before each rising edge. The software waits two timer ticks per
+half period to allow for timer phase. Check at least 1 µs between
+rising edges on the bench. A failed pin check stops the scan, releases
+the pins and discards the partial capture. Repeat the full startup
+preflush before enabling outputs.
+
+The [guard](x035-clear.md#pins-and-guard-logic) holds the 165s in
+parallel load while GPIO22 is high. Expect raw levels and a mismatch
+on a protected board. Even a matching word cannot establish latch or
+power state. Use `--expect-scan-echo` only on a fixture that emulates
+a 104-clock delay under clear. The first pass can contain old data.
+
+Run `meson test -C build/host supervisor-usb supervisor-scan-pads` to
+exercise the [serial model](../firmware/supervisor/test_usb.cpp).
+It also models enabled transactions with a separate COMMIT after each
+verified pair. The first pass of N+2 returns the earliest settled
+response to N. Capturing too soon at N+1 costs another transaction.
+The settling time in the test is synthetic.
+
 ## Scan without faults
 
 1. Use the generated [104-bit frame](scan-plane.md#x035-centre-band).

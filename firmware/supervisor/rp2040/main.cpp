@@ -5,6 +5,7 @@
 #include "hardware/gpio.h"
 #include "hardware/watchdog.h"
 #include "pico/bootrom.h"
+#include "pico/time.h"
 #include "pico/unique_id.h"
 #include "tusb.h"
 
@@ -39,7 +40,7 @@ lib::Array<uint8_t, supervisor::packet_size> packet{};
 
 void disarm() {
     // External pull-ups release OE, idle COMMIT and deselect the ADC.
-    // Never enable the scan clock, ring, taps, PWM or debug drivers.
+    // Only an explicit diagnostic may take SRCLK and SDO.
     gpio_init(x035_program::request);
     gpio_put(x035_program::request, false);
     gpio_set_dir(x035_program::request, GPIO_OUT);
@@ -52,6 +53,41 @@ void disarm() {
         }
     }
 }
+
+struct ScanPins {
+    static bool safe() {
+        return !gpio_get_dir(pins::oe_n.bit) && gpio_get(pins::oe_n.bit) &&
+               gpio_get(pins::commit.bit) && !gpio_get(x035_program::request) &&
+               !gpio_get_dir(x035_program::clock) && !gpio_get_dir(x035_program::data);
+    }
+
+    static void acquire() {
+        gpio_set_slew_rate(pins::srclk.bit, GPIO_SLEW_RATE_SLOW);
+        gpio_set_slew_rate(pins::sdo.bit, GPIO_SLEW_RATE_SLOW);
+        gpio_put(pins::srclk.bit, false);
+        gpio_put(pins::sdo.bit, false);
+        gpio_set_dir(pins::sdo.bit, GPIO_OUT);
+        gpio_set_dir(pins::srclk.bit, GPIO_OUT);
+    }
+
+    static void data(bool level) {
+        gpio_put(pins::sdo.bit, level);
+    }
+    static bool sample() {
+        return gpio_get(pins::sdi.bit);
+    }
+    static void clock(bool level) {
+        gpio_put(pins::srclk.bit, level);
+    }
+    static void wait_half_period() {
+        // Allow one tick for the unknown phase of the microsecond timer.
+        busy_wait_us_32(2);
+    }
+    static void release() {
+        gpio_set_dir(pins::srclk.bit, GPIO_IN);
+        gpio_set_dir(pins::sdo.bit, GPIO_IN);
+    }
+};
 
 bool receive() {
     return usbd_edpt_xfer(0, out, packet.data(), packet.size());
@@ -76,9 +112,10 @@ bool complete(uint8_t port, uint8_t endpoint, xfer_result_t result, uint32_t cou
     if (result != XFER_RESULT_SUCCESS) {
         return false; // Leave bulk stopped until reset. EP0 stays available.
     }
-    const auto action =
-        endpoint == out ? exchange.receive({packet.data(), count}, {BUILD_ID, sizeof(BUILD_ID) - 1})
-                        : exchange.sent(count);
+    ScanPins scan;
+    const auto action = endpoint == out ? exchange.receive({packet.data(), count},
+                                                           {BUILD_ID, sizeof(BUILD_ID) - 1}, scan)
+                                        : exchange.sent(count);
     switch (action) {
     case supervisor::Action::Receive:
         return receive();
