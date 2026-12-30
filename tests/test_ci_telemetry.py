@@ -403,3 +403,15 @@ def test_firmware_group_closes_and_stops_on_failure(
 def test_redball_toml_declares_pytest_report_output() -> None:
     config = tomllib.loads((REPO / "redball.toml").read_text())
     assert config["pytest"]["outputs"]["pytest-report"] == "build/pytest-results.xml"
+
+
+def test_sim_measurement_tile_pilot_is_pass_fail_reproducible_only() -> None:
+    config = tomllib.loads((REPO / "redball.toml").read_text())
+    pilot = config["sim-measurement-tile"]
+    assert pilot["reproducible"] is True
+    assert pilot["labels"] == "nix"
+    assert "outputs" not in pilot
+    # Other sim families are not opted into cross-node verification.
+    for name, stage in config.items():
+        if name.startswith("sim-") and name != "sim-measurement-tile":
+            assert not stage.get("reproducible", False)
