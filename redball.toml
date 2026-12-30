@@ -22,7 +22,7 @@ source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.tom
 command = "nix develop -c scripts/ci pytest"
 labels  = "nix"
 inputs  = ["source"]
-source  = ["redball.toml", "scripts/ci", "flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "circuits/**", "scripts/sim-run", "scripts/check-sparse", "scripts/with-firmware", "firmware/node/pins.hpp", "firmware/supervisor/pins.hpp", "firmware/supervisor/x035_scan.hpp", "firmware/supervisor/x035_program.hpp", "firmware/supervisor/pins.py", "boards/lib/**", "boards/node/**", "boards/ci/**", "docs/t0-layout.md", "docs/t0-*.svg", "datasheets/**"]
+source  = ["redball.toml", "scripts/ci", "flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "circuits/**", "scripts/sim-run", "scripts/check-sparse", "scripts/with-firmware", "firmware/node/pins.hpp", "firmware/supervisor/pins.hpp", "firmware/supervisor/x035_scan.hpp", "firmware/supervisor/x035_program.hpp", "firmware/supervisor/pins.py", "firmware/x035/check_image.py", "boards/lib/**", "boards/node/**", "boards/ci/**", "docs/t0-layout.md", "docs/t0-*.svg", "datasheets/**"]
 
 [hooks]
 command = "nix develop -c scripts/ci hooks"

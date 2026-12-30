@@ -21,6 +21,7 @@ _MASK = 0x30047073  # csrci mstatus, 8
 _FENCE_I = 0x0000100F
 _SEED = 0x13579BDF
 _STATIC_BYTES = (1 + 1 + 7) * _WORD  # seed, status and seven probe words
+_LOAD_SEGMENTS = 2
 
 
 def _check_elf(report: str) -> dict[str, int]:
@@ -45,21 +46,28 @@ def _check_elf(report: str) -> dict[str, int]:
 
 def _check_loads(report: str, elf: bytes, image: bytes, load: int) -> None:
     """Check both ELF segments against the raw flash bytes, including data."""
-    text, data = [
+    segments = [
         tuple(int(field, 16) for field in row.split()[1:6])
         for row in report.splitlines()
         if row.lstrip().startswith("LOAD ")
     ]
+    if len(segments) != _LOAD_SEGMENTS:
+        raise ValueError("expected text and data load segments")
+    text, data = segments
     if text[1:] != (0, 0, load, load) or data[1:] != (_RAM, load, _WORD, _STATIC_BYTES):
         raise ValueError("unexpected smoke image load ranges")
     for offset, _, start, size, _ in (text, data):
+        if offset + size > len(elf) or start + size > len(image):
+            raise ValueError("load segment extends beyond artifact")
         if elf[offset : offset + size] != image[start : start + size]:
             raise ValueError("ELF and binary disagree")
 
 
 def _check_entry(image: bytes, symbols: dict[str, int]) -> None:
     """Check both documented power-up entry paths."""
-    if len(image) > _FLASH or symbols["x035_reset"] != _WORD or symbols["x035_entry"]:
+    if len(image) < 3 * _WORD or len(image) > _FLASH:
+        raise ValueError("unexpected user flash image size")
+    if symbols["x035_reset"] != _WORD or symbols["x035_entry"]:
         raise ValueError("unexpected user flash layout")
     if struct.unpack_from("<I", image)[0] != _RESET:
         raise ValueError("first instruction must jump to reset")
@@ -72,7 +80,9 @@ def _check_image(image: bytes, symbols: dict[str, int]) -> None:
     _check_entry(image, symbols)
     base = symbols["x035_vectors"]
     trap = symbols["x035_trap"]
-    if base % 256 or not 0 < trap < base or not 0 < symbols["x035_smoke"] < base:
+    if base % 256 or base + 55 * _WORD + _WORD > len(image):
+        raise ValueError("truncated vector table or initialized data")
+    if not 0 < trap < base or not 0 < symbols["x035_smoke"] < base:
         raise ValueError("unexpected code or vector address")
     entry, *handlers = struct.unpack_from("<55I", image, base)
     if entry != symbols["x035_entry"]:
