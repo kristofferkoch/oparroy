@@ -249,7 +249,9 @@ def check_population(path: Path) -> None:
         for t in board.GetTracks()
         if out in (t.GetStart(), t.GetEnd()) and t.GetStart().y == t.GetEnd().y
     )
-    board.Remove(trace)
+    # RemoveNative avoids Remove's thisown=1 capsule drain:
+    # https://github.com/swig/swig/issues/3600
+    board.RemoveNative(trace)
     assert any(
         f"force land does not reach {refs['Xswitch6']}.5" in issue
         for issue in measurement.measurement_issues(board, refs)

@@ -628,7 +628,9 @@ def _routing_group(board: pcbnew.BOARD) -> tuple[pcbnew.PCB_GROUP, list[pcbnew.Z
         (g for g in board.Groups() if g.GetName() == _ROUTING_GROUP_NAME), None
     )
     if group is not None:
-        board.Remove(group)
+        # Detach without Remove setting thisown=1 on borrowed group wrappers:
+        # https://github.com/swig/swig/issues/3600
+        board.RemoveNative(group)
     zones = list(board.Zones())
     group = pcbnew.PCB_GROUP(board)
     group.SetName(_ROUTING_GROUP_NAME)
@@ -2107,10 +2109,12 @@ def _strip_critical_routes(board_path: Path, stripped: Path) -> bool:
     if group is None:
         return False
     items = list(group.GetItems())
-    board.Remove(group)
+    # RemoveNative detaches without Remove's thisown=1 capsule drain:
+    # https://github.com/swig/swig/issues/3600
+    board.RemoveNative(group)
     for item in items:
         if isinstance(item, pcbnew.PCB_TRACK):
-            board.Remove(item)
+            board.RemoveNative(item)
     pcbnew.SaveBoard(str(stripped), board)
     return True
 

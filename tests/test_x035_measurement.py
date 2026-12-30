@@ -29,7 +29,9 @@ def test_kelvin_pickup_requires_intact_copper(tmp_path: Path) -> None:
     (trace,) = (
         item for item in board.GetTracks() if pickup in (item.GetStart(), item.GetEnd())
     )
-    board.Remove(trace)
+    # RemoveNative avoids Remove's thisown=1 capsule drain:
+    # https://github.com/swig/swig/issues/3600
+    board.RemoveNative(trace)
     shunt = refs["T6/FI1/RSH"]
     assert any(
         f"{shunt}.1 needs an isolated pickup" in issue

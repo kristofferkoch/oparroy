@@ -38,7 +38,9 @@ def test_scan_and_flash_copper(tmp_path: Path) -> None:
     (trace,) = (
         track for track in board.GetTracks() if track.GetStart() == power.GetPosition()
     )
-    board.Remove(trace)
+    # RemoveNative avoids Remove's thisown=1 capsule drain:
+    # https://github.com/swig/swig/issues/3600
+    board.RemoveNative(trace)
     broken = tmp_path / "broken.kicad_pcb"
     assert pcbnew.SaveBoard(str(broken), board, aSkipSettings=True)
     issues = bypass.review(broken)["issues"]

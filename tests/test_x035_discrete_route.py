@@ -68,7 +68,9 @@ def test_routed_discrete(tmp_path: Path) -> None:
         for t in pcb.GetTracks()
         if t.GetNetname() == "CABLE_A" and t.GetLength() > pcbnew.FromMM(5)
     )
-    pcb.Remove(feed)
+    # RemoveNative avoids Remove's thisown=1 capsule drain:
+    # https://github.com/swig/swig/issues/3600
+    pcb.RemoveNative(feed)
     assert any("CABLE_A" in issue for issue in copper.ac_cable_issues(pcb, refs))
 
 

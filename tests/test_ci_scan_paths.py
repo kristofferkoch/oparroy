@@ -112,7 +112,9 @@ def test_reads_real_sdi_pin_roles_and_track_from_board(
     mapping = json.loads((directory / "placement-map.json").read_text())
     for item in list(board.GetTracks()):
         if item.GetNetname() == "sdi":
-            board.Remove(item)
+            # RemoveNative avoids Remove's thisown=1 capsule drain:
+            # https://github.com/swig/swig/issues/3600
+            board.RemoveNative(item)
     pads = [p for p in board.GetPads() if p.GetNetname() == "sdi"]
     start, end = (p.GetPosition() for p in pads)
     track = pcbnew.PCB_TRACK(board)

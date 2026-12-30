@@ -479,7 +479,9 @@ def test_rotated_flash_courtyard(*, missing_courtyard: bool) -> None:
     if missing_courtyard:
         for item in list(strap.GraphicalItems()):
             if item.GetLayer() == pcbnew.F_CrtYd:
-                strap.Remove(item)
+                # RemoveNative avoids Remove's thisown=1 capsule drain:
+                # https://github.com/swig/swig/issues/3600
+                strap.RemoveNative(item)
         assert not strap.GetCourtyard(pcbnew.F_CrtYd).OutlineCount()
 
     # The strap sits in an empty corner of the rotated flash bounding box.
