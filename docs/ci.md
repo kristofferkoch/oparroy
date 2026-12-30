@@ -79,6 +79,14 @@ changes to output declarations invalidate cached results.
 - `lint`, `laws` and `sim-measurement-tile` declare no outputs. Redball
   compares pass/fail only for these stages.
 
+At startup, [the pytest gate](../scripts/ci) caps xdist's `-n auto` at
+one worker per 6 GiB after reserving 2 GiB for the controller and other
+processes. The [budget calculation](../scripts/pytest_workers.py) uses
+the smaller of Linux `MemAvailable` and the remaining space under each
+visible cgroup v2 `memory.max`. It logs the cap and falls back to one
+worker if the budget is unknown or too small. Concurrent jobs can see
+the same free memory. Give each job its own cgroup limit on shared hosts.
+
 `pytest` writes `build/pytest-results.xml` and uploads it as the
 `pytest-report` JUnit XML artifact on both pass and fail. It reports
 `pytest_tests`, `pytest_failures`, `pytest_errors` and `pytest_skipped`
