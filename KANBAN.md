@@ -73,13 +73,10 @@ graph TD
     T82 --> T22b
     T15 --> T22b
     T41 --> T22b
-    T90[T90 Tile startup] --> T12
-    T90 --> T91[T91 Two link endpoints]
-    T91 --> T72
+    T91[T91 Two link endpoints] --> T72
     T91 --> T92[T92 Timed faults]
     T92 --> T82
-    T90 --> T93[T93 X035 programmer]
-    T93 --> T81
+    T93[T93 X035 programmer] --> T81
     T87[T87 Two-Pico supervisor rig] --> T12
     T72 --> T41[T41 Tile power measurements]
     T93 --> T41
@@ -126,17 +123,10 @@ V003 board.
   time between blocks and compare with a continuous receive path.
   Check the timer handoff and UART error retention on silicon.
   **Blocked by:** — · **Unblocks:** T72
-- **T90 — Start tiles under explicit power permission.** Connect the
-  [startup controller](docs/x035-operating.md#supervisor-startup) to USB
-  permission, a timer and the [scan transport](firmware/supervisor/scan.hpp).
-  Verify storage clear at the first
-  gated edge and two-pass echo before deliberate COMMIT. Test permission
-  loss, safe shutdown and fault latching. Keep debug disarmed.
-  **Blocked by:** — · **Unblocks:** T12, T91, T93
 - **T91 — Exchange and timestamp frames on both supervisor ports.**
   Allocate PIO, DMA and buffers, expose independent endpoints over USB
   and report capture overflow. Verify simultaneous traffic and timestamp
-  ordering with digital peers. **Blocked by:** T90 · **Unblocks:** T72, T92
+  ordering with digital peers. **Blocked by:** — · **Unblocks:** T72, T92
 - **T92 — Execute bounded fault experiments.** Validate a host-supplied
   operation list before running it locally. Schedule link and tile faults,
   capture effects, enforce interlocks and test abort and timeout recovery.
@@ -145,7 +135,7 @@ V003 board.
   Use the [debug pair](docs/ci-program.md#programmer-wiring) and generated
   selectors. Verify exclusive ownership, readback and disconnect on failure.
   Float data and clock when disarmed. Keep one-wire SWIO in the V003
-  comparison only. **Blocked by:** T90 · **Unblocks:** T81, T41
+  comparison only. **Blocked by:** — · **Unblocks:** T81, T41
 
 ### Shared CI and DSL work
 
@@ -446,7 +436,7 @@ Reapply every release check to the X035 capture before selecting a layout.
 - **T12 — `test-hw` harness.** Script local runs against the supervisor.
   Check command sequencing, timeouts, traces and safe shutdown against
   the T87 Pico G simulated chain before enabling tile power.
-  **Blocked by:** T90, T87 · **Unblocks:** T81, T88
+  **Blocked by:** T87 · **Unblocks:** T81, T88
 - **T88 — Run the supervisor test rig under Redball.** *Shape:
   implementation.* Add `redball.toml` stages on a single USB-node
   executor tagged `pico-hil` (its one-stage-at-a-time work loop

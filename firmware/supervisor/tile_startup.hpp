@@ -13,7 +13,7 @@ namespace supervisor {
 // GPIO22 high clears the 594 storage registers. The shift registers
 // remain clockable. Keep prog_request low and debug pins high impedance
 // through both guards. The bus must latch transient USB and pin faults.
-enum class StartupStatus : uint8_t { Waiting, Starting, Running, Fault };
+enum class StartupStatus : uint8_t { Waiting, Starting, Running, Fault, Stopping, Stopped };
 
 class TileStartup {
 public:
@@ -24,7 +24,45 @@ public:
     TileStartup(const TileStartup&) = delete;
     TileStartup& operator=(const TileStartup&) = delete;
 
+    [[nodiscard]] StartupStatus state() const {
+        return status;
+    }
+
+    template <typename Bus> void revoke(Bus& bus) {
+        if (status != StartupStatus::Waiting && status != StartupStatus::Stopped) {
+            stop(bus);
+        }
+    }
+
+    // A planned stop retains USB permission through the final verified cut.
+    // Faults always take the immediate clear path instead.
+    template <typename Bus> void shutdown(Bus& bus) {
+        if (status != StartupStatus::Starting && status != StartupStatus::Running) {
+            return;
+        }
+        if (!ready(bus)) {
+            stop(bus);
+            return;
+        }
+        if (next == 0) {
+            finish_shutdown(bus);
+            return;
+        }
+        bus.disarm_debug();
+        bus.drain_pots();
+        frame[x035_scan::tx::t0_ka_cut] = true;
+        if (!verify(bus) || !pulse(bus)) {
+            stop(bus);
+            return;
+        }
+        last_edge_us = bus.now_us();
+        status = StartupStatus::Stopping;
+    }
+
     template <typename Bus> [[nodiscard]] StartupStatus poll(Bus& bus) {
+        if (status == StartupStatus::Stopped) {
+            return status;
+        }
         if (status == StartupStatus::Waiting) {
             return prepare(bus);
         }
@@ -33,6 +71,9 @@ public:
         }
         if (status == StartupStatus::Running) {
             return status;
+        }
+        if (status == StartupStatus::Stopping) {
+            return drain(bus);
         }
         if (phase != Phase::Power) {
             return advance_reset(bus);
@@ -66,6 +107,29 @@ private:
     uint32_t last_edge_us{};
     unsigned next{};
     StartupStatus status{StartupStatus::Waiting};
+
+    template <typename Bus> StartupStatus finish_shutdown(Bus& bus) {
+        bus.disarm_debug();
+        bus.disable_outputs();
+        status = bus.outputs_enabled() || !bus.debug_safe() || !bus.usb_authorized()
+                     ? StartupStatus::Fault
+                     : StartupStatus::Stopped;
+        return status;
+    }
+
+    template <typename Bus> StartupStatus drain(Bus& bus) {
+        // docs/x035-switch.md#pot-override and docs/x035-usb.md#watchdog-discharge.
+        if (bus.now_us() - last_edge_us < 6001U) {
+            return status;
+        }
+        for (auto bit : power_bits) {
+            frame[bit] = false;
+        }
+        if (!verify(bus) || !pulse(bus)) {
+            return stop(bus);
+        }
+        return finish_shutdown(bus);
+    }
 
     template <typename Bus> [[nodiscard]] bool ready(const Bus& bus) const {
         return bus.usb_authorized() && bus.debug_safe() && bus.commit_high() &&

@@ -74,10 +74,51 @@ all eight commands latched. Verify rail voltage before attaching debug
 or stimulus. Follow the [cut sequence](x035-usb.md#sources-during-a-cut)
 for planned shutdown.
 
-The host test drives this firmware against a serial register model.
-The [supervisor application](ci-bringup.md#supervisor-recovery) still
-needs a USB permission source, timer and physical scan transport. Confirm
-GPIO22, storage clear, gated COMMIT and the eight ON edges on the bench.
+## USB power commands
+
+The [supervisor build](ci-bringup.md#supervisor-recovery) produces two
+images with distinct build IDs. Keep `supervisor.uf2` for 100 mA smoke
+tests. Use `supervisor-tps22919.uf2` only with the protected active-high
+board or its simulated fixture. Confirm GPIO22, delayed storage clear,
+gated COMMIT and all eight ON edges on the bench. Qualify the individual
+tiles and the [attended limits](#attended-prototype-decision) before
+authorizing the whole array.
+
+Supply the intended supervisor serial number. Check the configured source
+and current monitor before granting permission. The host's explicit
+[START request](../DESIGN.md#supervisor-usb-protocol) asserts that the
+source permits 500 mA. Firmware checks USB state and the declared budget.
+It cannot measure available current, supply voltage or tile power.
+
+```sh
+uv run python scripts/supervisor_smoke.py --serial "$SERIAL" --power status
+uv run python scripts/supervisor_smoke.py --serial "$SERIAL" --power start --allow-500ma
+uv run python scripts/supervisor_smoke.py --serial "$SERIAL" --power stop
+```
+
+Closing the client leaves the current command in effect. After a host
+timeout check the actual rails and query STATUS before taking any action.
+Do not retry START automatically. Only the polling loop advances power
+steps. Each transition uses the RP2040 timer and checks both shift passes.
+The first gated edge under storage clear precedes the deliberate pulses.
+The USB event hook releases GPIO22 on suspend, unplug or bus reset.
+A failed transfer or sampled pin or echo fault also aborts active power
+control. The supervisor keeps debug disarmed. A fault or completed stop
+requires a fresh supervisor boot before another start.
+
+For STOP before T0 starts, release OE immediately. Otherwise drive all
+four PWM sources low, leave the local wipers selected, keep the current
+tiles powered and latch T0 KA_CUT with WD_DEFEAT low. Wait at least
+[6 ms](x035-switch.md#pot-override) for the filters and
+[watchdog](x035-usb.md#watchdog-discharge), then verify and latch
+all power bits low with KA_CUT still high. Release OE after the cut.
+Check the physical release and last pump edge on the bench. Emergency
+loss of permission skips the drain. Do not use RESET for planned cuts.
+
+Run `meson test -C build/host supervisor-scan-pads supervisor-usb`
+for simulated ramp, echo, permission loss and shutdown checks. The
+model assumes a clear delay. Scope actual clear timing and check
+transient pin faults, current and discharge separately.
 
 ## Reproduction
 

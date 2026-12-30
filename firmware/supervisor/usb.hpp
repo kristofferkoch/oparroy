@@ -3,6 +3,7 @@
 #include "../lib/array.hpp"
 #include "../lib/span.hpp"
 #include "scan.hpp"
+#include "tile_startup.hpp"
 
 #include <cstdint>
 
@@ -10,7 +11,15 @@ namespace supervisor {
 inline constexpr unsigned packet_size = 64;
 inline constexpr unsigned message_limit = 1024;
 
-enum class Type : uint8_t { Info = 1, Echo = 2, Scan = 3, Error = 255 };
+enum class Type : uint8_t {
+    Info = 1,
+    Echo = 2,
+    Scan = 3,
+    Start = 4,
+    Status = 5,
+    Stop = 6,
+    Error = 255
+};
 enum class Action : uint8_t { Receive, Reply, Terminate };
 
 // Type n occupies bit n % 8 of bitmap byte n / 8. Omit high zero bytes.
@@ -35,7 +44,12 @@ template <uint8_t... Commands> consteval auto capability_reply() {
 inline constexpr auto capabilities =
     capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo),
                      static_cast<uint8_t>(Type::Scan)>();
-static_assert(capabilities.size() <= packet_size);
+inline constexpr auto power_capabilities =
+    capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo),
+                     static_cast<uint8_t>(Type::Scan), static_cast<uint8_t>(Type::Start),
+                     static_cast<uint8_t>(Type::Status), static_cast<uint8_t>(Type::Stop)>();
+static_assert(power_capabilities.size() <= packet_size);
+inline constexpr unsigned source_ma = 500;
 
 enum class Control : uint8_t { Stall, Discover, Restart, Bootsel };
 
@@ -77,7 +91,22 @@ public:
         m_overflow = false;
     }
 
-    template <typename Bus>
+    [[nodiscard]] StartupStatus state() const {
+        return m_tiles.state();
+    }
+
+    template <typename Bus> void revoke(Bus& bus) {
+        m_tiles.revoke(bus);
+    }
+
+    template <typename Bus> void service(Bus& bus) {
+        if (state() == StartupStatus::Starting || state() == StartupStatus::Running ||
+            state() == StartupStatus::Stopping) {
+            static_cast<void>(m_tiles.poll(bus));
+        }
+    }
+
+    template <bool Powered = false, typename Bus>
     [[nodiscard]] Action receive(lib::Span<const uint8_t> packet, lib::Span<char> build, Bus& bus) {
         if (packet.size() > message_limit - m_used) {
             m_overflow = true;
@@ -106,7 +135,14 @@ public:
         case Type::Echo:
             return Action::Reply;
         case Type::Scan:
-            return scan(bus);
+            return state() == StartupStatus::Waiting ? scan(bus) : error();
+        case Type::Start:
+        case Type::Stop:
+        case Type::Status:
+            if constexpr (Powered) {
+                return power(bus);
+            }
+            return error();
         case Type::Error:
             break;
         }
@@ -125,6 +161,26 @@ private:
     lib::Array<uint8_t, message_limit> m_bytes{};
     unsigned m_used{};
     bool m_overflow{};
+    TileStartup m_tiles;
+
+    template <typename Bus> [[nodiscard]] Action power(Bus& bus) {
+        const auto command = static_cast<Type>(m_bytes[0]);
+        if (command == Type::Start) {
+            if (m_used != 3 || m_bytes[1] != (source_ma & 255U) ||
+                m_bytes[2] != (source_ma >> 8U) || state() != StartupStatus::Waiting ||
+                !bus.usb_authorized()) {
+                return error();
+            }
+            static_cast<void>(m_tiles.poll(bus));
+        } else if (m_used != 1) {
+            return error();
+        } else if (command == Type::Stop) {
+            m_tiles.shutdown(bus);
+        }
+        m_bytes[1] = static_cast<uint8_t>(state());
+        m_used = 2;
+        return Action::Reply;
+    }
 
     template <typename Bus> [[nodiscard]] Action scan(Bus& bus) {
         ScanWord pattern{};
