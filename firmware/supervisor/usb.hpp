@@ -2,6 +2,7 @@
 
 #include "../lib/array.hpp"
 #include "../lib/span.hpp"
+#include "scan.hpp"
 
 #include <cstdint>
 
@@ -9,7 +10,7 @@ namespace supervisor {
 inline constexpr unsigned packet_size = 64;
 inline constexpr unsigned message_limit = 1024;
 
-enum class Type : uint8_t { Info = 1, Echo = 2, Error = 255 };
+enum class Type : uint8_t { Info = 1, Echo = 2, Scan = 3, Error = 255 };
 enum class Action : uint8_t { Receive, Reply, Terminate };
 
 // Type n occupies bit n % 8 of bitmap byte n / 8. Omit high zero bytes.
@@ -32,7 +33,8 @@ template <uint8_t... Commands> consteval auto capability_reply() {
 }
 
 inline constexpr auto capabilities =
-    capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo)>();
+    capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo),
+                     static_cast<uint8_t>(Type::Scan)>();
 static_assert(capabilities.size() <= packet_size);
 
 enum class Control : uint8_t { Stall, Discover, Restart, Bootsel };
@@ -75,7 +77,8 @@ public:
         m_overflow = false;
     }
 
-    [[nodiscard]] Action receive(lib::Span<uint8_t> packet, lib::Span<char> build) {
+    template <typename Bus>
+    [[nodiscard]] Action receive(lib::Span<const uint8_t> packet, lib::Span<char> build, Bus& bus) {
         if (packet.size() > message_limit - m_used) {
             m_overflow = true;
         }
@@ -102,6 +105,8 @@ public:
             return Action::Reply;
         case Type::Echo:
             return Action::Reply;
+        case Type::Scan:
+            return scan(bus);
         case Type::Error:
             break;
         }
@@ -120,6 +125,29 @@ private:
     lib::Array<uint8_t, message_limit> m_bytes{};
     unsigned m_used{};
     bool m_overflow{};
+
+    template <typename Bus> [[nodiscard]] Action scan(Bus& bus) {
+        ScanWord pattern{};
+        if (m_used != 1 + pattern.size()) {
+            return error();
+        }
+        for (unsigned i = 0; i < pattern.size(); ++i) {
+            pattern[i] = m_bytes[i + 1];
+        }
+        ScanCapture capture{};
+        if (!disarmed_scan(bus, pattern, capture)) {
+            return error();
+        }
+        m_used = 1;
+        for (auto byte : capture.first) {
+            m_bytes[m_used++] = byte;
+        }
+        for (auto byte : capture.second) {
+            m_bytes[m_used++] = byte;
+        }
+        m_bytes[m_used++] = echo_matches(pattern, capture.second) ? 1 : 0;
+        return Action::Reply;
+    }
 
     [[nodiscard]] Action error() {
         m_bytes[0] = static_cast<uint8_t>(Type::Error);

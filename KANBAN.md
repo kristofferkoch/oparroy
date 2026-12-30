@@ -73,8 +73,7 @@ graph TD
     T82 --> T22b
     T15 --> T22b
     T41 --> T22b
-    T89[T89 Scan transport] --> T90[T90 Tile startup]
-    T90 --> T12
+    T90[T90 Tile startup] --> T12
     T90 --> T91[T91 Two link endpoints]
     T91 --> T72
     T91 --> T92[T92 Timed faults]
@@ -127,18 +126,13 @@ V003 board.
   time between blocks and compare with a continuous receive path.
   Check the timer handoff and UART error retention on silicon.
   **Blocked by:** — · **Unblocks:** T72
-- **T89 — Shift and observe the protected X035 scan chain.** Add
-  [bulk commands](DESIGN.md#supervisor-usb-protocol) for disarmed scan tests
-  using the delay candidate's paired headers. Keep OE released. Capture SDI
-  before each rising edge, preserve 1 µs shift spacing and check two-pass
-  echoes. Verify settling and the earliest valid response in frame N+2
-  with a simulated chain. **Blocked by:** — · **Unblocks:** T90
 - **T90 — Start tiles under explicit power permission.** Connect the
   [startup controller](docs/x035-operating.md#supervisor-startup) to USB
-  permission, a timer and physical scan. Verify storage clear at the first
+  permission, a timer and the [scan transport](firmware/supervisor/scan.hpp).
+  Verify storage clear at the first
   gated edge and two-pass echo before deliberate COMMIT. Test permission
   loss, safe shutdown and fault latching. Keep debug disarmed.
-  **Blocked by:** T89 · **Unblocks:** T12, T91, T93
+  **Blocked by:** — · **Unblocks:** T12, T91, T93
 - **T91 — Exchange and timestamp frames on both supervisor ports.**
   Allocate PIO, DMA and buffers, expose independent endpoints over USB
   and report capture overflow. Verify simultaneous traffic and timestamp
