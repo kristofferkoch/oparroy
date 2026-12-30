@@ -83,8 +83,9 @@ case "$1" in
         # Missing project footprints would silently skip KiCad tests.
         group_run "KiCad footprints" uv run --frozen python -c 'import pcbnew; from oparroy.dsl import KiCadLibraries; KiCadLibraries.from_env()'
         mkdir -p build
+        worker_cap=$(uv run --frozen python scripts/pytest_workers.py)
         pytest_rc=0
-        group_run "pytest" uv run --frozen pytest -n auto --dist=worksteal --max-worker-restart=0 --durations=20 --junitxml=build/pytest-results.xml || pytest_rc=$?
+        group_run "pytest" uv run --frozen pytest -n auto --maxprocesses="$worker_cap" --dist=worksteal --max-worker-restart=0 --durations=20 --junitxml=build/pytest-results.xml || pytest_rc=$?
         if [ -f build/pytest-results.xml ]; then
             if metrics=$(pytest_metrics); then
                 if [ -n "$metrics" ]; then
