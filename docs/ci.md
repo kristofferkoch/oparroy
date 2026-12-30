@@ -24,9 +24,7 @@ argument. Stage `inputs` tokens other than `"source"` rehearse their
 `outputs` token producer first and unpack matching output files before
 the consumer's source pack overlays them, so
 `scripts/check-sparse verify-images` runs `rv32ec` first and works
-directly (superseding the two-step note in
-[Firmware handoff](#firmware-handoff)); stage-name and group inputs are
-unsupported locally.
+directly; stage-name and group inputs are unsupported locally.
 
 A `source` list matching zero files produces an empty pack as on the
 server, but a rehearsal where zero instances run (or a `sim` bench filter
@@ -72,10 +70,23 @@ matching outcomes. It can report success before background verification
 finishes. A late disagreement can turn a run red. Check
 `redball status RUN` and `redball repro rv32ec` when investigating a
 mismatch. The independent [two-directory check](../scripts/check-reproducible)
-runs synchronously on every build.
+runs synchronously on every build and also compares RP2040 supervisor
+`.bin`, `.hex` and `.uf2` images built in two CMake directories at
+different paths.
 
-Stages without `outputs` (`lint`, `laws`) verify pass/fail outcome only;
-stages with `outputs` (`rv32ec`, `verify-images`) verify output bytes.
+Stages without `outputs` (`lint`, `laws`, `sim-measurement-tile`) verify
+pass/fail outcome only; stages with `outputs` (`rv32ec`, `verify-images`)
+verify output bytes. `sim-measurement-tile` pilots `reproducible` for a
+simulation family: redball checks pass/fail on a second node and caches
+passes keyed by `source` identity, command and labels, without
+byte-comparing sim outputs.
+
+`pytest` writes `build/pytest-results.xml` and uploads it as the
+`pytest-report` JUnit XML artifact on both pass and fail. It reports
+`pytest_tests`, `pytest_failures`, `pytest_errors` and `pytest_skipped`
+metrics derived from that XML to redball stage tiles, and firmware,
+hooks and pytest logs use collapsible log groups.
+
 Run `redball repro STAGE` to inspect a stage's trust ledger,
 `redball breach RUN STAGE --out DIR` to fetch both sides of a mismatch
 for local diffing (the CLI serves one blob per side on multi-blob
@@ -93,9 +104,9 @@ recreates each binary with objcopy, compares bytes and exports
 bytes across nodes and caches matching bundles keyed by `riscv-images`
 digests and `source`. Both `rv32ec` and `verify-images` track
 `redball.toml` in `source` because `outputs` edits do not change the
-input digest on their own and must re-key the cache. To rehearse the
-consumer, enter the directory printed by `scripts/check-sparse --keep rv32ec`
-and run `nix develop -c scripts/ci verify-images`.
+input digest on their own and must re-key the cache. Rehearse the consumer
+directly with `scripts/check-sparse verify-images` (see
+[Rehearse a gate](#rehearse-a-gate)).
 
 Use `scripts/with-firmware RUN TARGET HARNESS [ARG ...]` for a passing
 oparroy main run. Choose `node`, `x035-smoke` or `x035-loopback`.
@@ -103,6 +114,23 @@ The [wrapper](../scripts/with-firmware) verifies the unpacked bundle,
 appends the selected image path to the harness arguments and propagates
 the exit code. The harness owns device selection, flashing and measurement.
 The merge gate makes no claim about physical hardware.
+
+Store GC evicts cold `flash-bundle` blobs by LRU once caps are hit, which
+breaks later `scripts/with-firmware RUN ...` downloads. Pin a bundle's
+blob digest to exempt it (operator-gated on the cluster), and unpin it
+once the bench work is done:
+
+```sh
+run=RUN_ID
+digest=$(redball artifacts "$run" --raw | python3 -c 'import json, sys
+entries = [a for a in json.load(sys.stdin) if a.get("token") == "flash-bundle"]
+if len(entries) != 1:
+    sys.exit(f"expected 1 flash-bundle artifact, got {len(entries)}")
+print(entries[0]["digest"])')
+redball artifact pin "$digest"
+# Later, when the bundle is no longer pinned for bench use:
+redball artifact unpin "$digest"
+```
 
 ## PHY guide
 
