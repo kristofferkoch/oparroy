@@ -99,12 +99,6 @@ if not meson.is_cross_build()
   alias_target('klee-proofs', klee_proofs)
 endif
 
-# Reproducibility gate (DESIGN.md §8): builds every configuration twice
-# and compares artifact hashes — a mismatch is red like a failing test.
-run_target('check-reproducible',
-  command: find_program('scripts/check-reproducible'),
-)
-
 # Coverage on the release build (DESIGN.md §8, SQLite doctrine): branch
 # coverage of the release-optimized freestanding configuration, driven
 # by the meson test suite.

@@ -110,9 +110,8 @@ infrastructure, by contrast, may cost freely.
     `meson setup build/host --native-file meson/native/clang.ini`
   - V003 comparison build (RV32EC objects):
     `meson setup build/rv32ec --cross-file meson/cross/rv32ec.ini`
-  - then `meson compile -C build/<dir>`; the reproducibility gate
-    `ninja -C build/host check-reproducible` builds every
-    configuration twice and compares artifact hashes.
+  - then `meson compile -C build/<dir>`. [Redball](docs/ci.md#executors-and-cache)
+    compares build outputs across executors.
 - **nix flake** provides everything non-Python (riscv/arm cross GCC,
   clang 19 + KLEE, AFL++, ngspice, KiCad, uv itself), pinned by
   `flake.lock` — `nix develop` enters the shell (`.envrc` provided for
