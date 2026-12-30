@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import gc
+import runpy
+import sys
 from pathlib import Path
 
 import pytest
@@ -108,6 +111,12 @@ def test_outer_neck_requires_local_stitches(filled: Path) -> None:
     assert not copper_issues(board)
 
 
+def _detach_track(board: pcbnew.BOARD, track: pcbnew.PCB_TRACK) -> None:
+    # RemoveNative avoids Remove's thisown=1 capsule drain:
+    # https://github.com/swig/swig/issues/3600
+    board.RemoveNative(track)
+
+
 @pytest.mark.parametrize("net", ["3V3", "GND"])
 def test_stitching_capacitor_needs_both_escapes(filled: Path, net: str) -> None:
     board = pcbnew.LoadBoard(str(filled))
@@ -120,7 +129,43 @@ def test_stitching_capacitor_needs_both_escapes(filled: Path, net: str) -> None:
         for item in board.GetTracks()
         if item.GetNetname() == net and item.GetStart() == pad.GetPosition()
     )
-    board.Remove(track)
+    _detach_track(board, track)
     assert stitching_issues(board, refs) == [
         f"C99.{pad.GetNumber()} needs a direct ≤1.5 mm escape to {net}"
     ]
+
+
+def test_remove_borrowed_items_preserves_swig_capsule(tmp_path: Path) -> None:
+    # KiCad's Remove sets thisown=1 on borrowed wrappers without INCREFing the
+    # SWIG type capsule; dealloc then DECREFs it and tears down SWIG mid-run.
+    # https://github.com/swig/swig/issues/3600
+    # Assert the refcount after every cycle before any further SWIG call so a
+    # regression fails cleanly instead of segfaulting on LoadBoard or exit GC.
+    board = pcbnew.LoadBoard(str(_SOURCE))
+    capsule = sys.modules["swig_runtime_data5"].__dict__["type_pointer_capsule"]
+    del board
+    gc.collect()
+    baseline = sys.getrefcount(capsule)
+    for cycle in range(8):
+        board = pcbnew.LoadBoard(str(_SOURCE))
+        track = next(t for t in board.GetTracks() if t.GetNetname() == "GND")
+        _detach_track(board, track)
+        del track, board
+        gc.collect()
+        delta = sys.getrefcount(capsule) - baseline
+        assert delta == 0, f"track cycle {cycle}: capsule refcount delta {delta}"
+
+    strip = runpy.run_path(str(_SOURCE.with_name("grid-layout.py")))[
+        "_strip_critical_routes"
+    ]
+    for cycle in range(2):
+        stripped = tmp_path / f"stripped-{cycle}.kicad_pcb"
+        assert strip(_SOURCE, stripped)
+        gc.collect()
+        delta = sys.getrefcount(capsule) - baseline
+        assert delta == 0, f"strip cycle {cycle}: capsule refcount delta {delta}"
+
+    loaded = pcbnew.LoadBoard(str(_SOURCE))
+    assert isinstance(loaded, pcbnew.BOARD)
+    assert list(loaded.GetTracks())
+    assert list(loaded.Zones())

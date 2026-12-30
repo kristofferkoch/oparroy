@@ -128,7 +128,9 @@ def _challenge_measurement(path: Path) -> None:
             for issue in measurement_issues(board)
         )
         assert shunt.GetDuplicatePadNumbersAreJumpers()
-        board.Remove(bridge)
+        # RemoveNative avoids Remove's thisown=1 capsule drain:
+        # https://github.com/swig/swig/issues/3600
+        board.RemoveNative(bridge)
     assert not measurement_issues(board)
     board.FindFootprintByReference("C61").SetPosition(pcbnew.VECTOR2I_MM(72, 138))
     assert any("C61.1" in issue for issue in measurement_issues(board))

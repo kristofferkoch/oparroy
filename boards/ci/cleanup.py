@@ -264,7 +264,9 @@ def _sweep(board: pcbnew.BOARD, signals: set[str]) -> dict[str, int]:
                 used.update(path)
                 for e in path:
                     index.update(e.item, remove=True)
-                    board.Remove(e.item)
+                    # Detach without Remove setting thisown=1, which drains
+                    # SWIG's type capsule: https://github.com/swig/swig/issues/3600
+                    board.RemoveNative(e.item)
                 for i, t in enumerate(new):
                     key = f"oparroy/cleanup/{name}/{route}/{i}"
                     t.SetUuid(pcbnew.KIID(str(uuid.uuid5(uuid.NAMESPACE_URL, key))))
