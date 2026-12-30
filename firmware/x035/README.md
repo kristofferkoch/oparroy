@@ -119,6 +119,17 @@ mark event generation, RX error retention through DMA reads, and the
 quiet-boundary service budget on the kits before using this driver for
 continuous forwarding.
 
+Each port can use a [bounded transmit FIFO](link_tx_queue.hpp). Enqueue
+copies the payload and reports a full FIFO to the caller. Call
+`start_next(now)` at a permitted transmit boundary. The head stays
+queued until the scheduler accepts it. Poll the scheduler through
+the final stop bit and handle any fault before scheduling another
+block. The active block lives in the scheduler buffer.
+
+Run `meson test -C build/host x035-link-tx-queue` for staggered
+transmits, full-queue rejection, FIFO wrap, and a partial left train
+followed by a fresh mark while right RX and TX remain active.
+
 ## Stock-board reset test
 
 For the stock-board test, first verify the [reset and debug wiring](../../datasheets/CH32X035/notes/startup.md#reset-and-debug-access).

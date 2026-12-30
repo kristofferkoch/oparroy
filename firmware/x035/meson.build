@@ -6,6 +6,10 @@ if not meson.is_cross_build()
     ['test_link_scheduler.cpp', '../lib/test_main.cpp'],
     link_with: x035_ac_framing,
   ), suite: 'firmware')
+  test('x035-link-tx-queue', executable('x035-link-tx-queue-test',
+    ['test_link_tx_queue.cpp', '../lib/test_main.cpp'],
+    link_with: x035_ac_framing,
+  ), suite: 'firmware')
   test('x035-ac-framing', executable('x035-ac-framing-test',
     ['test_ac_framing.cpp', '../lib/test_main.cpp'],
     link_with: x035_ac_framing,
