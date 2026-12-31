@@ -46,6 +46,12 @@ scripts/check-sparse --keep rv32ec
 
 Run `scripts/check-sparse sim` for all Meson benches. Each family has
 its own foreach pattern because Redball names instances by basename.
+With `jobs = "auto"`, Redball runs independent benches from the same
+family together on one executor when CPU load and available memory
+allow. Each bench gets its own `build/host` and writable `.venv` for
+[DSL netlist generation](../scripts/spice-emit). The local rehearsal
+runs benches serially.
+
 The status LED deck runs in [pytest](../tests/test_status_leds.py).
 The hooks gate indexes a full source pack in a disposable Git repository
 so pre-commit sees the same tracked files as on a laptop.
