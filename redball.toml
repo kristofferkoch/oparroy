@@ -55,12 +55,14 @@ riscv-images  = "images/**"
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/cable-reach/tb_*.cir"
 labels  = "nix"
+jobs    = "auto"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/cable-reach/**"]
 
 [sim-measurement-tile]
 command      = "nix develop -c scripts/ci sim {}"
 foreach      = "circuits/measurement-tile/tb_*.cir"
 labels       = "nix"
+jobs         = "auto"
 reproducible = true
 source       = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/measurement-tile/**"]
 
@@ -68,24 +70,28 @@ source       = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.optio
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/phy-segment/tb_*.cir"
 labels  = "nix"
+jobs    = "auto"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/phy-segment/**"]
 
 [sim-scan-plane]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/scan-plane/tb_*.cir"
 labels  = "nix"
+jobs    = "auto"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/scan-plane/**"]
 
 [sim-watchdog-chargepump]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/watchdog-chargepump/tb_*.cir"
 labels  = "nix"
+jobs    = "auto"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-chargepump/**"]
 
 [sim-watchdog-supervisor]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/watchdog-supervisor/tb_*.cir"
 labels  = "nix"
+jobs    = "auto"
 source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-supervisor/**"]
 
 [tags.linux]
