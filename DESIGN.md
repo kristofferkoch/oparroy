@@ -1293,6 +1293,14 @@ behavioral modeling of a TPS3430-class IC — a device model, not a
 circuit — so it lives in `circuits/lib/wd_window.spi` hand-written,
 like the other lib models.
 
+[Parts DB](design/parts_db.py) records carry physical pin ranges in
+`PartRecord.pin_limits`. Bind the record with `PartsDb.bind` to check each
+fitted pin against other pins and port declarations on the merged net.
+A finding names the receiving pin (for example `CORE/U1.6`) or port.
+The AMS1117 output assumes regulation. The WCH VDD ranges cover base
+operation. Declare tighter peripheral requirements on the supply port
+when needed. See [X035 supply limits](datasheets/CH32X035/notes/power-reset.md#supply-envelope).
+
 Port limit ranges and waivers: typed ports carry electrical limit
 **ranges** — `Circuit.port(..., source=…, sink=…)`
 taking `Limits(voltage=Interval, current=…)` — and the validation pass

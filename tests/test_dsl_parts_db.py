@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -9,19 +10,26 @@ from typing import TYPE_CHECKING
 import pytest
 
 from design import ci_instrumentation, parts_db, phy_frontend, watchdog_chargepump
-from design.x035_core import X035Symbols
+from design.ch32v003 import Ch32v003f4p6
+from design.ci_power import Ams1117v33
+from design.x035_core import Ch32x035g8r6, X035Symbols
 from oparroy.dsl import (
+    RANGE_CONTAINMENT,
     Bat54s,
     Circuit,
+    Interval,
+    Limits,
     PartFilter,
     PartRecord,
     PartsDb,
     PartsDbError,
+    PinLimits,
     Resistor,
     Stock,
     Tier,
     ValueBin,
     ValueSource,
+    check,
 )
 from oparroy.dsl.parts_db import STOCK_MAX_AGE_DAYS
 from oparroy.dsl.sexpr import parse
@@ -489,3 +497,26 @@ def test_seed_value_sources_cover_board_passives() -> None:
         "10u",
         "22u",
     }
+
+
+def test_regulator_and_mcu_supply_limits(kicad_libs: KiCadLibraries) -> None:
+    board = Circuit("supply", X035Symbols(kicad_libs))
+    vin, gnd = board.port("vin"), board.port("gnd")
+    rail = board.net("3V3")
+    board.part("U1", Ams1117v33(vin=vin, gnd=gnd, vout=rail))
+    board.part("U2", Ch32v003f4p6(vdd=rail, vss=gnd))
+    # A hypothetical tighter load rejects the upper end of the AMS1117 range.
+    tight = replace(
+        parts_db.PARTS.find("ch32v003f4p6"),
+        pin_limits=(PinLimits("9", sink=Limits(Interval(3.2, 3.35))),),
+    )
+    load = PartsDb([tight]).bind(tight.name, Ch32v003f4p6)
+    board.part("U3", load(vdd=rail, vss=gnd))
+    low = board.port("low", source=Limits(Interval(1.9, 2.1)))
+    board.part("U4", Ch32x035g8r6(vdd=low, gnd=gnd, gpio={}))
+    board.part("U5", Ch32v003f4p6(vdd=low, vss=gnd))
+    errors = {i.path: i.message for i in check(board) if i.check == RANGE_CONTAINMENT}
+    assert set(errors) == {"U3.9", "U4.6", "U5.9"}
+    assert "pin 'U1.2' drives 3.201..3.399 V" in errors["U3.9"]
+    assert "2.0..5.5 V" in errors["U4.6"]
+    assert "2.7..5.5 V" in errors["U5.9"]

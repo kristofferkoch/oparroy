@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING, ClassVar
 from oparroy.dsl.ir import Bundle, DefinitionError, Residuals, SocketSpec
 
 if TYPE_CHECKING:
-    from oparroy.dsl.ir import Net
+    from oparroy.dsl.ir import Net, PinLimits
     from oparroy.dsl.values import DividerHalf, Generator, ValueBin, ValueRange
 
 
@@ -62,6 +62,8 @@ class TypedPart:
     #: Electrical residual magnitudes (``PartsDb.bind`` threads the
     #: record's in); placement copies them onto the placed part.
     residuals: ClassVar[Residuals | None] = None
+    #: Operating ranges keyed by physical pin number.
+    pin_limits: ClassVar[tuple[PinLimits, ...]] = ()
     #: Partial-power-down (Ioff) support from the parts DB record,
     #: threaded like ``residuals``: None means no data, False means
     #: the datasheet specifies none.
