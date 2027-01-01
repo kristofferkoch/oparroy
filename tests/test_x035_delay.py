@@ -106,6 +106,7 @@ def test_delay(kicad_libs: KiCadLibraries) -> None:
             )
 
 
+@pytest.mark.heavy
 def test_delay_supply(
     kicad_libs: KiCadLibraries, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -198,6 +199,7 @@ def _check_links(board: Circuit) -> None:
             }
 
 
+@pytest.mark.heavy
 def test_prototype_interfaces(kicad_libs: KiCadLibraries) -> None:
     from design.x035_efuse_sim import deck, simulate  # noqa: PLC0415
 
@@ -249,6 +251,7 @@ def test_prototype_interfaces(kicad_libs: KiCadLibraries) -> None:
     assert simulate(deck(board, "fast_attach"))["peak_a"] == pytest.approx(0.5)
 
 
+@pytest.mark.heavy
 def test_cut_paths(kicad_libs: KiCadLibraries, monkeypatch: pytest.MonkeyPatch) -> None:
     from design.ci_restart import capacitance  # noqa: PLC0415
     from design.x035_pot_cut import banks  # noqa: PLC0415

@@ -16,6 +16,8 @@ from design.x035_ac_screen import (
 )
 from oparroy.dsl import KiCadLibraries
 
+pytestmark = pytest.mark.heavy
+
 _RISE_MIN = 1.3
 _RISE_MAX = 2.2
 _FALL_MAX = 1.5

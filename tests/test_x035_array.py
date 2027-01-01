@@ -9,6 +9,8 @@ from oparroy.dsl import KiCadLibraries, annotate, annotation_from_pcb, parse_boa
 pytest.importorskip("pcbnew")
 from design import x035_array
 
+pytestmark = pytest.mark.heavy
+
 
 def test_ci_clusters(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
     array = x035_array.capture(kicad_libs)

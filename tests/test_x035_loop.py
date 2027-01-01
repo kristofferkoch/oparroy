@@ -9,6 +9,8 @@ import pytest
 
 from design.segment import SegmentConnector
 
+pytestmark = pytest.mark.heavy
+
 _WIRE = 0.642  # 3 m, docs/cable-reach.md#1-cable-and-model
 _FEED = 240
 _SOURCE = 50

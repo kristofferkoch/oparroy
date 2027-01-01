@@ -44,6 +44,7 @@ def test_strap_cannot_substitute_for_vcc() -> None:
     assert metrics[rule].distance_mm == pytest.approx(4)
 
 
+@pytest.mark.heavy
 def test_review_requires_real_fill_and_assigned_capacitor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

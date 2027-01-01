@@ -100,6 +100,7 @@ def test_lengthen_middle_clock_reverses_worst_adjacent_pair(detour: int) -> None
     )
 
 
+@pytest.mark.heavy
 @pytest.mark.usefixtures("kicad_libs")
 def test_reads_real_sdi_pin_roles_and_track_from_board(
     monkeypatch: pytest.MonkeyPatch,

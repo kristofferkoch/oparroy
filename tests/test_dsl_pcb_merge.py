@@ -30,10 +30,13 @@ from oparroy.dsl.kicad_pro import parse_project
 PCBNEW = importlib.util.find_spec("pcbnew")
 KICAD_CLI = shutil.which("kicad-cli")
 
-pytestmark = pytest.mark.skipif(
-    PCBNEW is None,
-    reason="pcbnew not importable (outside the nix dev shell)",
-)
+pytestmark = [
+    pytest.mark.heavy,
+    pytest.mark.skipif(
+        PCBNEW is None,
+        reason="pcbnew not importable (outside the nix dev shell)",
+    ),
+]
 
 _SRC = Path(__file__).parent.parent / "src"
 

@@ -43,6 +43,7 @@ def test_dc_attachments(kicad_libs: KiCadLibraries) -> None:
         ci_supply.x035_supply(board, capture(kicad_libs))
 
 
+@pytest.mark.heavy
 def test_x035_cli(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -59,6 +60,7 @@ def test_x035_cli(
     assert report["stability"] == "not checked"
 
 
+@pytest.mark.heavy
 def test_x035_regulator(kicad_libs: KiCadLibraries) -> None:
     board = x035_capture(kicad_libs)
     source = capture(kicad_libs, tlv1117lv=True)
@@ -106,6 +108,7 @@ def test_conservation() -> None:
     assert result["last_end_v"] == pytest.approx(expected, abs=1e-4)
 
 
+@pytest.mark.heavy
 @_SPICE
 def test_current_limited_restart(kicad_libs: KiCadLibraries) -> None:
     board = x035_capture(kicad_libs)
@@ -120,6 +123,7 @@ def test_current_limited_restart(kicad_libs: KiCadLibraries) -> None:
     assert min(spaced["min_v"], spaced["last_end_v"]) > floor
 
 
+@pytest.mark.heavy
 def test_discrete_supply_cli(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

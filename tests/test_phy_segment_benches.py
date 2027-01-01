@@ -55,9 +55,12 @@ SETTLE_1N_VOFF_LO_US = 32.6
 SETTLE_1N_VOFF_HI_US = 31.9
 SETTLE_TOL_US = 2.0
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("ngspice") is None, reason="ngspice not provisioned"
-)
+pytestmark = [
+    pytest.mark.heavy,
+    pytest.mark.skipif(
+        shutil.which("ngspice") is None, reason="ngspice not provisioned"
+    ),
+]
 
 
 def run_bench(kicad_libs: KiCadLibraries, tmp_path: Path, tb: str) -> str:

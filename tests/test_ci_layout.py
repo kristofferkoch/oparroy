@@ -26,6 +26,8 @@ from oparroy.dsl import (
     parse_project,
 )
 
+pytestmark = pytest.mark.heavy
+
 if TYPE_CHECKING:
     import pcbnew
 

@@ -11,6 +11,7 @@ pcbnew = pytest.importorskip("pcbnew")
 from boards.ci import scan_order, x035_spread  # noqa: E402
 
 
+@pytest.mark.heavy
 def test_replay(tmp_path: Path) -> None:
     path = x035_spread.generate(tmp_path, "band", 1, steps=64)
     mapping = json.loads(path.with_suffix(".json").read_text())

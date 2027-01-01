@@ -25,9 +25,12 @@ SIM_RUN = REPO / "scripts" / "sim-run"
 
 VTH_EDGES = ("0.99", "2.31")
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("ngspice") is None, reason="ngspice not provisioned"
-)
+pytestmark = [
+    pytest.mark.heavy,
+    pytest.mark.skipif(
+        shutil.which("ngspice") is None, reason="ngspice not provisioned"
+    ),
+]
 
 
 def run_bench(tmp_path: Path, tb: str) -> str:

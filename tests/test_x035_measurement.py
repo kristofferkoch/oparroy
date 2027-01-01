@@ -12,6 +12,7 @@ from boards.ci.measurement import measurement_issues  # noqa: E402
 from design import x035_full  # noqa: E402
 
 
+@pytest.mark.heavy
 def test_kelvin_pickup_requires_intact_copper(tmp_path: Path) -> None:
     path = x035_full.generate(tmp_path)
     refs = {

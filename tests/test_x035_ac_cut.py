@@ -1,9 +1,13 @@
 """Keep the charged guard distinct from the tile rail and remote ground."""
 
+import pytest
+
 from design import x035_delay
 from design.x035_ac import capture
 from design.x035_ac_cut import Cut, simulate
 from oparroy.dsl import KiCadLibraries
+
+pytestmark = pytest.mark.heavy
 
 _RAIL_V = 0.1
 _GUARD_V = 1.0

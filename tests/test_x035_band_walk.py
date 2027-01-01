@@ -15,6 +15,8 @@ from boards.ci import scan_order  # noqa: E402
 from boards.ci import x035_ac_search as search  # noqa: E402
 from design import x035_ac_board, x035_band, x035_discrete, x035_full  # noqa: E402
 
+pytestmark = pytest.mark.heavy
+
 # Package pin order A..H from circuits/lib/scan_hc.spi.
 _Q = (15, 1, 2, 3, 4, 5, 6, 7)
 _D = (11, 12, 13, 14, 3, 4, 5, 6)

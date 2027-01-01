@@ -19,6 +19,7 @@ from boards.ci.x035_jig import check_jig_paths, jig_clearance  # noqa: E402
 from design import x035_band, x035_full  # noqa: E402
 
 
+@pytest.mark.heavy
 def test_scan_and_flash_copper(tmp_path: Path) -> None:
     path = x035_route.generate(tmp_path)
     refs = {

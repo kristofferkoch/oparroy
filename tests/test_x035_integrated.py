@@ -324,6 +324,7 @@ def _check_quote(out: Path) -> None:
     assert "U39 56 x 0.200 by 0.875 mm" in review
 
 
+@pytest.mark.heavy
 def test_integrated(tmp_path: Path) -> None:
     path = x035_integrated_route.generate(tmp_path)
     check_population(path)

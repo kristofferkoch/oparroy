@@ -162,6 +162,7 @@ def _verify_resets(
             )
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize("population", ["program", "reset", "local", "returns"])
 def test_programmer(tmp_path: Path, population: str) -> None:
     generate = {
