@@ -2,6 +2,7 @@
 #include "../lib/span.hpp"
 #include "../lib/test.hpp"
 #include "scan.hpp"
+#include "tile_startup.hpp"
 #include "usb.hpp"
 #include "x035_scan.hpp"
 
@@ -23,6 +24,8 @@ struct ChainState {
     unsigned samples{};
     unsigned ticks{};
     unsigned last_edge{};
+    unsigned acquisitions{};
+    unsigned revoke_at{10000};
     unsigned fault_at{10000};
     unsigned invert_at{10000};
     bool driving{};
@@ -34,11 +37,51 @@ struct ChainState {
 };
 
 struct Chain : ChainState {
+    [[nodiscard]] bool usb_authorized() const {
+        return edges < revoke_at;
+    }
+    // An authorized diagnostic must never enter the tile control path.
+    static void disarm_debug() {
+        EXPECT(false);
+    }
+    static void disable_outputs() {
+        EXPECT(false);
+    }
+    static void enable_outputs() {
+        EXPECT(false);
+    }
+    static void idle_commit() {
+        EXPECT(false);
+    }
+    static void drain_pots() {
+        EXPECT(false);
+    }
+    static void delay_us(uint32_t /*duration*/) {
+        EXPECT(false);
+    }
+    static bool shift(bool /*bit*/) {
+        EXPECT(false);
+        return false;
+    }
+    static bool outputs_enabled() {
+        return false;
+    }
+    static bool debug_safe() {
+        return true;
+    }
+    static bool commit_high() {
+        return true;
+    }
+    static uint32_t now_us() {
+        return 0;
+    }
+
     [[nodiscard]] bool safe() const {
         return edges < fault_at;
     }
     void acquire() {
         EXPECT(!driving && !high);
+        ++acquisitions;
         driving = true;
     }
     void release() {
@@ -76,7 +119,7 @@ struct Chain : ChainState {
         }
         stages[103] = input;
     }
-    void commit() {
+    bool commit() {
         EXPECT(mode == Mode::Enabled && !high);
         // Capture the old response, then apply T0 power. Model active-low
         // rail feedback with a settling time longer than one transaction.
@@ -85,6 +128,7 @@ struct Chain : ChainState {
             latched = stages[79];
             settles_at = ticks + 500;
         }
+        return true;
     }
 };
 
@@ -154,19 +198,61 @@ TEST_CASE(usb_invalid_requests) {
     }
 }
 
-using Request = lib::Array<uint8_t, 14>;
-constexpr Request tagged{{3, 0, 0, 0xa5, 0x5a, 1, 0x80, 0x33, 0xcc, 0x11, 0x22, 0x44, 0x88, 0x81}};
+using Request = lib::Array<uint8_t, 16>;
+constexpr Request tagged{
+    {3, 0xf4, 1, 0, 0, 0xa5, 0x5a, 1, 0x80, 0x33, 0xcc, 0x11, 0x22, 0x44, 0x88, 0x81}};
+
+TEST_CASE(scan_needs_the_powered_image_and_an_exact_fresh_grant) {
+    Exchange exchange;
+    Chain bus;
+    EXPECT(exchange.receive(tagged, build, bus) == Action::Reply);
+    EXPECT(exchange.size() == 1 && exchange.data()[0] == 255);
+    EXPECT(exchange.sent(1) == Action::Receive);
+    for (const unsigned ma : lib::Array<unsigned, 4>{{100, 499, 501, 756}}) {
+        auto bad = tagged;
+        bad[1] = static_cast<uint8_t>(ma & 255U);
+        bad[2] = static_cast<uint8_t>(ma >> 8U);
+        EXPECT(exchange.receive<true>(bad, build, bus) == Action::Reply);
+        EXPECT(exchange.size() == 1 && exchange.data()[0] == 255);
+        EXPECT(exchange.sent(1) == Action::Receive);
+    }
+    EXPECT(bus.acquisitions == 0 && bus.edges == 0);
+}
+
+TEST_CASE(scan_does_not_reuse_a_previous_grant) {
+    Exchange exchange;
+    Chain bus;
+    EXPECT(exchange.receive<true>(tagged, build, bus) == Action::Reply);
+    EXPECT(exchange.size() == 28 && exchange.state() == supervisor::StartupStatus::Waiting);
+    EXPECT(exchange.sent(28) == Action::Receive);
+    constexpr lib::Array<uint8_t, 14> legacy{{3}};
+    EXPECT(exchange.receive<true>(legacy, build, bus) == Action::Reply);
+    EXPECT(exchange.size() == 1 && exchange.data()[0] == 255);
+    EXPECT(bus.acquisitions == 1 && bus.edges == 312);
+}
+
+TEST_CASE(scan_revocation_stops_before_the_next_clock_even_during_flush) {
+    for (unsigned edge = 0; edge <= 312; ++edge) {
+        Exchange exchange;
+        Chain bus;
+        bus.revoke_at = edge;
+        EXPECT(exchange.receive<true>(tagged, build, bus) == Action::Reply);
+        EXPECT(exchange.size() == 1 && exchange.data()[0] == 255);
+        EXPECT(bus.edges == edge && !bus.high && !bus.driving);
+        EXPECT(bus.acquisitions == (edge == 0 ? 0U : 1U));
+    }
+}
 
 TEST_CASE(scan_fixture_echo_and_zero_flush) {
     Exchange exchange;
     Chain bus;
     bus.mode = Mode::Fixture;
     bus.stages[0] = true;
-    EXPECT(exchange.receive(tagged, build, bus) == Action::Reply);
+    EXPECT(exchange.receive<true>(tagged, build, bus) == Action::Reply);
     EXPECT(exchange.size() == 28 && exchange.data()[0] == 3);
     EXPECT(exchange.data()[1] == 1 && exchange.data()[27] == 1);
-    for (unsigned i = 1; i < tagged.size(); ++i) {
-        EXPECT(exchange.data()[13 + i] == tagged[i]);
+    for (unsigned i = 0; i < supervisor::ScanWord{}.size(); ++i) {
+        EXPECT(exchange.data()[14 + i] == tagged[3 + i]);
     }
     EXPECT(bus.edges == 312 && bus.samples == 312 && !bus.driving);
     for (const bool bit : bus.stages) {
@@ -180,7 +266,7 @@ TEST_CASE(scan_detects_every_single_bit_error_in_the_second_pass) {
         Chain bus;
         bus.mode = Mode::Fixture;
         bus.invert_at = 104 + bit;
-        EXPECT(exchange.receive(tagged, build, bus) == Action::Reply);
+        EXPECT(exchange.receive<true>(tagged, build, bus) == Action::Reply);
         EXPECT(exchange.size() == 28 && exchange.data()[27] == 0);
         EXPECT(bus.edges == 312 && !bus.driving);
     }
@@ -190,7 +276,7 @@ TEST_CASE(protected_scan_reports_parallel_load) {
     Exchange exchange;
     Chain bus;
     bus.observed = true;
-    EXPECT(exchange.receive(tagged, build, bus) == Action::Reply);
+    EXPECT(exchange.receive<true>(tagged, build, bus) == Action::Reply);
     for (unsigned i = 1; i < 27; ++i) {
         EXPECT(exchange.data()[i] == 0xff);
     }
@@ -202,7 +288,7 @@ void reject_scan(lib::Span<const uint8_t> request, unsigned fault_at) {
     Chain bus;
     bus.fault_at = fault_at;
     Exchange exchange;
-    EXPECT(exchange.receive(request, build, bus) == Action::Reply);
+    EXPECT(exchange.receive<true>(request, build, bus) == Action::Reply);
     EXPECT(exchange.size() == 1 && exchange.data()[0] == 255);
     EXPECT(!bus.driving && !bus.high && bus.edges == fault_at);
 }
@@ -211,16 +297,16 @@ TEST_CASE(scan_refuses_invalid_requests_before_driving_and_releases_on_fault) {
     Chain bus;
     Exchange exchange;
     auto bad = tagged;
-    bad[1] = 1;
-    EXPECT(exchange.receive(bad, build, bus) == Action::Reply);
+    bad[3] = 1;
+    EXPECT(exchange.receive<true>(bad, build, bus) == Action::Reply);
     EXPECT(exchange.size() == 1 && bus.edges == 0);
     EXPECT(exchange.sent(1) == Action::Receive);
     bad = tagged;
-    bad[13] |= 4U;
-    EXPECT(exchange.receive(bad, build, bus) == Action::Reply);
+    bad[15] |= 4U;
+    EXPECT(exchange.receive<true>(bad, build, bus) == Action::Reply);
     EXPECT(exchange.size() == 1 && bus.edges == 0);
     EXPECT(exchange.sent(1) == Action::Receive);
-    EXPECT(exchange.receive({tagged.data(), 13}, build, bus) == Action::Reply);
+    EXPECT(exchange.receive<true>({tagged.data(), 15}, build, bus) == Action::Reply);
     EXPECT(exchange.size() == 1 && bus.edges == 0);
     reject_scan(tagged, 0);
     reject_scan(tagged, 53);
@@ -235,7 +321,7 @@ bool read_rail(Chain& bus) {
     supervisor::ScanCapture capture{};
     EXPECT(supervisor::scan_pair(bus, word, capture));
     EXPECT(supervisor::echo_matches(word, capture.second));
-    bus.commit();
+    EXPECT(bus.commit());
     constexpr auto sense = x035_scan::rx::t0_3v3n;
     return (capture.first[sense / 8] & (1U << (sense % 8))) == 0;
 }
@@ -275,7 +361,7 @@ TEST_CASE(usb_discovery_and_reset_share_the_capability_reply) {
     EXPECT(control({0xc0, 0, 0, 0, 64}) == Control::Discover);
     EXPECT(control({0xc0, 1, 0, 0, 64}) == Control::Restart);
     EXPECT(control({0xc0, 1, 1, 0, 64}) == Control::Bootsel);
-    constexpr lib::Array<uint8_t, 9> expected{'O', 'P', 'A', 'R', 'R', 'O', 'Y', 2, 0x0e};
+    constexpr lib::Array<uint8_t, 9> expected{'O', 'P', 'A', 'R', 'R', 'O', 'Y', 2, 0x06};
     static_assert(expected.size() == supervisor::capabilities.size());
     for (unsigned i = 0; i < expected.size(); ++i) {
         EXPECT(supervisor::capabilities[i] == expected[i]);

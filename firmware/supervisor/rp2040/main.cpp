@@ -65,6 +65,9 @@ volatile bool lost = true;
 void inhibit() {
     lost = true;
     gpio_set_dir(pins::oe_n.bit, GPIO_IN);
+    // A USB event can preempt the last permission check before SRCLK.
+    gpio_set_dir(pins::srclk.bit, GPIO_IN);
+    gpio_set_dir(pins::sdo.bit, GPIO_IN);
 }
 
 struct ScanPins {
@@ -160,8 +163,12 @@ struct ScanPins {
         gpio_set_slew_rate(pins::sdo.bit, GPIO_SLEW_RATE_SLOW);
         gpio_put(pins::srclk.bit, false);
         gpio_put(pins::sdo.bit, false);
-        gpio_set_dir(pins::sdo.bit, GPIO_OUT);
-        gpio_set_dir(pins::srclk.bit, GPIO_OUT);
+        const auto irq = save_and_disable_interrupts();
+        if (usb_authorized()) {
+            gpio_set_dir(pins::sdo.bit, GPIO_OUT);
+            gpio_set_dir(pins::srclk.bit, GPIO_OUT);
+        }
+        restore_interrupts(irq);
     }
 
     static void data(bool level) {

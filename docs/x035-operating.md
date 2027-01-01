@@ -65,13 +65,16 @@ GPIO22 so the gated COMMIT rises while storage clear still holds. Wait
 at least 10 µs for release. Shift a fresh zero frame twice, checking
 the entire second echo including padding, then deliberately pulse COMMIT.
 Repeat the two-pass verification and pulse for each cumulative power
-frame in tile order. Leave all other bits zero.
+frame in tile order. Before shifting a frame for COMMIT, require the
+exact cumulative power bits and zeros everywhere else. Reject shunts,
+breaks, stimulus and padding even if the frame would echo correctly.
+Only the planned shutdown path may add T0 KA_CUT.
 
 On failed echo, failed pulse, pin fault or loss of permission after
 startup begins, disarm debug, disable and latch Fault. Investigate,
 requalify the supply and restart with a fresh instance. Running means
-all eight commands latched. Verify rail voltage before attaching debug
-or stimulus. Follow the [cut sequence](x035-usb.md#sources-during-a-cut)
+all eight commands latched and a final 5 ms wait completed. Verify
+rail voltage before attaching debug or stimulus. Follow the [cut sequence](x035-usb.md#sources-during-a-cut)
 for planned shutdown.
 
 ## USB power commands
@@ -276,11 +279,10 @@ separately. Average charge cannot bound supply bounce.
 | Last staged start at allocation              |   418.04 |  420.54 |               500 |
 
 Keep all tiles off before configuration. The 100 mA smoke image
-can accept SCAN, but its current allowance does not cover the scan
-stress case. Use the configured 500 mA image on the protected board
-and verify host permission before SCAN. This is an operator restriction.
-Keep START separate. Do not assume a smoke image draws the full stress
-case. Check actual boot, USB, flash reads and writes against 100 mA.
+omits SCAN from discovery and rejects it on the wire. Use the configured
+500 mA image and give [explicit permission](ci-bringup.md#disarmed-scan)
+for each SCAN. Only Waiting accepts it. START requires its own grant.
+Check actual boot, USB, flash reads and writes against 100 mA.
 On permission loss disarm and stop. Qualify suspend and unplug separately.
 
 For a 4.5–5.25 V source allow ≤0.4 Ω cable loop and **≤0.25 Ω**

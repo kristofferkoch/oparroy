@@ -42,8 +42,7 @@ template <uint8_t... Commands> consteval auto capability_reply() {
 }
 
 inline constexpr auto capabilities =
-    capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo),
-                     static_cast<uint8_t>(Type::Scan)>();
+    capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo)>();
 inline constexpr auto power_capabilities =
     capability_reply<static_cast<uint8_t>(Type::Info), static_cast<uint8_t>(Type::Echo),
                      static_cast<uint8_t>(Type::Scan), static_cast<uint8_t>(Type::Start),
@@ -135,7 +134,10 @@ public:
         case Type::Echo:
             return Action::Reply;
         case Type::Scan:
-            return state() == StartupStatus::Waiting ? scan(bus) : error();
+            if constexpr (Powered) {
+                return permitted(bus, 3 + ScanWord{}.size()) ? scan(bus) : error();
+            }
+            return error();
         case Type::Start:
         case Type::Stop:
         case Type::Status:
@@ -163,12 +165,17 @@ private:
     bool m_overflow{};
     TileStartup m_tiles;
 
+    // Each SCAN or START carries its own little-endian source grant.
+    template <typename Bus> [[nodiscard]] bool permitted(const Bus& bus, unsigned length) const {
+        return m_used == length && m_bytes[1] == (source_ma & 255U) &&
+               m_bytes[2] == (source_ma >> 8U) && state() == StartupStatus::Waiting &&
+               bus.usb_authorized();
+    }
+
     template <typename Bus> [[nodiscard]] Action power(Bus& bus) {
         const auto command = static_cast<Type>(m_bytes[0]);
         if (command == Type::Start) {
-            if (m_used != 3 || m_bytes[1] != (source_ma & 255U) ||
-                m_bytes[2] != (source_ma >> 8U) || state() != StartupStatus::Waiting ||
-                !bus.usb_authorized()) {
+            if (!permitted(bus, 3)) {
                 return error();
             }
             static_cast<void>(m_tiles.poll(bus));
@@ -184,11 +191,8 @@ private:
 
     template <typename Bus> [[nodiscard]] Action scan(Bus& bus) {
         ScanWord pattern{};
-        if (m_used != 1 + pattern.size()) {
-            return error();
-        }
         for (unsigned i = 0; i < pattern.size(); ++i) {
-            pattern[i] = m_bytes[i + 1];
+            pattern[i] = m_bytes[i + 3];
         }
         ScanCapture capture{};
         if (!disarmed_scan(bus, pattern, capture)) {

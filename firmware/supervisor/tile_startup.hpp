@@ -15,6 +15,31 @@ namespace supervisor {
 // through both guards. The bus must latch transient USB and pin faults.
 enum class StartupStatus : uint8_t { Waiting, Starting, Running, Fault, Stopping, Stopped };
 
+using TileFrame = lib::Array<bool, x035_scan::clocks>;
+inline constexpr lib::Array<unsigned, 8> power_bits{
+    {x035_scan::tx::t0_power_on, x035_scan::tx::t1_power_on, x035_scan::tx::t2_power_on,
+     x035_scan::tx::t3_power_on, x035_scan::tx::t4_power_on, x035_scan::tx::t5_power_on,
+     x035_scan::tx::t6_power_on, x035_scan::tx::t7_power_on}};
+
+// Only a cumulative power prefix may reach storage. The planned stop
+// additionally needs KA_CUT to drain T0 before removing its supply.
+[[nodiscard]] constexpr bool valid_tile_frame(const TileFrame& frame, unsigned count, bool drain) {
+    if (count > power_bits.size()) {
+        return false;
+    }
+    TileFrame expected{};
+    for (unsigned i = 0; i < count; ++i) {
+        expected[power_bits[i]] = true;
+    }
+    expected[x035_scan::tx::t0_ka_cut] = drain;
+    for (unsigned i = 0; i < frame.size(); ++i) {
+        if (frame[i] != expected[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 class TileStartup {
 public:
     TileStartup() = default;
@@ -51,7 +76,7 @@ public:
         bus.disarm_debug();
         bus.drain_pots();
         frame[x035_scan::tx::t0_ka_cut] = true;
-        if (!verify(bus) || !pulse(bus)) {
+        if (!latch(bus, next, true)) {
             stop(bus);
             return;
         }
@@ -82,15 +107,17 @@ public:
         if (next != 0 && bus.now_us() - last_edge_us < interval_us) {
             return status;
         }
+        // Keep the last charging bank inside the startup exclusion too.
+        if (next == power_bits.size()) {
+            status = StartupStatus::Running;
+            return status;
+        }
         frame[power_bits[next]] = true;
-        if (!verify(bus) || !pulse(bus)) {
+        if (!latch(bus, next + 1, false)) {
             return stop(bus);
         }
         last_edge_us = bus.now_us();
         ++next;
-        if (next == power_bits.size()) {
-            status = StartupStatus::Running;
-        }
         return status;
     }
 
@@ -99,11 +126,7 @@ private:
     Phase phase{Phase::Clear};
     static constexpr uint32_t guard_us = 10;
     static constexpr uint32_t interval_us = 5000;
-    static constexpr lib::Array<unsigned, 8> power_bits{
-        {x035_scan::tx::t0_power_on, x035_scan::tx::t1_power_on, x035_scan::tx::t2_power_on,
-         x035_scan::tx::t3_power_on, x035_scan::tx::t4_power_on, x035_scan::tx::t5_power_on,
-         x035_scan::tx::t6_power_on, x035_scan::tx::t7_power_on}};
-    lib::Array<bool, x035_scan::clocks> frame{};
+    TileFrame frame{};
     uint32_t last_edge_us{};
     unsigned next{};
     StartupStatus status{StartupStatus::Waiting};
@@ -125,7 +148,7 @@ private:
         for (auto bit : power_bits) {
             frame[bit] = false;
         }
-        if (!verify(bus) || !pulse(bus)) {
+        if (!latch(bus, 0, true)) {
             return stop(bus);
         }
         return finish_shutdown(bus);
@@ -172,15 +195,17 @@ private:
         }
         // After the gated COMMIT rises under clear and the guard expires,
         // verify a fresh zero word before the first deliberate latch pulse.
-        if (!verify(bus) || !pulse(bus)) {
+        if (!latch(bus, 0, false)) {
             return stop(bus);
         }
         phase = Phase::Power;
         return status;
     }
 
-    template <typename Bus> [[nodiscard]] bool pulse(Bus& bus) const {
-        return bus.commit() && ready(bus);
+    template <typename Bus>
+    [[nodiscard]] bool latch(Bus& bus, unsigned count, bool draining) const {
+        return valid_tile_frame(frame, count, draining) && verify(bus) && bus.commit() &&
+               ready(bus);
     }
 
     // shift completes one physical rising edge synchronously. delay_us must
