@@ -1,0 +1,18 @@
+#!/bin/sh
+# Generate both boards in fresh KiCad processes with the Nix interpreter.
+set -eu
+export PYTHONPATH="$PWD/src:$PYTHONPATH"
+out=build/efuse
+mkdir -p build
+mkdir "$out"
+workers=$("$UV_PYTHON" scripts/pytest_workers.py)
+if [ "$workers" -gt 1 ]; then
+    "$UV_PYTHON" -m boards.ci.x035_efuse_route "$out/standard" &
+    standard=$!
+    rc=0
+    "$UV_PYTHON" -m boards.ci.x035_delay_route "$out/delayed" || rc=$?
+    wait "$standard"
+    exit "$rc"
+fi
+"$UV_PYTHON" -m boards.ci.x035_efuse_route "$out/standard"
+"$UV_PYTHON" -m boards.ci.x035_delay_route "$out/delayed"

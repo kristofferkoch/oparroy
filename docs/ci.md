@@ -94,7 +94,7 @@ tests. It publishes `build/pytest-results.xml` as the `pytest-report`
 JUnit artifact on pass and fail.
 
 Run `uv run pytest -m heavy` for all expensive cases. Redball runs the
-[same command](../scripts/ci) in independent source packs. Each
+[same command](../scripts/ci-pytest) in independent source packs. Each
 pack contains only its own test modules. Redball compares pass/fail
 across Nix executors. The XML stays local because timing, host names
 and worker order vary between runs.
@@ -107,6 +107,21 @@ and worker order vary between runs.
 - `pytest-route-program` checks the four programmer and reset populations.
 - `pytest-route-integrated` checks the integrated board and cut paths.
 - `pytest-route-efuse` checks both protected inlet routes and their firmware headers.
+
+[efuse-boards](../scripts/efuse-boards) builds the standard and delayed
+projects in fresh KiCad processes. Each CLI seeds KiCad’s UUID generator
+before routing so Redball can compare the original bytes. Keep the
+legacy board’s `.kicad_pro` beside its `.kicad_pcb` in the source pack.
+Loading that project consumes an extra UUID during placement. The
+`efuse-projects` artifact carries both boards, project settings, reference
+maps, generated headers and local footprint libraries. It excludes editor
+state. Use `scripts/check-sparse --keep efuse-boards` to inspect the files.
+
+`scripts/check-sparse pytest-route-efuse` builds the artifact and runs
+the [checks](../tests/test_x035_efuse_route.py) in a separate source tree.
+The verifier copies each project from `OPARROY_EFUSE_BOARDS` to a temporary
+directory for DRC. Missing inputs fail verification. Leave the variable
+unset for local pytest to build each board from source.
 
 Mark expensive cases with `@pytest.mark.heavy` or use
 `pytestmark = pytest.mark.heavy` for a whole module. Include the module

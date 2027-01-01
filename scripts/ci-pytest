@@ -1,0 +1,37 @@
+#!/bin/sh
+# Keep firmware jobs out of pytest source packs.
+set -eu
+here=$(dirname "$0")
+. "$here/ci-common"
+export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+
+case "$1" in
+    pytest)
+        selection="not heavy"
+        uv sync --frozen
+        ;;
+    pytest-heavy)
+        selection=heavy
+        # Use the exported DSL directly. Building package metadata needs README.md.
+        export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+        uv sync --frozen --no-install-project
+        ;;
+    *) echo "unknown pytest gate: $1" >&2; exit 1 ;;
+esac
+
+# Missing project footprints would silently skip KiCad tests.
+group_run "KiCad footprints" uv run --no-sync python -c 'import pcbnew; from oparroy.dsl import KiCadLibraries; KiCadLibraries.from_env()'
+mkdir -p build
+worker_cap=$(uv run --no-sync python scripts/pytest_workers.py)
+pytest_rc=0
+group_run "$1" uv run --no-sync pytest -m "$selection" -n auto --maxprocesses="$worker_cap" --dist=worksteal --max-worker-restart=0 --durations=20 --junitxml=build/pytest-results.xml || pytest_rc=$?
+if [ -f build/pytest-results.xml ]; then
+    if metrics=$(uv run --no-sync python "$here/pytest_metrics.py" build/pytest-results.xml); then
+        if [ -n "$metrics" ]; then
+            printf '%s\n' "$metrics" | while IFS=' ' read -r key value; do
+                rb_metric "$key" "$value"
+            done
+        fi
+    fi
+fi
+exit "$pytest_rc"

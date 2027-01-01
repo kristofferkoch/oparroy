@@ -11,7 +11,7 @@ from itertools import pairwise
 
 import pcbnew
 
-from boards.ci.emc import ADC_NETS, SUPERVISOR_NETS, X035_SCAN_NETS
+from boards.ci.route_nets import ADC_NETS, SUPERVISOR_NETS, X035_SCAN_NETS
 
 type Point = tuple[int, int, int]  # x, y, layer
 type Graph = dict[Point, list[Edge]]

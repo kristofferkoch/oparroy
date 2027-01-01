@@ -8,68 +8,77 @@ source  = ["redball.toml"]
 command      = "nix develop -c scripts/ci lint"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "scripts/ci", "boards/**.py", "firmware/**.py", "scripts/**.py"]
+source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "scripts/ci", "scripts/ci-common", "boards/**.py", "firmware/**.py", "scripts/**.py"]
 
 [laws]
 command      = "nix develop -c scripts/ci laws"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "scripts/ci"]
+source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "scripts/ci", "scripts/ci-common"]
 
 [pytest]
-command = "nix develop -c scripts/ci pytest"
+command = "nix develop -c scripts/ci-pytest pytest"
 labels  = "nix"
 source  = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "tests/**", "design/**", "circuits/**", "scripts/**", "firmware/**", "boards/**", "docs/t0-layout.md", "docs/t0-*.svg", "datasheets/**"]
 [pytest.outputs]
 pytest-report = "build/pytest-results.xml"
 
 [pytest-layout]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{ci_bypass,ci_copper,ci_freerouting,ci_layout,ci_replay,ci_scan_order,ci_scan_paths,ci_stitch}.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_jumpers,ci_layout,ci_parts,ci_pcb,ci_power,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clock,core,discrete,full,input,input_layout,models,node,periphery,pins,tile}.py", "boards/ci/{address_bypass,bypass,cable_returns,copper,coupling,emc,freeroute,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,scan_order,scan_paths,score,stitch}.py", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "boards/ci/candidates/{scan-moves.json,scan-route.txt,other-route.txt}", "tests/fixtures/freerouting-*"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{ci_bypass,ci_copper,ci_freerouting,ci_layout,ci_replay,ci_scan_order,ci_scan_paths,ci_stitch}.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_jumpers,ci_layout,ci_parts,ci_pcb,ci_power,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clock,core,discrete,full,input,input_layout,models,node,periphery,pins,tile}.py", "boards/ci/{address_bypass,bypass,cable_returns,copper,coupling,emc,freeroute,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,route_nets,scan_order,scan_paths,score,stitch}.py", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "boards/ci/candidates/{scan-moves.json,scan-route.txt,other-route.txt}", "tests/fixtures/freerouting-*"]
 
 [pytest-route-copper]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_{x035_discrete_route,x035_measurement,x035_route}.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_layout,ci_parts,ci_pcb,ci_power,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clock,core,discrete,full,input,input_layout,models,node,periphery,pins,tile}.py", "boards/ci/{address_bypass,bypass,cable_returns,cleanup,copper,coupling,emc,freeroute,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,scan_order,scan_paths,score,stitch}.py", "boards/ci/x035_{ac_search,copper,discrete_route,jig,local,route,spread,supervisor}.py", "boards/ci/candidates/x035-{discrete.txt,reverse.txt,route.txt}"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_{x035_discrete_route,x035_measurement,x035_route}.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_layout,ci_parts,ci_pcb,ci_power,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clock,core,discrete,full,input,input_layout,models,node,periphery,pins,tile}.py", "boards/ci/{address_bypass,bypass,cable_returns,cleanup,copper,coupling,emc,freeroute,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,route_nets,scan_order,scan_paths,score,stitch}.py", "boards/ci/x035_{ac_search,copper,discrete_route,jig,local,route,spread,supervisor}.py", "boards/ci/candidates/x035-{discrete.txt,reverse.txt,route.txt}"]
 
 [pytest-route-program]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_x035_program.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_layout,ci_parts,ci_pcb,ci_power,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clock,core,discrete,full,input,input_layout,local,models,node,periphery,pins,program,reset,tile}.py", "boards/ci/{address_bypass,bypass,cable_returns,cleanup,copper,coupling,emc,freeroute,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,scan_order,score,stitch}.py", "boards/ci/x035_{ac_search,copper,discrete_route,jig,local,local_route,program_route,reset_route,route,spread,supervisor}.py", "boards/ci/candidates/x035-{discrete.txt,local.txt,program.txt,reset.txt}"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_x035_program.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_layout,ci_parts,ci_pcb,ci_power,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clock,core,discrete,full,input,input_layout,local,models,node,periphery,pins,program,reset,tile}.py", "boards/ci/{address_bypass,bypass,cable_returns,cleanup,copper,coupling,emc,freeroute,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,route_nets,scan_order,score,stitch}.py", "boards/ci/x035_{ac_search,copper,discrete_route,jig,local,local_route,program_route,reset_route,route,spread,supervisor}.py", "boards/ci/candidates/x035-{discrete.txt,local.txt,program.txt,reset.txt}"]
 
 [pytest-route-integrated]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_{x035_cut,x035_integrated}.py", "design/{__init__,bins,ch32v003,ci_board,ci_dfm,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_quote,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clear,clock,core,damp,delay,delay_parts,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{cable_returns,cleanup,copper,emc,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,cut,damp_route,discrete_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/candidates/x035-{damp.txt,discrete.txt,integrated.txt,local.txt,program.txt}"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_{x035_cut,x035_integrated}.py", "design/{__init__,bins,ch32v003,ci_board,ci_dfm,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_quote,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clear,clock,core,damp,delay,delay_parts,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{cable_returns,cleanup,copper,emc,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,route_nets,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,cut,damp_route,discrete_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/candidates/x035-{damp.txt,discrete.txt,integrated.txt,local.txt,program.txt}"]
+
+[efuse-boards]
+command      = "nix develop -c scripts/efuse-boards"
+labels       = "nix"
+reproducible = true
+source       = ["flake.nix", "flake.lock", "nix/**", "src/oparroy/{__init__,stock}.py", "src/oparroy/dsl/**", "scripts/pytest_workers.py", "boards/lib/**", "scripts/efuse-boards", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clear,clock,core,damp,delay,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{cleanup,copper,grid-layout,replay,route_nets,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,damp_route,delay_route,discrete_route,efuse_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/oparroy-ci.kicad_pcb", "boards/ci/oparroy-ci.kicad_pro", "boards/ci/placement-map.json", "boards/ci/models/**", "boards/ci/candidates/x035-{bas.txt,clear.txt,damp.txt,delay.json,delay.txt,discrete.txt,efuse.txt,integrated.txt,local.txt,program.txt,segments.txt}"]
+[efuse-boards.outputs]
+efuse-projects = "build/efuse/*/{ac-efuse.kicad_pcb,ac-efuse.kicad_pro,ac-efuse.json,x035_program.hpp,x035_scan.hpp,fp-lib-table,footprints/**/*.kicad_mod}"
 
 [pytest-route-efuse]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c env OPARROY_EFUSE_BOARDS=build/efuse scripts/ci-pytest pytest-heavy"
 labels       = "nix"
+inputs       = ["source", "efuse-projects"]
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_x035_efuse_route.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_layout,ci_parts,ci_pcb,ci_power,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_ibis,ac_parts,ac_screen,array,band,clear,clock,core,damp,delay,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{address_bypass,bypass,cable_returns,cleanup,copper,emc,grid-layout,plane_impedance,replay,return_path,return_transfer,scan_damp,scan_delay,scan_drive,scan_dvi,scan_margin,scan_order,scan_paths,scan_si,stitch}.py", "boards/ci/x035_{ac_layout,ac_search,copper,damp_route,delay_route,discrete_route,efuse_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/candidates/x035-{bas.txt,clear.txt,damp.txt,delay.json,delay.txt,discrete.txt,efuse.txt,integrated.txt,local.txt,program.txt,segments.txt}", "firmware/supervisor/x035_{program,scan}.hpp", "circuits/scan-plane/transient.cir"]
+source       = ["flake.nix", "flake.lock", "nix/**", "src/oparroy/{__init__,stock}.py", "src/oparroy/dsl/**", "scripts/pytest_workers.py", "boards/lib/**", "pyproject.toml", "uv.lock", ".python-version", "tests/conftest.py", "tests/test_x035_efuse_route.py", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_layout,ci_parts,ci_pcb,ci_power,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clear,clock,core,damp,delay,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{address_bypass,bypass,cable_returns,copper,emc,plane_impedance,return_path,return_transfer,route_nets,scan_damp,scan_delay,scan_margin,scan_order,scan_paths,scan_si}.py", "boards/ci/x035_{ac_layout,ac_search,spread,supervisor}.py", "firmware/supervisor/x035_{program,scan}.hpp", "circuits/scan-plane/transient.cir"]
 
 [pytest-capture]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{ci_netcheck,ci_quote,dsl_kicad10,dsl_layout_check,dsl_pcb_merge,x035_array,x035_band_walk,x035_delay,x035_full,x035_input,x035_spread}.py", "design/{__init__,bins,ch32v003,ci_board,ci_dfm,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_quote,ci_restart,ci_supply,ci_tiles,node,node_board,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_ibis,ac_parts,ac_protection,ac_screen,array,band,clear,clock,core,damp,delay,delay_parts,discrete,efuse,efuse_sim,full,input,input_layout,inrush,local,models,node,operating,periphery,pins,pot_cut,power_trial,program,reset,restart,tile,tps,usb,watchdog_cut}.py", "boards/ci/{cable_returns,cleanup,copper,emc,grid-layout,plane_impedance,replay,return_path,return_transfer,scan_damp,scan_delay,scan_drive,scan_dvi,scan_margin,scan_order,scan_paths,scan_si,stitch}.py", "boards/ci/x035_{ac_search,copper,damp_route,discrete_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "boards/node/**", "tests/fixtures/board_pass.*", "circuits/x035-efuse/**"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{ci_netcheck,ci_quote,dsl_kicad10,dsl_layout_check,dsl_pcb_merge,x035_array,x035_band_walk,x035_delay,x035_full,x035_input,x035_spread}.py", "design/{__init__,bins,ch32v003,ci_board,ci_dfm,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_quote,ci_restart,ci_supply,ci_tiles,node,node_board,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_ibis,ac_parts,ac_protection,ac_screen,array,band,clear,clock,core,damp,delay,delay_parts,discrete,efuse,efuse_sim,full,input,input_layout,inrush,local,models,node,operating,periphery,pins,pot_cut,power_trial,program,reset,restart,tile,tps,usb,watchdog_cut}.py", "boards/ci/{cable_returns,cleanup,copper,emc,grid-layout,plane_impedance,replay,return_path,return_transfer,route_nets,scan_damp,scan_delay,scan_drive,scan_dvi,scan_margin,scan_order,scan_paths,scan_si,stitch}.py", "boards/ci/x035_{ac_search,copper,damp_route,discrete_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "boards/node/**", "tests/fixtures/board_pass.*", "circuits/x035-efuse/**"]
 
 [pytest-bench]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{dsl_spice,phy_segment_benches,scan_bench,scan_walk,watchdog_supervisor_benches}.py", "design/{__init__,bins,ch32v003,ci_parts,ci_tiles,node,node_pins,parts_db,phy_frontend,phy_segment,scan_plane,scan_sim,segment,status_leds,watchdog_chargepump}.py", "scripts/sim-run", "circuits/{lib,phy-segment,scan-plane,watchdog-chargepump,watchdog-supervisor}/**"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{dsl_spice,phy_segment_benches,scan_bench,scan_walk,watchdog_supervisor_benches}.py", "design/{__init__,bins,ch32v003,ci_parts,ci_tiles,node,node_pins,parts_db,phy_frontend,phy_segment,scan_plane,scan_sim,segment,status_leds,watchdog_chargepump}.py", "scripts/sim-run", "circuits/{lib,phy-segment,scan-plane,watchdog-chargepump,watchdog-supervisor}/**"]
 
 [pytest-sim]
-command      = "nix develop -c scripts/ci pytest-heavy"
+command      = "nix develop -c scripts/ci-pytest pytest-heavy"
 labels       = "nix"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{ci_acquisition,ci_restart,x035_ac_cut,x035_ac_protection,x035_ac_screen,x035_efuse,x035_inrush,x035_jig_release,x035_loop,x035_opto,x035_power_trial,x035_split_bias,x035_supply,x035_watchdog_cut}.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_cut,ac_parts,ac_protection,ac_screen,array,band,cable,clear,clear_sim,clock,core,damp,delay,discrete,efuse,efuse_sim,full,input,input_layout,inrush,local,models,node,operating,periphery,pins,power_trial,program,reset,restart,tile,tps,usb,watchdog_cut}.py", "boards/ci/{cable_returns,cleanup,copper,emc,plane_impedance,replay,return_path,return_transfer,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,discrete_route,local,route,spread,supervisor}.py", "circuits/lib/x035_{interlock,jig}.spi", "circuits/x035-efuse/**"]
+source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "tests/test_{ci_acquisition,ci_restart,x035_ac_cut,x035_ac_protection,x035_ac_screen,x035_efuse,x035_inrush,x035_jig_release,x035_loop,x035_opto,x035_power_trial,x035_split_bias,x035_supply,x035_watchdog_cut}.py", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_cut,ac_parts,ac_protection,ac_screen,array,band,cable,clear,clear_sim,clock,core,damp,delay,discrete,efuse,efuse_sim,full,input,input_layout,inrush,local,models,node,operating,periphery,pins,power_trial,program,reset,restart,tile,tps,usb,watchdog_cut}.py", "boards/ci/{cable_returns,cleanup,copper,emc,plane_impedance,replay,return_path,return_transfer,route_nets,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,discrete_route,local,route,spread,supervisor}.py", "circuits/lib/x035_{interlock,jig}.spi", "circuits/x035-efuse/**"]
 
 [hooks]
 command = "nix develop -c scripts/ci hooks"
@@ -85,7 +94,7 @@ source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", 
 command      = "nix develop -c scripts/ci supervisor"
 labels       = "nix"
 reproducible = true
-source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "firmware/supervisor/**", "firmware/lib/**", "scripts/ci"]
+source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "firmware/supervisor/**", "firmware/lib/**", "scripts/ci", "scripts/ci-common"]
 [supervisor.outputs]
 supervisor-images = "supervisor-images/**"
 
@@ -104,7 +113,7 @@ command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/cable-reach/tb_*.cir"
 labels  = "nix"
 jobs    = "auto"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/cable-reach/**"]
+source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/ci-common", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/cable-reach/**"]
 
 [sim-measurement-tile]
 command      = "nix develop -c scripts/ci sim {}"
@@ -112,35 +121,35 @@ foreach      = "circuits/measurement-tile/tb_*.cir"
 labels       = "nix"
 jobs         = "auto"
 reproducible = true
-source       = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/measurement-tile/**"]
+source       = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/ci-common", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/measurement-tile/**"]
 
 [sim-phy-segment]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/phy-segment/tb_*.cir"
 labels  = "nix"
 jobs    = "auto"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/phy-segment/**"]
+source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/ci-common", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/phy-segment/**"]
 
 [sim-scan-plane]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/scan-plane/tb_*.cir"
 labels  = "nix"
 jobs    = "auto"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/scan-plane/**"]
+source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/ci-common", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/scan-plane/**"]
 
 [sim-watchdog-chargepump]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/watchdog-chargepump/tb_*.cir"
 labels  = "nix"
 jobs    = "auto"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-chargepump/**"]
+source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/ci-common", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-chargepump/**"]
 
 [sim-watchdog-supervisor]
 command = "nix develop -c scripts/ci sim {}"
 foreach = "circuits/watchdog-supervisor/tb_*.cir"
 labels  = "nix"
 jobs    = "auto"
-source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-supervisor/**"]
+source  = ["flake.nix", "flake.lock", "nix/**", "meson.build", "meson.options", "meson/**", "circuits/meson.build", "circuits/lib/**", "scripts/ci", "scripts/ci-common", "scripts/spice-emit", "scripts/sim-run", "README.md", "pyproject.toml", "uv.lock", ".python-version", "src/**", "design/**", "boards/lib/**", "circuits/watchdog-supervisor/**"]
 
 [tags.linux]
 health = 'test "$(uname -s)" = "Linux" && test -x /usr/local/bin/redball'

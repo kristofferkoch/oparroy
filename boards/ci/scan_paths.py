@@ -20,7 +20,7 @@ from typing import TypedDict
 
 import pcbnew
 
-from boards.ci.emc import SCAN_NETS, X035_SCAN_NETS
+from boards.ci.route_nets import SCAN_NETS, X035_SCAN_NETS
 from design import x035_discrete, x035_full
 from design.ci_board import capture
 from oparroy.dsl import KiCadLibraries, PinType

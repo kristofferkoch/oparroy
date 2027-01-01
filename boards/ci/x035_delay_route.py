@@ -4,6 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
+import pcbnew
+
 from boards.ci import x035_copper, x035_efuse_route, x035_integrated_route, x035_route
 from design import x035_delay, x035_local, x035_program
 from oparroy.dsl import KiCadLibraries
@@ -76,4 +78,6 @@ def generate(directory: Path) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    # Seed only the standalone process. KiCad sorts items by UUID on save.
+    pcbnew.KIID.SeedGenerator(35)
     generate(parser.parse_args().directory)

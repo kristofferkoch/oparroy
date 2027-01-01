@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pcbnew
 
-from boards.ci import scan_drive, scan_dvi, scan_paths, scan_si
+from boards.ci import scan_paths, scan_si
 from boards.ci.scan_paths import Distance, Route, Tree
 from design import x035_damp, x035_efuse
 from oparroy.dsl import Circuit, KiCadLibraries
@@ -115,6 +115,8 @@ def routed_tree(
 
 def _capacitive(routes: dict[str, Route], jobs: int) -> list[dict[str, float]]:
     """Cross independent Thevenin drivers with uniform loads, including 10 pF."""
+    from boards.ci import scan_drive  # noqa: PLC0415
+
     drivers = list(product((20, 50), (1, 5)))
     loads = (4, 8, 10)
 
@@ -149,6 +151,8 @@ def _fitted(
     routes: dict[str, Route], text: str, jobs: int, *, guarded: bool, fine: bool
 ) -> list[dict[str, float]]:
     """Use the fitted RP2040 command only on trees driven by that pad."""
+    from boards.ci import scan_drive, scan_dvi  # noqa: PLC0415
+
     loads = (4, 8, 10) if guarded else (4, 8)
     drivers = list(product((20, 50), (1, 5))) if guarded else []
     commits = {
@@ -196,6 +200,8 @@ def _fitted(
 
 def main() -> None:
     """Report threshold returns and required timing for all matched cases."""
+    from boards.ci import scan_drive  # noqa: PLC0415
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("board", type=Path)
     parser.add_argument("hc165", type=Path, nargs="?")

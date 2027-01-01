@@ -2,28 +2,10 @@
 # Run inside the pinned dev shell in a fresh Redball source pack.
 set -eu
 export UV_PROJECT_ENVIRONMENT="$PWD/.venv"
+. "$(dirname "$0")/ci-common"
 
 host_setup() {
     meson setup build/host --native-file meson/native/clang.ini
-}
-
-group_run() {
-    title=$1
-    shift
-    echo "::group::$title"
-    if "$@"; then
-        rc=0
-    else
-        rc=$?
-    fi
-    echo "::endgroup::"
-    return "$rc"
-}
-
-rb_metric() {
-    if command -v redball >/dev/null 2>&1; then
-        redball metric "$@" || true
-    fi
 }
 
 supervisor_build() {
@@ -48,30 +30,6 @@ hooks_run() {
         LYCHEE_OFFLINE=true pre-commit run --all-files --show-diff-on-failure
 }
 
-pytest_metrics() {
-    uv run --frozen python - build/pytest-results.xml <<'PY'
-import sys
-import xml.etree.ElementTree as ET
-
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except (OSError, ET.ParseError):
-    sys.exit(1)
-suites = [root] if root.tag == "testsuite" else root.findall("testsuite")
-if not suites:
-    sys.exit(1)
-try:
-    totals = [
-        (key, sum(int(s.attrib.get(key, "0")) for s in suites))
-        for key in ("tests", "failures", "errors", "skipped")
-    ]
-except ValueError:
-    sys.exit(1)
-for key, value in totals:
-    print(f"pytest_{key} {value}")
-PY
-}
-
 case "$1" in
     lint)
         uv sync --frozen
@@ -79,27 +37,7 @@ case "$1" in
         uv run --frozen ruff format --check --force-exclude
         ;;
     pytest|pytest-heavy)
-        selection="not heavy"
-        if [ "$1" = pytest-heavy ]; then
-            selection=heavy
-        fi
-        uv sync --frozen
-        # Missing project footprints would silently skip KiCad tests.
-        group_run "KiCad footprints" uv run --frozen python -c 'import pcbnew; from oparroy.dsl import KiCadLibraries; KiCadLibraries.from_env()'
-        mkdir -p build
-        worker_cap=$(uv run --frozen python scripts/pytest_workers.py)
-        pytest_rc=0
-        group_run "$1" uv run --frozen pytest -m "$selection" -n auto --maxprocesses="$worker_cap" --dist=worksteal --max-worker-restart=0 --durations=20 --junitxml=build/pytest-results.xml || pytest_rc=$?
-        if [ -f build/pytest-results.xml ]; then
-            if metrics=$(pytest_metrics); then
-                if [ -n "$metrics" ]; then
-                    printf '%s\n' "$metrics" | while IFS=' ' read -r key value; do
-                        rb_metric "$key" "$value"
-                    done
-                fi
-            fi
-        fi
-        exit "$pytest_rc"
+        exec "$(dirname "$0")/ci-pytest" "$1"
         ;;
     laws)
         uv sync --frozen
