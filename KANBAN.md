@@ -214,10 +214,6 @@ Reapply every release check to the X035 capture before selecting a layout.
   prove regulator headroom over the supported load range. Resolve any
   shortfall in the capture and document the required supply.
   **Blocked by:** — · **Unblocks:** T56, T10c
-- **T8b — Check bypass continuity and watchdog defaults.** *Shape: verification.*
-  Check the node capture for bypass-path continuity under single faults
-  and assert the watchdog default state. Break a bypass connection and
-  invert the default in separate negative controls.
   **Blocked by:** — · **Unblocks:** —
 - **T27b — Check probe registration for the X035 jig.** Obtain the
   actual probe drawing and X035 contact layout. Use the

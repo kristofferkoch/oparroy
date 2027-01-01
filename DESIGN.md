@@ -495,12 +495,16 @@ Requirement (unchanged): RX→TX bypass is the **default state**; the MCU
 must actively deassert it. Semi-passive — no firmware in the bypass
 path itself.
 
-Measured (ngspice, swept across both select-threshold edges
-0.99/2.31 V):
+The standalone node simulation sweeps the UMW select limits of
+0.99 V and 2.4 V. The separate watchdog benches use 0.99 V and 2.31 V.
 
-- **Engage speed**: bypass closes ~0.5 ms after the last keep-alive
-  edge — link-level, sub-frame. Bit-level bypass switching is neither
-  needed nor achievable with this class of circuit.
+- **Engage speed**: the [standalone node simulation](tests/test_node_capture.py)
+  puts `sel` below 0.99 V in 0.48 ms when PD3 goes high impedance
+  or stays low. If PD3 sticks high on a rising edge, Cp also feeds
+  the pump diode and the crossing takes 1.66 ms. These are nominal
+  simulations with a 3.3 MΩ pull-up on select. The test checks ring A
+  continuity with the rail intact at both [UMW select limits](datasheets/SN74LVC1G3157/notes/umw.md).
+  A broken bypass component or connector can still open the path.
 - **Missed-pulse tolerance**: one dropped 50 µs keep-alive cycle droops
   sel only to ~2.5 V, still above the 2.31 V VIH edge — no spurious
   engage.
