@@ -195,6 +195,134 @@ the first byte. With the fitted contact clamps and 2 pF local, it gives
 with the 1.8 and 3 mA tile link allowances. Measure actual activity and
 ripple. These are estimates with no guaranteed upper bound.
 
+## Rail allocations
+
+**The last staged start leaves 6.96 mA to the 425 mA screen.**
+Use the following allocations for attended qualification. They constrain
+the load we can accept. They do not establish what the assembled board
+draws. Require the [inlet and recovery checks](x035-electrical.md#power-and-restart)
+before enabling the array. Exclude external loads, fault stimulus,
+debug contention and powered probes on the target reference.
+
+Run from the project shell with the routed PCB and its sibling JSON map.
+
+```sh
+uv run --frozen python -m boards.ci.x035_rails build/protected/ac-efuse.kicad_pcb --startup > build/rails.json
+```
+
+The [screen](../boards/ci/x035_rails.py) records the PCB hash, checks
+pad mapping and fingerprints the fitted values and pin numbers on
+each supply. The [scan replay](x035-delay.md#what-the-driver-sees)
+file gives 243 direct shared 3V3 attachments including bypasses and
+test points, 16–19 on each switched rail and three on T6/F8_sns.
+Reconcile the supplier archive and substitutions before carrying these
+results to another file. The shunt, UIM sense pins and switch output
+carry the T6 path. Count the load once downstream and the INA supply
+once on shared 3V3.
+
+### Load limits
+
+- **Raw VBUS ≤2.5 mA** outside the eFuse output after charging. At
+  5.25 V allow 610 µA for [U128](../datasheets/TPS259470/notes/facts.md)
+  and put full voltage across each of Rdrive, Ren, Rflt, Rov and Rred
+  at −5%, even with the red LED shorted. Sum 2.092 mA. Verify the
+  residual for leakage and tolerances. Check exposed capacitor inrush
+  separately at attach.
+- **Shared ≤150 mA fused**, including ≤11 mA U30 ground. Retain the
+  [midrail scenario](#current) with its 30 mA internal scan reserve
+  and supervisor link allowance. Replace green LED current with
+  3.4 V / 446.5 Ω, charge all three 47 kΩ address pulls at −5%, and
+  replace the shunt and buffer switching estimates with the routed
+  calculation below. This gives 144.39 mA before off-tile injection
+  or programming. Allow 321 µA per unpowered neighbour as a
+  [cut trial](x035-electrical.md#attended-cut-procedure). During single-tile
+  debug, budget both wires at ≤300 pF each including probes and ≤1 MHz
+  charging frequency, another 2.04 mA. This leaves 1.32 mA shared.
+  Verify target flash draw within its tile limit. These ceilings do
+  not qualify debug timing or authorize concurrent programming and traffic.
+- **Each powered tile ≤25 mA** excluding its own ramp charge. The
+  heavy case leaves 1.13 mA on T0, 0.53 mA on each odd tile, 1.14 mA
+  on T2 and T4 and 1.81 mA on T6. Include local pulls, indicators,
+  watchdog and payload alongside both links. Check MCU, flash, buzzer,
+  LED duty, sustained training and worst traffic independently.
+  [Typical MCU draw](ci-supply.md#x035-dc-budget) and the link model
+  give no maximum. Measure each branch, including T0 watchdog release
+  during STOP. Do not average excess on one tile across idle tiles.
+- **One charging bank ≤68.04 mA** on top of the running allocation.
+  Use (10.3 + 0.2) µF × 1.2 × 5.4 mV/µs. Check effective load,
+  slew and completion before the next enable at least 5 ms later.
+  The [switch](../datasheets/TPS22919/notes/facts.md) lacks a maximum
+  slew guarantee. If the branch draws more, withhold the next start.
+  Longer spacing cannot fix a single excessive ramp.
+
+For scan, sum the fine ladder capacitances and allow 10 pF per input.
+Add the +5% serial capacitors and typical buffer CPD as in the
+[current study](#current). At 3.4 V and 1 MHz charge SRCLK every cycle,
+serial data every other cycle, clear and COMMIT once per 104 clocks
+and each address output once per 208 clocks. SRCLK totals 202.68 pF.
+North, south and middle including CPD reach 104.41, 79.97 and 97.69 pF.
+Total modeled charging across 21 trees is 2.811 mA. Keep endpoint
+I/O and internal losses in the reserves. Check [pin pulses](x035-delay.md#first-article-scan-stress)
+separately. Average charge cannot bound supply bounce.
+
+### Host and dropout
+
+| State                                        | Fused mA | VBUS mA | Host allowance mA |
+| -------------------------------------------- | -------: | ------: | ----------------: |
+| Recovery write estimate with green allowance |    84.45 |   86.95 |               100 |
+| Disarmed scan stress                         |   146.96 |  149.46 |               500 |
+| One target programming trial                 |   173.68 |  176.18 |               500 |
+| Eight tiles with both links at allocation    |   350.00 |  352.50 |               500 |
+| Last staged start at allocation              |   418.04 |  420.54 |               500 |
+
+Keep all tiles off before configuration. The 100 mA smoke image
+can accept SCAN, but its current allowance does not cover the scan
+stress case. Use the configured 500 mA image on the protected board
+and verify host permission before SCAN. This is an operator restriction.
+Keep START separate. Do not assume a smoke image draws the full stress
+case. Check actual boot, USB, flash reads and writes against 100 mA.
+On permission loss disarm and stop. Qualify suspend and unplug separately.
+
+For a 4.5–5.25 V source allow ≤0.4 Ω cable loop and **≤0.25 Ω**
+combined connector, PCB and return losses to U30, excluding the
+45 mΩ eFuse screen. At maximum staged load the low corner gives
+4.5 − 0.42054 × 0.65 − 0.41804 × 0.045 = **4.208 V** at U30.
+Loss is monotonic in both currents, so smaller loads retain
+about 108 mV or more above the [4.10 V screen](../datasheets/TLV1117LV/notes/facts.md#ci-substitution-trial).
+Require measured dropout ≤700 mV across load and temperature. At the
+high corner keep overshoot below the [OVLO threshold](x035-efuse.md#circuit-and-recovery).
+At 350 mA fused and 3.2 V out the steady U30 loss screen is 0.753 W.
+Repeat the [thermal check](#steady-thermal-model) at the accepted load.
+
+Require 3.25–3.40 V at U30 OUT while regulated. Allow ≤40 mΩ common
+distribution loop at 418.04 mA and ≤0.70 Ω branch copper and return
+at 25 mA. Allocate ≤225 mΩ to the switch and ≤83 mΩ to the T6 shunt.
+This leaves ≥3.208 V on running T6 and ≥3.210 V elsewhere. Measure
+differentially at each load and U30, including the shared consumers,
+while another tile starts. Include the actual return path in each drop.
+Exclude the charging tile from the running floor until settled. The
+resistance figures are acceptance limits. Confirm them on the assembly,
+especially the switch at 3.2 V and the shared return. The combined
+[regulation spread](../datasheets/TLV1117LV/notes/facts.md#ci-substitution-trial)
+alone cannot establish the required output floor.
+
+### Startup cross-checks
+
+At 4.5 and 5.25 V the optional [startup deck](#startup-transients)
+with 139 mA shared output, 25 mA per tile and 0.5 µs steps reaches
+413.54 mA fused, ≤414.36 mA at VBUS and 3.260 V minimum shared rail.
+Minimum U30 input is 4.316 V at low line. This separate resistive
+trial retains the original cable, switch, LED and PCB assumptions.
+Use the allocation calculation above for the additional drop allowances.
+
+All eight ramping together demand 894.32 mA before limiting. One extra
+470 Ω high-side fault path at −5% to ground during the last start
+raises demand to 425.65 mA. Exclude both cases. The [eFuse trip range](../datasheets/TPS259470/notes/facts.md)
+extends above 500 mA. It cannot enforce host permission. Verify actual
+limiting threshold, no fault indication and the transient and DC limits
+at each step. Stop on a failed limit and review the capture or operating
+mode before retrying.
+
 ## Startup transients
 
 The [protected inlet](x035-efuse.md) drives a 4.5 V source case with
