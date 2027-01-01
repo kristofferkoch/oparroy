@@ -40,7 +40,9 @@ shift, including echo verification and the final bit. A frame therefore
 takes at least 104 µs. The target transport must sample before the edge,
 complete the edge before returning and implement a minimum-duration
 delay. Verify SRCLK and the address settling interval before granting
-programming access on hardware. The repository has a host test double.
+programming access on hardware. The [RP2040 transport](../firmware/supervisor/rp2040/main.cpp)
+samples before the rising edge and requests 2 µs waits on either side
+of it. Verify the loaded waveform separately.
 
 KiCad 10.0.9 reports zero violations and zero opens on `d0fc718aa79a`.
 Relative to the previous 47 Ω layout, the cleaned board adds 23 vias
@@ -181,7 +183,7 @@ a via or uses the rear assembly side.
 Power down and remove both links to open the data paths. Check TP83
 to TP92 and TP93 to TP84 for loss of direct continuity before powering
 either tile. Refit both for normal operation. The grounds stay common.
-Use the [power-cut procedure](ci-bringup.md#decisions-before-ordering)
+Use the [power-cut procedure](ci-bringup.md#first-article-checks)
 for the other connections. Thermal figures from the previous
 copper remain comparison results.
 
@@ -332,3 +334,96 @@ For R424–R426 quote **47 Ω, 1%, 0402**. One candidate is UNI-ROYAL
 0402WGF470JTCE ([C25118](https://www.lcsc.com/product-detail/C25118.html)).
 Confirm stock and the assembly mapping for all three placements.
 The 0603 entry for 47 Ω does not fit these pads.
+
+## First-article scan stress
+
+**Restrict the prototype to attended characterization.** Accept the
+modeled clear and buffered address pulses for isolated measurements
+with debug disconnected and tiles off. Keep repetitive COMMIT and
+address cycling out of service until measured loads and vendor pulse
+guidance support them. The order alone establishes no electrical margin.
+Match copper, [part numbers](../design/x035_delay_parts.py) and any
+substitutions to the delivered assembly first.
+
+### What the driver sees
+
+The [routed replay](#reproduction) on local PCB SHA256
+`12e492dc0ba185f715aaf7a123771e7b9cf152de1156ea5f17c3d54407a2418d`
+reproduces the [timing results](#routed-timing-results) with U20 and
+U21 selected. This file differs in hash from the [handoff](x035-dfm.md).
+The pad check and matching extrema cannot identify the production files.
+
+For each broadcast tree take the largest absolute source current in
+`rows` and scale linearly to 3.4 V. Use 3.2 V for north, south, middle
+and A2, 3.3 V elsewhere. For the second trial keep that seed's loads,
+resistors and drive impedance. Change only the PWL ramp to 5 ns
+(end at 7 ns). Peaks in mA, rounded independently.
+
+| Driver and net | Seed |   Ω | Ramp ns | Peak | 5 ns |
+| -------------- | ---: | --: | ------: | ---: | ---: |
+| U129.8 clear   |   15 |  20 |     0.5 | 31.1 | 23.6 |
+| U138.6 north   |    2 |  15 |     0.5 | 41.0 | 26.0 |
+| U138.4 south   |   15 |  15 |     0.5 | 37.5 | 18.5 |
+| U139.6 middle  |    2 |  15 |     0.5 | 39.4 | 25.1 |
+| U19.7 A0       |   15 |  50 |       1 | 43.8 | 20.6 |
+| U19.2 A1       |   18 |  50 |       1 | 42.1 | 13.6 |
+| U18.1 A2       |   51 |  50 |       1 | 38.1 | 20.8 |
+| U140.6 COMMIT  |   15 |  20 |     0.5 | 42.9 | 36.1 |
+| U39.29 SRCLK   |   15 |  20 |     0.5 | 43.0 | 37.3 |
+
+**Check COMMIT first.** Even the slower trial crosses the
+[HCS08](../datasheets/SN74HCS08/notes/facts.md#commit-drive) 35 mA
+continuous screen. The three [HC594](../datasheets/SN74HC594/notes/facts.md)
+address outputs cross it at 1 ns. U19's two independent maxima sum to
+85.9 mA against 70 mA continuous through either rail pin. That sum
+excludes other outputs and internal switching and assumes aligned peaks.
+These flags neither establish damage from a short pulse nor authorize it.
+Compare SRCLK separately with the [RP2040 bank budget](../datasheets/RP2040/notes/pinout.md#reset-bias-and-gpio-current).
+The 20 Ω source is a sensitivity case. The
+[transport](../firmware/supervisor/rp2040/main.cpp) selects slow slew,
+which does not prescribe a 5 ns edge.
+
+For a negative control repeat clear seed 0 with 10 Ω and a 0.25 ns
+ramp. At 3.4 V the source reaches **40.1 mA** against the
+[HCS14](../datasheets/SN74HCS14/notes/facts.md) 35 mA screen, while
+the maximum absolute voltage across R423 divided by its modeled 99 Ω
+gives only **27.9 mA**. At 20 Ω and 0.5 ns the pair gives 31.1 and
+25.2 mA. Copper before R423 charges too. A resistor trace alone cannot
+clear the driver. The faster corner tests sensitivity outside the sweep.
+
+### Measurement and stop criteria
+
+1. Follow [first power](ci-bringup.md#before-power). Use low-capacitance
+   probes with short local returns. Record probe load, bandwidth and
+   deskew. Repeat at higher bandwidth or lighter loading if the peak
+   changes materially. Capture both polarities and local supply and
+   ground together. Stop for any rail excursion outside 3.2–3.4 V during normal operation,
+   signal excursions outside local rails, a second threshold crossing
+   or any unintended grant. Test startup separately.
+1. Trigger on clear assertion and release at U129.8, compare R423
+   pads, TP106, U22.13 and U140.13. Require at least 125 ns clear low
+   and 5 ns from release to SRCLK. Scope the first zero COMMIT at
+   U140.6 and U23.12 with TP3 low. Check the [Schmitt levels and load
+   recovery](x035-electrical.md#schmitt-inputs-and-backfeed). Check
+   [clock phases](#clock-pulse-and-serial-reserves) at U39.29 and U20.2,
+   and same-edge data at U21.9 and U20.10. Require 5 ns hold after
+   capture. Screen HC594 inputs at ≤400 ns rise and fall (strictest
+   listed row). The 262 ns serial result uses 10–90%. The 82 pF shunt
+   alone exceeds TI's 50 pF timing fixture, so retain loaded timing
+   verification even with positive simulated margins.
+1. With the [programmer disconnected](ci-program.md#attach-sequence),
+   walk one address bit at a time before trying 000 ↔ 111. Check
+   U19.7, U19.2 and U18.1 at the package. Measure U138.6 and U138.4
+   together, then U139.6, each against pin 2 with pin 5 monitored.
+   Compare both pads of R424–R426. Check U5.6, U14.6, U12.6 and U41.6
+   on the four select branches and extend to every load before grant.
+   Reject any select slice above 10 ns/V or unsettled select at grant.
+1. Correlate measured slopes and ringing with a loaded driver model
+   before inferring pin current. Include package inductance and clamp
+   paths when fitting overshoot. Compare quiet neighbours with simultaneous
+   switching to expose coupling and shared return bounce. The linear
+   sweep mirrors edges and omits asymmetric nonlinear drive, clamps and
+   moving rails. The [GW model](../datasheets/74LVC2G17/notes/ibis.md)
+   can refine the address estimates. Keep an unresolved peak, clamp
+   event or package current above the screens open for vendor review
+   or rework. Slower repetition alone cannot fix a fast edge.

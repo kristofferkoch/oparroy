@@ -12,3 +12,10 @@ Fixed logic with no SDK.
 - §§5.6 and 6. Maximum propagation delay from either input is
   36 ns at 2 V, 13 ns at 4.5 V and 12 ns at 6 V under the vendor
   test conditions. No guaranteed 3.3 V thresholds or minimum delay.
+
+## COMMIT drive
+
+[TI SCLS778D](https://www.ti.com/lit/ds/symlink/sn74hcs08.pdf) §5.1
+gives absolute continuous limits of ±35 mA per output within the rails
+and ±70 mA through VCC or GND. These do not specify repetitive pulse
+capacity. Fixed logic has no SDK.

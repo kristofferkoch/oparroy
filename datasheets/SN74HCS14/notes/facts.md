@@ -13,3 +13,7 @@ Fixed logic with no SDK.
   17 ns at 4.5 V and 16 ns at 6 V under the vendor test conditions.
   No guaranteed 3.3 V thresholds or minimum propagation delay.
   Check the loaded clear tree separately.
+- SCLS799F §5.1. Absolute continuous limits are ±35 mA per output
+  within the rails and ±70 mA through VCC or GND. Input and output
+  clamp limits are ±20 mA under the table conditions. No repetitive
+  pulse allowance follows from the continuous rating.

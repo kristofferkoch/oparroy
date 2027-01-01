@@ -22,3 +22,10 @@ Fixed logic with no SDK. See the [pin-table discrepancies](quirks.md).
 - Package option addendum and [D0016A drawing](https://www.ti.com/lit/ml/mpds432a/mpds432a.pdf).
   Use narrow SOIC-16 D, body 3.8–4.0 × 9.8–10.0 mm, pitch 1.27 mm.
   DW is wider.
+- SCLS040G §7. Load includes probe and fixture capacitance. Timing
+  tests switch one input and measure one output at a time with 6 ns
+  input edges. Clock frequency tests use 50% duty.
+- SCLS040G §§6.1, 6.3. Continuous in-rail output limit ±35 mA,
+  ±70 mA through VCC or GND, input and output clamp limits ±20 mA.
+  Recommended input and output range 0 to VCC. Maximum input rise and fall times are 1000, 500
+  and 400 ns at 2, 4.5 and 6 V respectively. No 3.3 V row.
