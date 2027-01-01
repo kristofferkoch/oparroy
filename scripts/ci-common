@@ -1,0 +1,19 @@
+# Shell helpers shared by Redball stage runners.
+group_run() {
+    title=$1
+    shift
+    echo "::group::$title"
+    if "$@"; then
+        rc=0
+    else
+        rc=$?
+    fi
+    echo "::endgroup::"
+    return "$rc"
+}
+
+rb_metric() {
+    if command -v redball >/dev/null 2>&1; then
+        redball metric "$@" || true
+    fi
+}

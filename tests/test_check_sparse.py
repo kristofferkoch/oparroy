@@ -87,7 +87,10 @@ def test_heavy_modules_have_one_reproducible_stage() -> None:
     for name, stage in pipeline.items():
         if not name.startswith("pytest-"):
             continue
-        assert stage["command"] == "nix develop -c scripts/ci pytest-heavy"
+        command = "nix develop -c "
+        if name == "pytest-route-efuse":
+            command += "env OPARROY_EFUSE_BOARDS=build/efuse "
+        assert stage["command"] == command + "scripts/ci-pytest pytest-heavy"
         assert stage["reproducible"] is True
         assert stage["labels"] == "nix"
         assert "outputs" not in stage
@@ -97,6 +100,47 @@ def test_heavy_modules_have_one_reproducible_stage() -> None:
             assert module not in owners, (module, owners[module], name)
             owners[module] = name
     assert set(owners) == marked
+
+
+def test_efuse_artifact_boundary() -> None:
+    pipeline = tomllib.loads((REPO / "redball.toml").read_text())
+    producer = pipeline["efuse-boards"]
+    verify = pipeline["pytest-route-efuse"]
+    assert producer["reproducible"] is True
+    assert producer["labels"] == "nix"
+    assert verify["inputs"] == ["source", "efuse-projects"]
+    output = producer["outputs"]["efuse-projects"]
+    for variant in ("standard", "delayed"):
+        root = f"build/efuse/{variant}/"
+        files = [
+            root + name
+            for name in (
+                "ac-efuse.kicad_pcb",
+                "ac-efuse.kicad_pro",
+                "ac-efuse.json",
+                "x035_program.hpp",
+                "x035_scan.hpp",
+                "fp-lib-table",
+                "footprints/Lib.pretty/Pad.kicad_mod",
+            )
+        ]
+        assert (
+            cs.filter_source([*files, root + "ac-efuse.kicad_prl"], [output]) == files
+        )
+    checks = [
+        "tests/test_x035_efuse_route.py",
+        "boards/ci/emc.py",
+        "boards/ci/scan_delay.py",
+        "firmware/supervisor/x035_scan.hpp",
+    ]
+    routes = [
+        "boards/ci/oparroy-ci.kicad_pro",
+        "boards/ci/x035_efuse_route.py",
+        "boards/ci/x035_delay_route.py",
+        "boards/ci/candidates/x035-delay.txt",
+    ]
+    for stage, expected in ((producer, routes), (verify, checks)):
+        assert cs.filter_source(checks + routes, stage["source"]) == expected
 
 
 def test_benches_have_distinct_stages() -> None:

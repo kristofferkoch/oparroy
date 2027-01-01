@@ -15,85 +15,13 @@ REPO = Path(__file__).resolve().parent.parent
 CI_SCRIPT = REPO / "scripts" / "ci"
 PASS_RC = 0
 
-UV_STUB = """#!/bin/sh
-set -eu
-cmd=${1:-}
-if [ "$cmd" = sync ]; then
-    exit 0
-fi
-if [ "$cmd" != run ]; then
-    exit 2
-fi
-shift
-if [ "${1:-}" = --frozen ]; then
-    shift
-fi
-tool=${1:-}
-shift
-if [ "$tool" = python ] && [ "${1:-}" = -c ]; then
-    printf 'footprint\\n' >> "$STUB_STATE/calls"
-    exit "${FAKE_FOOTPRINT_RC:-0}"
-fi
-if [ "$tool" = pytest ]; then
-    printf '%s\\n' "$*" > "$STUB_STATE/pytest-args"
-    mkdir -p build
-    case "${STUB_XML_MODE:-valid}" in
-        valid)
-            cat > build/pytest-results.xml <<'XML'
-<?xml version="1.0" encoding="utf-8"?>
-<testsuites tests="25" failures="1" errors="1" skipped="3">
-  <testsuite name="a" tests="20" failures="1" errors="0" skipped="2"/>
-  <testsuite name="b" tests="5" failures="0" errors="1" skipped="1"/>
-</testsuites>
-XML
-            ;;
-        single)
-            cat > build/pytest-results.xml <<'XML'
-<testsuite name="s" tests="7" failures="1" errors="0" skipped="2"/>
-XML
-            ;;
-        raw)
-            printf '%s' "$STUB_RAW_XML" > build/pytest-results.xml
-            ;;
-        missing)
-            rm -f build/pytest-results.xml
-            ;;
-        corrupt)
-            printf '<testsuites><testsuite tests="' > build/pytest-results.xml
-            ;;
-    esac
-    exit "${STUB_PYTEST_RC:-0}"
-fi
-if [ "$tool" = python ] && [ "${1:-}" = scripts/pytest_workers.py ]; then
-    echo 3
-    exit 0
-fi
-if [ "$tool" = python ] && [ "${1:-}" = - ]; then
-    exec python3 "$@"
-fi
-exit 2
-"""
+UV_STUB = (REPO / "tests/fixtures/ci/uv.sh").read_text()
 
-TOOL_LOGGER = """#!/bin/sh
-set -eu
-printf '%s %s\\n' "$(basename "$0")" "$*" >> "$STUB_STATE/calls"
-tool=$(basename "$0")
-if [ "$tool" = cmake ] && [ "${FAKE_FAIL_STEP:-}" = cmake ]; then
-    if [ "${1:-}" = --build ]; then exit 7; fi
-fi
-if [ "$tool" = ninja ] && [ "${FAKE_FAIL_STEP:-}" = klee ]; then
-    case "$*" in *klee-proofs*) exit 9 ;; esac
-fi
-if [ "$tool" = meson ] && [ "${FAKE_FAIL_STEP:-}" = meson_test ]; then
-    if [ "${1:-}" = test ]; then exit 5; fi
-fi
-exit 0
-"""
+TOOL_LOGGER = (REPO / "tests/fixtures/ci/tool.sh").read_text()
 
 
 def _script_helpers() -> str:
-    text = CI_SCRIPT.read_text()
-    return text.split('case "$1" in', maxsplit=1)[0]
+    return "set -eu\n" + (REPO / "scripts/ci-common").read_text()
 
 
 def _run_sh(
@@ -208,6 +136,7 @@ def _pytest_env(
         "PATH": path,
         "HOME": str(tmp_path),
         "STUB_STATE": str(state),
+        "STUB_FIXTURES": str(REPO / "tests/fixtures/ci"),
         "REDBALL_LOG": str(rb_log),
     }
     return env, work, rb_log

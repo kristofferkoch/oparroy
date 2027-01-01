@@ -10,7 +10,6 @@ from pathlib import Path
 import pcbnew
 
 from boards.ci import scan_order, x035_ac_search
-from boards.ci.x035_discrete_route import markings
 from design import x035_band, x035_discrete, x035_full
 from design.bins import C0603, R0603
 from design.ci_parts import Ts1187a
@@ -95,6 +94,8 @@ def placement_board(directory: Path) -> Path:
 
 def emit(directory: Path, board: Circuit, sites: dict[str, Pose], module: str) -> Path:
     """Read the frame back from the placed scan chain for either population."""
+    from boards.ci.x035_discrete_route import markings  # noqa: PLC0415
+
     raise_on_errors(solve(board).issues)
     path = x035_full.emit(directory, board, sites)
     pcb = pcbnew.LoadBoard(str(path))

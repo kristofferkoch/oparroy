@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import subprocess
 from dataclasses import replace
@@ -20,8 +21,6 @@ from boards.ci import (  # noqa: E402
     scan_order,
     x035_ac_layout,
     x035_ac_search,
-    x035_delay_route,
-    x035_efuse_route,
 )
 from design import x035_delay, x035_efuse  # noqa: E402
 from oparroy.dsl import KiCadLibraries  # noqa: E402
@@ -339,8 +338,23 @@ def test_reset_waiver() -> None:
 @pytest.mark.heavy
 @pytest.mark.parametrize("delayed", [False, True])
 def test_efuse_route(tmp_path: Path, *, delayed: bool) -> None:
-    generate = x035_delay_route.generate if delayed else x035_efuse_route.generate
-    path = generate(tmp_path)
+    if "OPARROY_EFUSE_BOARDS" in os.environ:
+        root = Path(os.environ["OPARROY_EFUSE_BOARDS"])
+        source = root / ("delayed" if delayed else "standard")
+        # KiCad writes local settings alongside the project.
+        shutil.copytree(source, tmp_path, dirs_exist_ok=True)
+        path = tmp_path / "ac-efuse.kicad_pcb"
+        for required in (
+            path,
+            path.with_suffix(".kicad_pro"),
+            tmp_path / "fp-lib-table",
+        ):
+            assert required.stat().st_size, required
+    else:
+        from boards.ci import x035_delay_route, x035_efuse_route  # noqa: PLC0415
+
+        generate = x035_delay_route.generate if delayed else x035_efuse_route.generate
+        path = generate(tmp_path)
     _check_board(path, delayed=delayed)
     cli = shutil.which("kicad-cli")
     assert cli

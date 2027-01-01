@@ -150,4 +150,6 @@ def generate(directory: Path) -> Path:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    # Seed only the standalone process. KiCad sorts items by UUID on save.
+    pcbnew.KIID.SeedGenerator(35)
     generate(parser.parse_args().directory)
