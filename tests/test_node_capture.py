@@ -9,17 +9,25 @@ shell with:
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
+import pytest
+
+from design.bins import R0603
+from design.ci_restart import measure
 from design.node import capture
+from design.watchdog_chargepump import SPICE_MODELS
 from oparroy.dsl import (
     Circuit,
     KiCadLibraries,
     Severity,
+    SimSymbols,
     annotate,
     apply_annotation,
     check,
     emit_netlist,
+    emit_spice,
     raise_on_errors,
     solve,
 )
@@ -166,3 +174,162 @@ def test_netlist_byte_identical_across_runs(kicad_libs: KiCadLibraries) -> None:
         return emit_netlist(apply_annotation(circuit, annotate(circuit)))
 
     assert render() == render()
+
+
+def _bypass_dut(board: Circuit, libraries: KiCadLibraries, threshold: float) -> str:
+    """Extract the populated ring A path and watchdog from the flat node."""
+    symbols = SimSymbols(libraries)
+    switch = symbols.subckt("sn74lvc1g3157", ("a", "b1", "b2", "s", "vcc", "gnd"))
+    dut = Circuit("bypass", symbols)
+    # Flattened paths contain slashes, forbidden in a fresh capture.
+    names = {name: f"n{i}" for i, name in enumerate(board.nets)}
+
+    def net(ref: str, number: int) -> str:
+        part = board.parts[ref]
+        assert not part.dnp, ref
+        wire = part.pin(number).net
+        assert wire is not None, (ref, number)
+        return names[wire.name]
+
+    # Connect stimulus and probes to physical pins independently of net names.
+    sw = "PHY1/SW1"
+    terminals = {
+        "upstream": net("J1", 5),
+        "downstream": net("J2", 5),
+        "ka": net("U1", 20),
+        "tx": net("U1", 19),
+        "brake": net("U1", 12),
+        "select": net(sw, 6),
+        "vdd": net("J1", 3),
+        "0": net("J1", 2),
+    }
+    for wire in terminals.values():
+        dut.port(wire)
+    signals = set(dut.ports) - {terminals["vdd"], terminals["0"]}
+    for part in board.parts.values():
+        if part.dnp or part.symbol.ref not in {"Device:R", "Device:C", "Diode:BAT54S"}:
+            continue
+        wiring = {p.number: net(part.ref, int(p.number)) for p in part.pins}
+        if part.ref.startswith("WD1/") or signals.intersection(wiring.values()):
+            dut.layout_part(part, wiring)
+
+    # datasheets/SN74LVC1G3157/notes/umw.md — S low joins 4 to 3.
+    assert net(sw, 5) == terminals["vdd"]
+    assert net(sw, 2) == terminals["0"]
+    assert board.parts[sw].symbol.ref == "74xGxx:74LVC1G3157"
+    assert board.parts["PHY1/BUF1"].dnp
+    assert not board.parts["PHY1/Rsel"].dnp
+    # Model the populated bridge at 1 mΩ. An ideal zero makes the
+    # transient solve ill-conditioned at the select pin.
+    bridge = dut.parts["PHY1/Rsel"]
+    assert bridge.value == "0R"
+    bridge.value = "1m"
+    # An open can leave a switch terminal alone on its net.
+    for number in range(1, 7):
+        wire = net(sw, number)
+        if wire not in dut.nets:
+            dut.net(wire)
+    dut.part(
+        "Xsw",
+        switch(
+            a=net(sw, 4),
+            b1=net(sw, 3),
+            b2=net(sw, 1),
+            s=net(sw, 6),
+            vcc=net(sw, 5),
+            gnd=net(sw, 2),
+            params={"vth": str(threshold)},
+        ),
+    )
+    model = Path(__file__).resolve().parents[1] / "circuits/lib/sn74lvc1g3157.spi"
+    subckt = emit_spice(dut, models=SPICE_MODELS, includes=[f'"{model}"'])
+    return f"{subckt}Xnode {' '.join(terminals)} bypass"
+
+
+def _bypass_deck(dut: str, held: float | None) -> str:
+    """Check the default, active insertion and recovery after one MCU fault."""
+    # The dead MCU floats both outputs. A hung MCU freezes KA and leaves
+    # TX driving the opposite data, exposing a switch stuck on the TX throw.
+    resistance = "1T" if held is None else "50"
+    # At a final rising edge Cp also discharges through the pump diode.
+    # Sample 2 ms after this fault, 0.5 ms after a low or floating cut.
+    sample = "5.5m" if held else "4m"
+    return f"""* Ring A, always-on rail intact, nominal passive values
+{dut}
+Vdd vdd 0 3.3
+Vup upstream 0 pulse(0 3.3 100u 10n 10n 300u 1m)
+Rload downstream 0 100k
+* Weak adverse bias exposes an open select bridge or missing bleed.
+Rbias select vdd 3.3meg
+Vpump strobe 0 pulse(0 3.3 500u 10n 10n 25u 50u)
+Bka driver 0 V={{time < 3.5m ? V(strobe) : {held or 0}}}
+Rka driver ka R={{time < 3.5m ? 50 : {resistance}}}
+Btx opposite 0 V={{3.3 - V(upstream)}}
+Rtx opposite tx R={{time < 3.5m ? 50 : {resistance}}}
+.tran 1u 6.5m
+.meas tran initial find v(select) at=200u
+.meas tran boot find v(downstream) at=200u
+.meas tran active find v(select) at=3.2m
+.meas tran inserted find v(downstream) at=3.2m
+.meas tran crossing when v(select)=0.99 td=3.5m fall=last
+.meas tran released find v(select) at={sample}
+.meas tran brake find v(brake) at={sample}
+.meas tran high find v(downstream) at=6.2m
+.meas tran low find v(downstream) at=5.5m
+.end
+"""
+
+
+_BOOT = ("initial", "boot")
+_VIL = 0.99
+_VIH = 2.4
+
+
+def _check_default(result: dict[str, float]) -> None:
+    assert result["initial"] < _VIL, f"watchdog default high: {result}"
+    assert result["boot"] > _VIH, f"ring A open at boot: {result}"
+
+
+@pytest.mark.skipif(not shutil.which("ngspice"), reason="ngspice not provisioned")
+@pytest.mark.parametrize(
+    "held", [None, 0.0, 3.3], ids=["dead", "hung-low", "hung-high"]
+)
+@pytest.mark.parametrize("threshold", [_VIL, _VIH])
+def test_bypass_after_mcu_fault(
+    kicad_libs: KiCadLibraries, held: float | None, threshold: float
+) -> None:
+    flat = solved(capture(kicad_libs)).flatten()
+    deck = _bypass_deck(_bypass_dut(flat, kicad_libs, threshold), held)
+    result = measure(
+        deck,
+        (*_BOOT, "active", "inserted", "crossing", "released", "brake", "high", "low"),
+    )
+    _check_default(result)
+    assert result["active"] > _VIH, result
+    assert result["inserted"] < _VIL, result
+    delay_ms = 1e3 * result["crossing"] - 3.5
+    limit_ms = 2.0 if held else 0.5
+    assert 0 < delay_ms < limit_ms, result
+    assert result["released"] < _VIL, result
+    assert result["brake"] < _VIL, result
+    assert result["high"] > _VIH, result
+    assert result["low"] < _VIL, result
+
+
+@pytest.mark.skipif(not shutil.which("ngspice"), reason="ngspice not provisioned")
+def test_open_bypass_fails(kicad_libs: KiCadLibraries) -> None:
+    flat = solved(capture(kicad_libs)).flatten()
+    flat.cut_net("PHY1/txa_sw", [flat.parts["PHY1/Rat"].pin(1)], name="open")
+    deck = _bypass_deck(_bypass_dut(flat, kicad_libs, _VIL), None)
+    with pytest.raises(AssertionError, match="ring A open at boot"):
+        _check_default(measure(deck, _BOOT))
+
+
+@pytest.mark.skipif(not shutil.which("ngspice"), reason="ngspice not provisioned")
+def test_inverted_watchdog_default_fails(kicad_libs: KiCadLibraries) -> None:
+    flat = solved(capture(kicad_libs)).flatten()
+    flat.parts["WD1/Rb"].dnp = True
+    flat.part("Rup", R0603("47k", a="sel", b="3V3"))
+    deck = _bypass_deck(_bypass_dut(flat, kicad_libs, _VIL), None)
+    with pytest.raises(AssertionError, match="watchdog default high"):
+        _check_default(measure(deck, _BOOT))
