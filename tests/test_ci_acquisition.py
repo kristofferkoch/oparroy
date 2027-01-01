@@ -16,6 +16,8 @@ from oparroy.dsl import (
     solve,
 )
 
+pytestmark = pytest.mark.heavy
+
 
 @pytest.fixture
 def bucket(kicad_libs: KiCadLibraries) -> tuple[float, float]:

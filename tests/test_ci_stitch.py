@@ -11,6 +11,7 @@ from boards.ci.stitch import _mesh, _spread, stitch  # noqa: E402
 _SOURCE = Path(__file__).parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 
 
+@pytest.mark.heavy
 def test_outer_pours_and_stitches_avoid_existing_copper() -> None:
     board = pcbnew.LoadBoard(str(_SOURCE))
     # Force even a same-net pad to exclude an otherwise open grid point.

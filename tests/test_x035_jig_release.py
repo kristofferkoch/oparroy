@@ -155,6 +155,7 @@ def _check_envelope(result: _Observed) -> None:
         raise ValueError("late isolation")
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize("resistance", [0.1, 50.0])
 def test_release(tmp_path: Path, resistance: float) -> None:
     _check_envelope(_run(tmp_path, _Trial(switch_ohm=resistance)))
@@ -165,6 +166,7 @@ def test_lift_sense(tmp_path: Path) -> None:
     assert max(lifted.root_s, lifted.probe_s) < _OPEN_LIMIT
 
 
+@pytest.mark.heavy
 def test_faults(tmp_path: Path) -> None:
     for trial in (
         _Trial(bleed="1e12", leak_ua=0),

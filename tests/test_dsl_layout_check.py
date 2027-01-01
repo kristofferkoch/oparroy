@@ -680,6 +680,7 @@ def _node_protection_rules(kicad_libs: KiCadLibraries) -> LayoutRules:
     )
 
 
+@pytest.mark.heavy
 def test_node_board_terminal_protection(kicad_libs: KiCadLibraries) -> None:
     """Calibration: the node board's four chains meet the §7 contract."""
     board = parse_board(_NODE_BOARD.read_text())

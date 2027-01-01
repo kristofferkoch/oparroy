@@ -19,6 +19,8 @@ from oparroy.dsl import (
 )
 
 pcbnew = pytest.importorskip("pcbnew")
+pytestmark = pytest.mark.heavy
+
 PCB = Path(__file__).parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 
 

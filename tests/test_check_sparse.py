@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
@@ -68,6 +69,34 @@ def test_unknown_gate_fails() -> None:
     )
     assert result.returncode != 0
     assert "unknown gate" in result.stderr
+
+
+def test_heavy_modules_have_one_reproducible_stage() -> None:
+    """Each sparse pack collects only its own heavy test modules."""
+    pipeline = tomllib.loads((REPO / "redball.toml").read_text())
+    modules = {
+        path.relative_to(REPO).as_posix(): path
+        for path in (REPO / "tests").rglob("test_*.py")
+    }
+    marked = {
+        name
+        for name, path in modules.items()
+        if re.search(r"\bpytest\.mark\.heavy\b", path.read_text())
+    }
+    owners: dict[str, str] = {}
+    for name, stage in pipeline.items():
+        if not name.startswith("pytest-"):
+            continue
+        assert stage["command"] == "nix develop -c scripts/ci pytest-heavy"
+        assert stage["reproducible"] is True
+        assert stage["labels"] == "nix"
+        assert "outputs" not in stage
+        selected = cs.filter_source(list(modules), stage["source"])
+        assert selected, name
+        for module in selected:
+            assert module not in owners, (module, owners[module], name)
+            owners[module] = name
+    assert set(owners) == marked
 
 
 def test_benches_have_distinct_stages() -> None:

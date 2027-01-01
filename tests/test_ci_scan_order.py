@@ -53,6 +53,7 @@ def test_multidrop_and_intersections() -> None:
     ]
 
 
+@pytest.mark.heavy
 def test_compare_scan_groups() -> None:
     board = pcbnew.LoadBoard(str(_CI / "oparroy-ci.kicad_pcb"))
     baseline = layout(board, _MAP)

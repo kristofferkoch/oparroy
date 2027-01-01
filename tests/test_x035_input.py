@@ -11,6 +11,8 @@ pcbnew = pytest.importorskip("pcbnew")
 from design import x035_input_layout as study  # noqa: E402
 from design.x035_input import capture  # noqa: E402
 
+pytestmark = pytest.mark.heavy
+
 _MAX_BYPASS_MM = 2.5
 _MAX_CLAMP_MM = 3.5
 

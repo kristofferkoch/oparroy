@@ -73,6 +73,7 @@ def test_bypass_rejected(board: Circuit) -> None:
         deck(changed, "plug")
 
 
+@pytest.mark.heavy
 def test_attach(board: Circuit) -> None:
     row = simulate(deck(board, "plug"))
     assert 0.08 < row["peak_a"] < 0.1
@@ -85,6 +86,7 @@ def test_attach(board: Circuit) -> None:
     assert fast["first_ms_c"] < 12e-6
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize("case", ["hot", "short"])
 def test_latch_requires_removal(board: Circuit, case: str) -> None:
     row = simulate(deck(board, case))
@@ -97,6 +99,7 @@ def test_latch_requires_removal(board: Circuit, case: str) -> None:
     assert row["recovered_v"] > 3.2
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize("limit", [0.425, 0.5, 0.575])
 def test_limit(board: Circuit, limit: float) -> None:
     row = simulate(deck(board, "overload", limit=limit))
@@ -106,6 +109,7 @@ def test_limit(board: Circuit, limit: float) -> None:
     assert row["before_unplug_v"] > 3.2
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize("case", ["overvoltage", "ov_release", "brownout"])
 def test_window(board: Circuit, case: str) -> None:
     row = simulate(deck(board, case))
@@ -116,6 +120,7 @@ def test_window(board: Circuit, case: str) -> None:
     assert row["recovered_v"] > 3.2
 
 
+@pytest.mark.heavy
 def test_reverse(board: Circuit) -> None:
     row = simulate(deck(board, "reverse_feed"))
     assert row["min_path_a"] == pytest.approx(0)
@@ -123,6 +128,7 @@ def test_reverse(board: Circuit) -> None:
     assert row["event_rail_v"] > 3.2
 
 
+@pytest.mark.heavy
 def test_weak_source_drops_before_latch(board: Circuit) -> None:
     row = simulate(deck(board, "weak_short"))
     assert row["min_bus_v"] < 3.5
@@ -143,6 +149,7 @@ def test_clear_logic_load(board: Circuit, monkeypatch: pytest.MonkeyPatch) -> No
         inventory(board)
 
 
+@pytest.mark.heavy
 def test_operating_budget_and_staging(board: Circuit) -> None:
     from design import x035_operating as op  # noqa: PLC0415
 

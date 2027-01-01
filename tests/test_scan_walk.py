@@ -9,6 +9,8 @@ import pytest
 from design.scan_sim import scan_dut
 from oparroy.dsl import KiCadLibraries, emit_spice
 
+pytestmark = pytest.mark.heavy
+
 LIB = Path(__file__).resolve().parents[1] / "circuits" / "lib" / "scan_hc.spi"
 # Independent wire order from docs/scan-plane.md#3-bit-maps. Keep the spare
 # positions so a change in the capture cannot silently move a command.
