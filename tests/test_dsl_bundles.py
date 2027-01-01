@@ -6,15 +6,19 @@ from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
+from design.node import Node
 from design.segment import SEGMENT_MEMBERS, SegmentConnector, segment_ports
 from oparroy.dsl import (
     Bundle,
     BundleConnector,
     Circuit,
     DefinitionError,
+    PortDirection,
     Subcircuit,
     check,
     emit_netlist,
+    raise_on_errors,
+    solve,
 )
 
 if TYPE_CHECKING:
@@ -466,3 +470,135 @@ def test_segment_connector_against_kicad_libs(kicad_libs: KiCadLibraries) -> Non
     assert nets["GND"] == {
         f"{j}.{pin}" for j in ("J1", "J2") for pin in ("2", "4", "6", "8", "10")
     }
+
+
+def test_direction_survives_port_views_and_copy(symbols: StubSymbols) -> None:
+    board = Circuit("board", symbols)
+    lines = board.port_array("data", 2, direction=PortDirection.INOUT)
+    bundle = board.bundle("link", a=lines[0], b=lines[1])
+    assert bundle.a.direction is PortDirection.INOUT
+    copied = board.flatten().renamed({})
+    assert [p.direction for p in copied.ports.values()] == [PortDirection.INOUT] * 2
+    assert "data[0] [port, inout]" in copied.dump()
+
+
+def test_segment_chain_matches_explicit_wiring(kicad_libs: KiCadLibraries) -> None:
+    def build(*, chained: bool) -> Circuit:
+        board = Circuit("pair", kicad_libs)
+        upstream, downstream = segment_ports(board)
+        link = face_bundle(
+            board,
+            "span",
+            (upstream.unreg, upstream.v3v3, upstream.gnd),
+            a=board.net("LINK_A"),
+            b=board.net("LINK_B"),
+        )
+        if chained:
+            board.chain(
+                {"N0": Node(), "N1": Node()},
+                (upstream, link, downstream),
+                through=("upstream", "downstream"),
+            )
+        else:
+            board.instance("N0", Node(), upstream=upstream, downstream=link)
+            board.instance("N1", Node(), upstream=link, downstream=downstream)
+        raise_on_errors(solve(board).issues)
+        return board
+
+    pair = build(chained=True)
+    first, second = pair.instances.values()
+    assert first.circuit.ports["TX_A"].direction is PortDirection.OUTPUT
+    assert second.circuit.ports["RX_A"].direction is PortDirection.INPUT
+    assert first.circuit.ports["RX_B"].direction is PortDirection.INPUT
+    assert second.circuit.ports["TX_B"].direction is PortDirection.OUTPUT
+    assert emit_netlist(pair) == emit_netlist(build(chained=False))
+
+
+def test_chain_rejects_reversed_lane_after_tap(symbols: StubSymbols) -> None:
+    def forward(child: Circuit) -> None:
+        child.bundle("left", a=child.port("rx", direction=PortDirection.INPUT))
+        child.bundle("right", a=child.port("tx", direction=PortDirection.OUTPUT))
+
+    def tap(child: Circuit) -> None:
+        child.bundle("left", a=child.port("x", direction=PortDirection.INOUT))
+        child.bundle("right", a=child.port("y", direction=PortDirection.INOUT))
+
+    def reverse(child: Circuit) -> None:
+        child.bundle("left", a=child.port("tx", direction=PortDirection.OUTPUT))
+        child.bundle("right", a=child.port("rx", direction=PortDirection.INPUT))
+
+    board = Circuit("board", symbols)
+    links = [board.bundle(f"b{i}", a=board.net(f"a{i}")) for i in range(4)]
+    with pytest.raises(DefinitionError, match=r"C/tx and C/rx.*incompatible"):
+        board.chain(
+            {"A": forward, "B": tap, "C": reverse},
+            links,
+            through=("left", "right"),
+        )
+    assert not board.instances
+    board.chain(
+        {"A": forward, "B": tap, "C": forward}, links, through=("left", "right")
+    )
+    assert board.instances["C"].connections["rx"] is links[2].a
+
+
+def test_scalar_chain(symbols: StubSymbols) -> None:
+    def stage(child: Circuit) -> None:
+        child.port("in", direction=PortDirection.INPUT)
+        child.port("out", direction=PortDirection.OUTPUT)
+        child.port("gnd")
+
+    board = Circuit("board", symbols)
+    gnd = board.net("gnd")
+    stages = {"A": stage, "B": stage}
+    links = [board.net(n) for n in ("input", "mid", "output")]
+    with pytest.raises(DefinitionError, match="one more link"):
+        board.chain(stages, links[:2], through=("in", "out"), gnd=gnd)
+    with pytest.raises(DefinitionError, match="must be distinct"):
+        board.chain(stages, links, through=("in", "in"), gnd=gnd)
+    with pytest.raises(DefinitionError, match="incompatible chain directions"):
+        board.chain(stages, links, through=("out", "in"), gnd=gnd)
+    first, second = board.chain(stages, links, through=("in", "out"), gnd=gnd)
+    assert first.connections == {"in": links[0], "out": links[1], "gnd": gnd}
+    assert second.connections == {"in": links[1], "out": links[2], "gnd": gnd}
+
+
+def test_chain_requires_directions(symbols: StubSymbols) -> None:
+    def unknown(child: Circuit) -> None:
+        child.port("in")
+        child.port("out")
+
+    board = Circuit("board", symbols)
+    links = [board.net("a"), board.net("b")]
+    with pytest.raises(DefinitionError, match="need explicit chain directions"):
+        board.chain({"A": unknown}, links, through=("in", "out"))
+
+
+def test_chain_distinguishes_short_from_ring(symbols: StubSymbols) -> None:
+    board = Circuit("board", symbols)
+    power = (board.port("UNREG"), board.port("3V3"), board.port("GND"))
+    first = face_bundle(board, "first", power, board.net("a0"), board.net("b0"))
+    mid = face_bundle(board, "mid", power, board.net("a1"), board.net("b1"))
+    short = face_bundle(board, "short", power, first.b, first.a)
+    stages = {"A": SegmentNode(), "B": SegmentNode()}
+    faces = ("upstream", "downstream")
+    with pytest.raises(DefinitionError, match="links 0 and 1 reuse net 'a0'"):
+        board.chain(stages, (first, first, mid), through=faces)
+    with pytest.raises(DefinitionError, match="links 0 and 2 reuse net 'b0'"):
+        board.chain(stages, (first, mid, short), through=faces)
+    board.chain(stages, (first, mid, first), through=faces)
+    assert check(board) == []
+
+
+def test_chain_requires_matching_faces(symbols: StubSymbols) -> None:
+    def mismatch(child: Circuit) -> None:
+        child.bundle("left", a=child.port("input", direction=PortDirection.INPUT))
+        child.bundle("right", b=child.port("output", direction=PortDirection.OUTPUT))
+
+    board = Circuit("board", symbols)
+    links = (
+        board.bundle("start", a=board.net("x")),
+        board.bundle("end", b=board.net("y")),
+    )
+    with pytest.raises(DefinitionError, match="matching bundles"):
+        board.chain({"A": mismatch}, links, through=("left", "right"))

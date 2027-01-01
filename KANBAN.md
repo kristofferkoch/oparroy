@@ -255,6 +255,27 @@ Reapply every release check to the X035 capture before selecting a layout.
   Optional PIO UART peers on `ring_tx*`/`ring_rx*` emulate digital link
   traffic only. Power switches, analog clear delays, ADC CS levels and
   the AC PHY stay on the CI board. **Blocked by:** — · **Unblocks:** T12
+- **T26 — DSL review views: block + detail.** *Shape:
+  implementation.* Follow the [prior art](docs/prior-art-schematic-gen.md).
+  Borrow the layout engine and build only the view extraction. Start
+  with the **block view**. Draw one box per subcircuit instance
+  (`Part.path` carries the metadata), ports / port
+  arrays / bundles as box pins, bundles as single thick wires; then
+  the **detail view** — one subcircuit's parts and nets, direction
+  hints from KiCad `PinType`, `power:`-symbol nets collapsed to named
+  stubs, series passives optionally collapsed into labeled wire
+  segments. Layout engine: **grandalf** first (EPL-1.0 — depend
+  unmodified via uv, never vendored into this MIT tree; its shipped
+  routers are straight/spline only, so orthogonal routing is patched
+  in), ELK/elkjs the quality fallback with native port / hyperedge /
+  orthogonal support. Symbol graphics from KiCad library geometry —
+  extend `kicadlib.py` to read drawing primitives (SKiDL's
+  `generate_svg()` symbol→netlistsvg-skin conversion is the prior
+  art); generic boxes with pin names suffice until then. Output static
+  SVG, golden-tested like the netlist emitter's byte-identical
+  goldens; not `.kicad_sch` — editable output is SKiDL's trap and buys
+  review nothing. Use `Net.direction` for block pins where declared.
+  **Blocked by:** — · **Unblocks:** —
 
 ## Backlog
 
@@ -351,36 +372,11 @@ Reapply every release check to the X035 capture before selecting a layout.
   and reject a V003 pin map. Repeat electrical and physical reviews against
   the selected board hash.
   **Blocked by:** T69, T39, T77 · **Unblocks:** T57, T45, T10c
-- **T7bd — DSL connection sugar.** Use only as the
-  flat style proves tedious: `chain()` over
-  `Input`/`Output`/`InOut`-tagged ports (the ring *is* a chain; `InOut`
-  is the tapped RX-in-bypass semantics, §4) — requires port direction
-  tags on scalar ports — named connections naming nets, a
-  lexically-scoped `with`-block for implicit power/ground (scope stays
-  explicit — the no-implicit-global-circuit rule holds). **Blocked
-  by:** — · **Unblocks:** T26
-- **T26 — DSL review views: block + detail.** *Shape:
-  implementation.* Follow-up of T21
-  (docs/prior-art-schematic-gen.md — borrow the layout
-  engine, build only the view extraction, never build a
-  placement/routing engine). **Block view first**: one box per
-  subcircuit instance (`Part.path` carries the metadata), ports / port
-  arrays / bundles as box pins, bundles as single thick wires; then
-  the **detail view** — one subcircuit's parts and nets, direction
-  hints from KiCad `PinType`, `power:`-symbol nets collapsed to named
-  stubs, series passives optionally collapsed into labeled wire
-  segments. Layout engine: **grandalf** first (EPL-1.0 — depend
-  unmodified via uv, never vendored into this MIT tree; its shipped
-  routers are straight/spline only, so orthogonal routing is patched
-  in), ELK/elkjs the quality fallback with native port / hyperedge /
-  orthogonal support. Symbol graphics from KiCad library geometry —
-  extend `kicadlib.py` to read drawing primitives (SKiDL's
-  `generate_svg()` symbol→netlistsvg-skin conversion is the prior
-  art); generic boxes with pin names suffice until then. Output static
-  SVG, golden-tested like the netlist emitter's byte-identical
-  goldens; not `.kicad_sch` — editable output is SKiDL's trap and buys
-  review nothing. T7bd's port direction tags are the block view's
-  natural input. **Blocked by:** T7bd · **Unblocks:** —
+- **T7bd — Named connections and scoped power bindings.** *Shape: implementation.*
+  Only pursue these where a capture demonstrates repeated wiring.
+  Let named connections name their nets and a lexical `with` block
+  supply power and ground. Keep the circuit explicit.
+  **Blocked by:** — · **Unblocks:** —
 - **T45 — Select the final CI layout.** *Shape: design review.*
   Start with the [protected 1 MHz delay candidate](docs/x035-delay.md) and its
   completed placement and routing comparison. Regenerate and rescore it after
