@@ -19,6 +19,7 @@ MAX_BITMAP_BYTES = 32
 SCAN_COMMAND = 0x03
 SCAN_PATTERN = bytes.fromhex("00 00 a5 5a 01 80 33 cc 11 22 44 88 81")
 SCAN_REPLY_SIZE = 1 + 2 * len(SCAN_PATTERN) + 1
+SOURCE_GRANT = (500).to_bytes(2, "little")
 POWER_START = 0x04
 POWER_STATUS = 0x05
 POWER_STOP = 0x06
@@ -57,7 +58,7 @@ def scan(handle: usb1.USBDeviceHandle, *, expect_echo: bool = False) -> None:
     if SCAN_PATTERN[:2] != b"\x00\x00" or SCAN_PATTERN[-1] & 0x04:
         raise ValueError("invalid disarmed scan pattern")
 
-    reply = exchange(handle, bytes([SCAN_COMMAND]) + SCAN_PATTERN)
+    reply = exchange(handle, bytes([SCAN_COMMAND]) + SOURCE_GRANT + SCAN_PATTERN)
     if len(reply) != SCAN_REPLY_SIZE or reply[0] != SCAN_COMMAND:
         raise ValueError(f"unexpected scan reply {reply!r}")
     first = reply[1 : 1 + len(SCAN_PATTERN)]
@@ -138,7 +139,7 @@ def power(handle: usb1.USBDeviceHandle, action: str) -> None:
         return
 
     if action == "start":
-        reply = exchange(handle, bytes([POWER_START]) + (500).to_bytes(2, "little"))
+        reply = exchange(handle, bytes([POWER_START]) + SOURCE_GRANT)
         _parse_power_reply(reply, POWER_START)
         target = 2
     else:
@@ -167,8 +168,13 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         parser.error("--reset cannot be combined with --scan")
     if args.power and (args.scan or args.expect_scan_echo):
         parser.error("--power cannot be combined with --scan")
-    if args.allow_500ma and args.power != "start":
-        parser.error("--allow-500ma requires --power start")
+    scanning = args.scan or args.expect_scan_echo
+    if args.allow_500ma and args.power != "start" and not scanning:
+        parser.error("--allow-500ma requires --power start or a scan")
+    if scanning and not args.serial:
+        parser.error("SCAN requires --serial")
+    if scanning and not args.allow_500ma:
+        parser.error("SCAN requires --allow-500ma")
     if args.power and not args.serial:
         parser.error("--power requires --serial")
     if args.power == "start" and not args.allow_500ma:
@@ -193,7 +199,7 @@ def main() -> None:
     parser.add_argument(
         "--allow-500ma",
         action="store_true",
-        help="explicitly authorize a 500 mA power start",
+        help="confirm 500 mA permission for this scan or power start",
     )
     args = parser.parse_args()
     _validate_args(parser, args)

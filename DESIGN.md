@@ -1877,13 +1877,16 @@ the delimiter before replying. TinyUSB's application class callbacks own
 the boundaries so queued bytes cannot suppress a ZLP.
 
 SCAN (0x03) shifts a [disarmed diagnostic](docs/ci-bringup.md#disarmed-scan)
-without a COMMIT pulse. Send 13 bytes after the type, earliest clock
+without a COMMIT pulse. Only the configured TPS22919 image accepts it.
+Send `03 f4 01` followed by 13 bytes of scan data, earliest clock
 first, bit zero first within each byte. Keep clocks 0–15 and 98 zero.
 The 28-byte reply contains 0x03, two 13-byte SDI captures in the same
 order and one comparison byte. It is 1 if the second capture equals
 the transmitted word and 0 otherwise. A mismatch still returns both
 captures. Reject bad length, nonzero reserved bits and failed pin
-guards with 0xff. SCAN never grants permission to start tiles.
+guards with 0xff. Require a fresh 500 mA declaration (`f4 01`) on
+every request and live USB permission throughout the scan. The old
+14-byte request fails closed. SCAN never grants permission to start tiles.
 
 Only the [TPS22919 image](docs/x035-operating.md#usb-power-commands)
 advertises tile power control. Its USB configuration requests 500 mA.
@@ -1902,8 +1905,8 @@ reply starts with ASCII `OPARROY`, protocol version 0x02 and a bitmap of
 up to 32 bytes. Bulk request type `n` sets bit `n % 8` in bitmap byte
 `n / 8`, counting from bit zero (LSB) of byte zero. Omit trailing zero
 bytes. The transfer length delimits the bitmap and absent bits are clear.
-GET_INFO, ECHO and SCAN give one byte `0x0e`. The TPS22919 image
-returns `0x7e`. Reserve 0xff for error replies.
+The smoke image offers GET_INFO and ECHO (`0x06`). The TPS22919 image
+adds SCAN, START, STATUS and STOP (`0x7e`). Reserve 0xff for error replies.
 
 - DISCOVER (request 0, value 0) has no side effects. Check the magic and
   version before sending bulk commands or RESET.

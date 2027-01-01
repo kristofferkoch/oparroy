@@ -37,7 +37,7 @@ template <typename Bus>
         const auto mask = static_cast<uint8_t>(1U << (i % 8U));
         bus.data((pattern[i / 8U] & mask) != 0);
         bus.wait_half_period();
-        if (!bus.safe()) {
+        if (!bus.usb_authorized() || !bus.safe()) {
             return false;
         }
         const bool sample = bus.sample();
@@ -48,7 +48,7 @@ template <typename Bus>
             samples[i / 8U] |= mask;
         }
     }
-    return bus.safe();
+    return bus.usb_authorized() && bus.safe();
 }
 
 template <typename Bus>
@@ -61,7 +61,7 @@ template <typename Bus>
 // when there is no loopback. Flush the tag before releasing the pins.
 template <typename Bus>
 [[nodiscard]] bool disarmed_scan(Bus& bus, const ScanWord& pattern, ScanCapture& capture) {
-    if (!valid_pattern(pattern) || !bus.safe()) {
+    if (!valid_pattern(pattern) || !bus.usb_authorized() || !bus.safe()) {
         return false;
     }
     bus.acquire();

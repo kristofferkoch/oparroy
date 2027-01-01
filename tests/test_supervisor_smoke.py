@@ -15,13 +15,13 @@ def _run_scan(
     reply: bytes,
     *,
     expect_echo: bool = False,
-    bitmap: bytes = b"\x0e",
+    bitmap: bytes = b"\x7e",
 ) -> None:
     monkeypatch.setattr(supervisor_smoke, "discover", lambda _handle: bitmap)
 
     def exchange(_handle: object, message: bytes) -> bytes:
-        assert bitmap == b"\x0e"
-        assert message == b"\x03" + _TAG
+        assert bitmap == b"\x7e"
+        assert message == b"\x03\xf4\x01" + _TAG
         return reply
 
     monkeypatch.setattr(supervisor_smoke, "exchange", exchange)
@@ -160,6 +160,10 @@ def test_power_fault_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("argv", "error"),
     [
+        (["--scan", "--allow-500ma"], "SCAN requires --serial"),
+        (["--scan", "--serial", "fixture"], "SCAN requires --allow-500ma"),
+        (["--expect-scan-echo", "--serial", "fixture"], "SCAN requires --allow-500ma"),
+        (["--allow-500ma"], "--allow-500ma requires"),
         (["--power", "status"], "--power requires --serial"),
         (["--power", "start", "--serial", "fixture"], "requires --allow-500ma"),
     ],

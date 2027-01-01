@@ -161,13 +161,30 @@ void check_intervals(supervisor::TileStartup& startup, Scan& bus) {
         EXPECT(startup.poll(bus) == StartupStatus::Starting);
         EXPECT(bus.commits == i);
         bus.timer += (i == 4 ? 50000U : 1U);
-        const auto expected = i == 8 ? StartupStatus::Running : StartupStatus::Starting;
-        EXPECT(startup.poll(bus) == expected);
+        EXPECT(startup.poll(bus) == StartupStatus::Starting);
         EXPECT(bus.commits == i + 1);
         EXPECT(bus.edges[i] - bus.edges[i - 1] >= 5000U);
     }
 }
 } // namespace
+
+TEST_CASE(startup_rejects_every_extra_control_and_missing_enable) {
+    constexpr lib::Array<unsigned, 8> positions{{79, 71, 61, 43, 39, 31, 23, 95}};
+    supervisor::TileFrame frame{};
+    for (unsigned count = 0; count <= positions.size(); ++count) {
+        EXPECT(supervisor::valid_tile_frame(frame, count, false));
+        for (unsigned bit = 0; bit < frame.size(); ++bit) {
+            frame[bit] = !frame[bit];
+            EXPECT(!supervisor::valid_tile_frame(frame, count, false));
+            EXPECT(supervisor::valid_tile_frame(frame, count, true) == (bit == 64));
+            frame[bit] = !frame[bit];
+        }
+        if (count < positions.size()) {
+            frame[positions[count]] = true;
+        }
+    }
+    EXPECT(!supervisor::valid_tile_frame(frame, 9, false));
+}
 
 TEST_CASE(startup_spaces_real_edges_across_wrap_and_missed_polls) {
     supervisor::TileStartup startup;
@@ -177,6 +194,9 @@ TEST_CASE(startup_spaces_real_edges_across_wrap_and_missed_polls) {
     bus.timer = 0xfffff800U;
     start_first(startup, bus);
     check_intervals(startup, bus);
+    bus.timer += 4999U;
+    EXPECT(startup.poll(bus) == StartupStatus::Starting);
+    ++bus.timer;
     EXPECT(startup.poll(bus) == StartupStatus::Running);
     EXPECT(bus.commits == 9);
     bus.authorized = false;
@@ -289,7 +309,7 @@ using supervisor::Action;
 constexpr lib::Array<uint8_t, 3> start{{4, 0xf4, 1}};
 constexpr lib::Array<uint8_t, 1> status_request{{5}};
 constexpr lib::Array<uint8_t, 1> shutdown_request{{6}};
-constexpr lib::Array<uint8_t, 14> diagnostic{{3}};
+constexpr lib::Array<uint8_t, 16> diagnostic{{3, 0xf4, 1}};
 
 struct FixtureState {
     PowerBus bus;
@@ -362,11 +382,26 @@ TEST_CASE(usb_configuration_and_partial_permissions_cannot_start_tiles) {
     EXPECT(rig.bus.gpio22 && rig.bus.debug_safe() && rig.bus.shifts == 0 && rig.bus.releases == 0);
 }
 
+TEST_CASE(usb_blocks_scan_through_the_last_ramp_and_while_running) {
+    Fixture rig;
+    rig.ramp(8);
+    rig.advance(4999);
+    rig.request(status_request, 1);
+    rig.request(diagnostic, 255);
+    rig.advance(1);
+    rig.request(status_request, 2);
+    rig.request(diagnostic, 255);
+    EXPECT(rig.bus.commits == 9);
+    rig.request(shutdown_request, 4);
+    rig.advance(6001);
+    rig.request(status_request, 5);
+}
+
 TEST_CASE(planned_stop_disarms_each_partial_ramp_and_holds_drain_across_wrap) {
     for (unsigned count = 1; count <= 8; ++count) {
         Fixture rig;
         rig.ramp(count);
-        rig.request(status_request, count == 8 ? 2 : 1);
+        rig.request(status_request, 1);
         rig.request(start, 255);
         rig.request(diagnostic, 255);
         rig.bus.timer = 0xfffffc00U;
@@ -392,7 +427,9 @@ TEST_CASE(stop_before_first_power_edge_never_enables_a_tile) {
         for (unsigned i = 0; i < phase; ++i) {
             rig.advance(10);
         }
+        rig.request(diagnostic, 255);
         rig.request(shutdown_request, 5);
+        rig.request(diagnostic, 255);
         rig.advance(20000);
         EXPECT(rig.bus.gpio22 && !rig.bus.draining && rig.bus.powered == 0);
         EXPECT(rig.bus.commits <= 1);
@@ -400,14 +437,17 @@ TEST_CASE(stop_before_first_power_edge_never_enables_a_tile) {
 }
 
 TEST_CASE(transient_usb_loss_survives_remount_and_exchange_reset) {
-    for (unsigned phase = 0; phase < 12; ++phase) {
+    for (unsigned phase = 0; phase < 13; ++phase) {
         Fixture rig;
         rig.bus.authorized = true;
         rig.request(start, 1);
         for (unsigned i = 0; i < phase && i < 10; ++i) {
             rig.advance(5000);
         }
-        if (phase == 11) {
+        if (phase >= 11) {
+            rig.advance(5000);
+        }
+        if (phase == 12) {
             rig.request(shutdown_request, 4);
         }
         rig.usb.revoke(rig.bus);
