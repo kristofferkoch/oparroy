@@ -70,6 +70,14 @@ def natural_key(text: str) -> tuple[tuple[str | int, ...], str]:
     return (chunks, text)
 
 
+class PortDirection(StrEnum):
+    """Signal flow relative to the block that declares the port."""
+
+    INPUT = "input"
+    OUTPUT = "output"
+    INOUT = "inout"
+
+
 class PinType(StrEnum):
     """KiCad electrical pin types, valued as spelled in .kicad_sym files."""
 
@@ -906,11 +914,13 @@ class Net:
         name: str,
         *,
         is_port: bool = False,
+        direction: PortDirection | None = None,
         source: Limits | None = None,
         sink: Limits | None = None,
     ) -> None:
         self._name = name
         self._is_port = is_port
+        self._direction = direction
         self._source = source
         self._sink = sink
         self._pins: list[Pin] = []
@@ -930,6 +940,11 @@ class Net:
         every port to a parent net, and flattening merges the two.
         """
         return self._is_port
+
+    @property
+    def direction(self) -> PortDirection | None:
+        """Declared block signal flow, independent of electrical limits."""
+        return self._direction
 
     @property
     def source(self) -> Limits | None:
@@ -1287,6 +1302,76 @@ class Instance:
 
     def __repr__(self) -> str:
         return f"<Instance {self._name} of {self._circuit.name!r}>"
+
+
+def _check_chain_stage(
+    stage: Instance, entry: str, exit_: str, flow: dict[str, set[PortDirection | None]]
+) -> None:
+    """Require one feasible direction per channel along the whole chain."""
+    child = stage.circuit
+    ports = child.ports
+    if entry in ports and exit_ in ports:
+        flow[""] = {PortDirection.INPUT}
+        _check_channel(stage.name, "", ports[entry], ports[exit_], flow)
+        return
+    bundles = child.bundles
+    left = bundles.get(entry)
+    right = bundles.get(exit_)
+    if left is None or right is None or left.keys() != right.keys():
+        msg = f"{stage.name}: chain needs two scalar ports or matching bundles"
+        raise DefinitionError(msg)
+    for member in left:
+        _check_channel(stage.name, member, left[member], right[member], flow)
+
+
+def _check_channel(
+    name: str,
+    member: str,
+    left: Net,
+    right: Net,
+    flow: dict[str, set[PortDirection | None]],
+) -> None:
+    """Intersect the possible directions for this wire at both faces."""
+    path = f"{name}/{left.name} and {name}/{right.name}"
+    possible: set[PortDirection | None] = set()
+    if left is right:
+        # A shared rail aliases one port on both faces of every stage.
+        possible.add(None)
+    elif left.direction is None or right.direction is None:
+        msg = f"{path} need explicit chain directions"
+        raise DefinitionError(msg)
+    else:
+        for entry, exit_ in (
+            (PortDirection.INPUT, PortDirection.OUTPUT),
+            (PortDirection.OUTPUT, PortDirection.INPUT),
+        ):
+            if left.direction in (entry, PortDirection.INOUT) and right.direction in (
+                exit_,
+                PortDirection.INOUT,
+            ):
+                possible.add(entry)
+    flow[member] = flow.get(member, possible) & possible
+    if not flow[member]:
+        msg = f"{path} have incompatible chain directions"
+        raise DefinitionError(msg)
+
+
+def _check_chain_links(
+    links: Sequence[Net | Bundle], flow: dict[str, set[PortDirection | None]]
+) -> None:
+    """Allow shared rails and a closing link, reject shorted channels."""
+    seen: dict[Net, tuple[int, str]] = {}
+    for index, link in enumerate(links):
+        members = {"": link} if isinstance(link, Net) else link
+        for member, net in members.items():
+            first, wire = seen.setdefault(net, (index, member))
+            if first == index and wire == member:
+                continue
+            closes_ring = first == 0 and index == len(links) - 1
+            if wire == member and (closes_ring or flow[member] == {None}):
+                continue
+            msg = f"chain links {first} and {index} reuse net {net.name!r}"
+            raise DefinitionError(msg)
 
 
 class Circuit:
@@ -1671,6 +1756,7 @@ class Circuit:
         self,
         name: str,
         *,
+        direction: PortDirection | None = None,
         source: Limits | None = None,
         sink: Limits | None = None,
     ) -> Net:
@@ -1681,6 +1767,8 @@ class Circuit:
         flattening merges port and bound net. Port nets are exempt from
         the dangling-net checks — reaching outside is their job.
 
+        ``direction`` declares signal flow for chaining and block views.
+        A tapped or reversible line can declare ``PortDirection.INOUT``.
         ``source``/``sink`` carry the port's electrical limit ranges:
         what this port drives out, what it accepts in. The
         validation pass checks interval containment wherever an
@@ -1689,7 +1777,9 @@ class Circuit:
         its parent and what it passes on to its children.
         """
         _reject_separator("net name", name)
-        return self._add_net(name, is_port=True, source=source, sink=sink)
+        return self._add_net(
+            name, is_port=True, direction=direction, source=source, sink=sink
+        )
 
     def socket(self, ref: str, spec: type[SocketSpec]) -> Part:
         """Declare a component socket: this circuit needs a *part*, not nets.
@@ -1728,6 +1818,7 @@ class Circuit:
         name: str,
         width: int,
         *,
+        direction: PortDirection | None = None,
         source: Limits | None = None,
         sink: Limits | None = None,
     ) -> PortArray:
@@ -1740,6 +1831,7 @@ class Circuit:
         individually by name (``led[0]``=…) when a parent wires them
         one by one. Source and sink limits apply to each element
         independently, including elements bound through bundles.
+        Each element carries the declared signal direction.
         """
         _reject_separator("port array name", name)
         if "[" in name or "]" in name:
@@ -1757,7 +1849,9 @@ class Circuit:
         array = PortArray(
             name,
             tuple(
-                self._add_net(n, is_port=True, source=source, sink=sink)
+                self._add_net(
+                    n, is_port=True, direction=direction, source=source, sink=sink
+                )
                 for n in element_names
             ),
         )
@@ -1813,6 +1907,7 @@ class Circuit:
         name: str,
         *,
         is_port: bool,
+        direction: PortDirection | None = None,
         source: Limits | None = None,
         sink: Limits | None = None,
     ) -> Net:
@@ -1825,7 +1920,9 @@ class Circuit:
         if name in self._sockets:
             msg = f"net name {name!r} collides with a socket of the same name"
             raise DefinitionError(msg)
-        created = Net(name, is_port=is_port, source=source, sink=sink)
+        created = Net(
+            name, is_port=is_port, direction=direction, source=source, sink=sink
+        )
         self._nets[name] = created
         return created
 
@@ -2003,6 +2100,49 @@ class Circuit:
         self._allocations.update(allocations)
         return placed
 
+    def chain(
+        self,
+        stages: Mapping[str, Callable[[Circuit], None]],
+        links: Sequence[Net | Bundle],
+        /,
+        *,
+        through: tuple[str, str],
+        **shared: Net | str,
+    ) -> tuple[Instance, ...]:
+        """Bind each stage to two successive links, in mapping order.
+
+        Give the two port or bundle names in traversal order. Scalar
+        stages run input to output. Bundle members may run either way
+        along the chain. Shared rails alias on both faces. The caller
+        names all links and any extra common connections explicitly.
+        Repeating the first link at the end closes a ring.
+        """
+        if not stages or len(links) != len(stages) + 1:
+            msg = "a chain needs at least one stage and one more link than stages"
+            raise DefinitionError(msg)
+        entry, exit_ = through
+        if entry == exit_ or entry in shared or exit_ in shared:
+            msg = "chain ports must be distinct and separate from shared bindings"
+            raise DefinitionError(msg)
+        # Stage the same bindings as instance(). A failed last stage
+        # must leave all earlier names available for a corrected call.
+        instances = self._instances.copy()
+        allocations = self._allocations.copy()
+        placed = []
+        flow: dict[str, set[PortDirection | None]] = {}
+        try:
+            for i, (name, capture) in enumerate(stages.items()):
+                bindings = {entry: links[i], exit_: links[i + 1]}
+                stage = self.instance(name, capture, **bindings, **shared)
+                _check_chain_stage(stage, entry, exit_, flow)
+                placed.append(stage)
+            _check_chain_links(links, flow)
+        except Exception:
+            self._instances = instances
+            self._allocations = allocations
+            raise
+        return tuple(placed)
+
     def _partition_connections(
         self,
         name: str,
@@ -2162,6 +2302,7 @@ class Circuit:
                 created = flat._add_net(
                     f"{prefix}{name}",
                     is_port=net.is_port,
+                    direction=net.direction,
                     source=net.source,
                     sink=net.sink,
                 )
@@ -2283,7 +2424,11 @@ class Circuit:
         nets: dict[Net, Net] = {}
         for name, net in self._nets.items():
             copied = renamed._add_net(
-                name, is_port=net.is_port, source=net.source, sink=net.sink
+                name,
+                is_port=net.is_port,
+                direction=net.direction,
+                source=net.source,
+                sink=net.sink,
             )
             copied.provenance = net.provenance
             copied.power_domain = net.power_domain
@@ -2328,9 +2473,9 @@ class Circuit:
         for name in sorted(self._nets, key=natural_key):
             net = self._nets[name]
             members = " ".join(f"{p.part.ref}.{p.number}" for p in net.pins)
-            flags = []
-            if net.is_port:
-                flags.append("port")
+            flags = ["port"] if net.is_port else []
+            if net.direction is not None:
+                flags.append(net.direction.value)
             if net.source is not None:
                 flags.append(f"source {net.source}")
             if net.sink is not None:

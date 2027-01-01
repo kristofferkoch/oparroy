@@ -26,6 +26,7 @@ from oparroy.dsl import (
     Bundle,
     BundleConnector,
     Circuit,
+    PortDirection,
     PowerDomainKind,
     ValueRange,
 )
@@ -58,10 +59,10 @@ def segment_ports(circuit: Circuit) -> tuple[Bundle, Bundle]:
         voltage=ValueRange.around(3.3, 0.03),
     )
     circuit.power_domain(gnd, kind=PowerDomainKind.GROUND)
-    rx_a = circuit.port("RX_A")
-    tx_a = circuit.port("TX_A")
-    rx_b = circuit.port("RX_B")
-    tx_b = circuit.port("TX_B")
+    rx_a = circuit.port("RX_A", direction=PortDirection.INPUT)
+    tx_a = circuit.port("TX_A", direction=PortDirection.OUTPUT)
+    rx_b = circuit.port("RX_B", direction=PortDirection.INPUT)
+    tx_b = circuit.port("TX_B", direction=PortDirection.OUTPUT)
     upstream = circuit.bundle(
         "upstream", unreg=unreg, v3v3=v3v3, gnd=gnd, a=rx_a, b=tx_b
     )

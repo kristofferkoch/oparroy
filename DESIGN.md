@@ -1230,8 +1230,6 @@ with content-derived tstamps — the channelization hook. Check and the
 emitters flatten implicitly and report hierarchical paths. The §4
 watchdog is the first subcircuit (`design/watchdog_chargepump.py`); the
 8-instance proving case runs in `tests/test_dsl_subcircuit.py`.
-Remainder of that split: multipacking and component sockets (below),
-connection sugar (KANBAN.md).
 
 Port arrays and bundles: the interface scales past scalar ports.
 `Circuit.port_array` declares a width-fixed vector
@@ -1253,6 +1251,31 @@ instantiation: flattening, checks, and emitters see plain nets only.
 One checker fix rode along: footprint filters match against
 the full `Lib:Name` as well as the bare name, so KiCad's lib-qualified
 filters (`Connector*:*_1x??_*`) work.
+
+Port directions and chains. Declare signal flow relative to the child
+with `direction=PortDirection.INPUT`, `OUTPUT` or `INOUT` on a port or
+port array. A bundle exposes each member's direction. Electrical ranges
+remain independent. A port without a direction still supports ordinary
+`instance()` bindings.
+
+The [segment interface](design/segment.py) carries A forward and B back.
+Both faces share the power rails. With the three bundles declared, wire
+a pair in traversal order as in the [capture test](tests/test_dsl_bundles.py).
+
+```python
+board.chain(
+    {"N0": Node(), "N1": Node()},
+    (upstream, link, downstream),
+    through=("upstream", "downstream"),
+)
+```
+
+Each stage takes consecutive links. Scalar ports run from input to output.
+Each bundle wire keeps a consistent direction through every stage,
+including reversible taps. A shared port aliases both faces throughout.
+Repeat the first link at the end to close a ring. Reusing an intermediate
+signal net or crossing A onto B raises at capture. The call leaves no
+instances behind on failure.
 
 ngspice emitter: `spice_emit.py` (`emit_spice`) is the
 simulation-netlist backend over the flat IR. It emits the DUT
