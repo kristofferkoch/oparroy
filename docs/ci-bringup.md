@@ -138,6 +138,10 @@ On the CI board verify flash compatibility and power limits first.
 
 ## Disarmed scan
 
+On the protected board, first confirm a configured 500 mA source and
+the powered image in Waiting. The [rail budget](x035-operating.md#host-and-dropout)
+does not cover SCAN on the 100 mA smoke image. Keep START withheld.
+
 Run `uv run python scripts/supervisor_smoke.py --scan` with external
 pull-ups on GPIO22 and raw COMMIT. Keep the debug wires floating and
 the programming request low. The [diagnostic](../firmware/supervisor/scan.hpp)

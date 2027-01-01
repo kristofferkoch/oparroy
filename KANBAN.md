@@ -185,15 +185,14 @@ Apply the checks to the ordered X035 revision.
   discharge and backfeed acceptance limits and scope triggers. Measure plug-in,
   restart, brownout and recovery on the assembled board.
   **Blocked by:** — · **Unblocks:** T94
-- **T36 — Close the delay-board rail-current budget.** *Shape: implementation.*
-  Start with the [protected operating budget](docs/x035-operating.md#current):
-  188.2 mA active and 322.1 mA heavy against the 425 mA low-limit comparison.
-  Check address-tree loading and scan activity. Replace planning
-  estimates with supported bounds for each 3V3 port and state, including scan,
-  programming, link activity, startup and permitted faults. Establish source
-  and host limits before and after enumeration, bound cable and PCB drop, and
-  prove regulator headroom over the supported load range. Resolve any
-  shortfall in the capture and document the required supply.
+- **T36 — Verify the rail allocations on the assembled CI board.** *Shape: verification.*
+  Compare [per-state limits](docs/x035-operating.md#rail-allocations)
+  with measured VBUS, eFuse, U30 and individual tile currents. Check
+  actual trip threshold, common and branch loop drops, loaded ground
+  current, startup slew and regulation across load and temperature.
+  Capture smoke-image USB activity, authorized scan, flash programming,
+  both links, payload and shutdown. Verify the ordered population and
+  record supported bounds or fix the failing mode before qualification.
   **Blocked by:** — · **Unblocks:** T56, T94
 - **T27b — Check probe registration for the X035 jig.** Obtain the
   actual probe drawing and X035 contact layout. Use the
