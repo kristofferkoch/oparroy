@@ -43,6 +43,7 @@ from oparroy.dsl.ir import Residuals
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from oparroy.dsl.ir import PinLimits
     from oparroy.dsl.parts import TypedPart
     from oparroy.dsl.values import ValueBin
 
@@ -196,6 +197,7 @@ class PartRecord:
     residual magnitudes the reset-state equivalence proof enumerates
     (``docs/instrumentation-equivalence.md`` §4 Q3) — the
     parts DB is the single home for part facts.
+    Pin limits declare operating ranges by physical pin number.
     ``partial_power_down`` records the datasheet's partial-power-down
     (Ioff) support: None is no data — never a finding — and False is
     a cited absence, consumed by the power-domain crossing check's
@@ -223,6 +225,7 @@ class PartRecord:
     bin: ValueBin | None = None
     value_sources: tuple[ValueSource, ...] = ()
     note: str = ""
+    pin_limits: tuple[PinLimits, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name:
@@ -406,6 +409,7 @@ class PartsDb:
             "default_footprint": record.footprint,
             "residuals": record.residuals,
             "partial_power_down": record.partial_power_down,
+            "pin_limits": record.pin_limits,
             "value_bin": record.bin,
         }
         return cast(

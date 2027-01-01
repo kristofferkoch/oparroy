@@ -24,8 +24,11 @@ from datetime import date
 
 from oparroy.dsl import (
     Capacitor,
+    Interval,
+    Limits,
     PartRecord,
     PartsDb,
+    PinLimits,
     Residuals,
     Resistor,
     SpiceModel,
@@ -477,6 +480,8 @@ PARTS = PartsDb(
             symbol="MCU_WCH_RiscV:CH32V003FxPx",
             footprint="Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm",
             value="CH32V003F4P6",
+            # General VDD, datasheets/CH32V003/notes/power-reset.md
+            pin_limits=(PinLimits("9", sink=Limits(Interval(2.7, 5.5))),),
             area_mm2=28.6,
             spice=SpiceModel("circuits/lib/ch32v003.spi"),
             datasheet="datasheets/CH32V003",
@@ -493,6 +498,8 @@ PARTS = PartsDb(
             symbol="MCU_Oparroy:CH32X035G8R6",
             footprint="Package_SO:QSOP-28_3.9x9.9mm_P0.635mm",
             value="CH32X035G8R6",
+            # Base VDD without ADC, USB or PD, datasheets/CH32X035/notes/power-reset.md
+            pin_limits=(PinLimits("6", sink=Limits(Interval(2.0, 5.5))),),
             area_mm2=38.61,
             datasheet="datasheets/CH32X035",
         ),
@@ -793,6 +800,8 @@ PARTS = PartsDb(
             symbol="Regulator_Linear:AMS1117-3.3",
             footprint="Package_TO_SOT_SMD:SOT-223-3_TabPin2",
             value="AMS1117-3.3",
+            # In regulation over temperature, datasheets/AMS1117/notes/facts.md
+            pin_limits=(PinLimits("2", source=Limits(Interval(3.201, 3.399))),),
             tier=Tier.BASIC,
             stock=Stock(
                 675_502,

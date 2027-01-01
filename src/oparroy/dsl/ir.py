@@ -270,7 +270,7 @@ class Interval:
 
 @dataclass(frozen=True)
 class Limits:
-    """A port's electrical limit ranges: voltage, optionally current.
+    """A port or pin's electrical limit ranges: voltage, optionally current.
 
     On a ``source`` port the ranges are what the driver puts out; on a
     ``sink`` port what the input accepts. The validation pass checks
@@ -288,6 +288,15 @@ class Limits:
         if self.current is not None:
             text += f", {self.current} A"
         return text
+
+
+@dataclass(frozen=True)
+class PinLimits:
+    """Operating ranges for one physical pin number on a part."""
+
+    number: str
+    source: Limits | None = None
+    sink: Limits | None = None
 
 
 @dataclass(frozen=True)
@@ -700,6 +709,7 @@ class Part:
         self.footprint = footprint
         self.provenance: Provenance | None = None
         self.residuals: Residuals | None = None
+        self.pin_limits: tuple[PinLimits, ...] = ()
         self.partial_power_down: bool | None = None
         self.value_bin: ValueBin | None = None
         self.note: str | None = None
@@ -913,6 +923,8 @@ class Net:
         self._is_port = is_port
         self._source = source
         self._sink = sink
+        # Preserve merged port contracts for physical pin checks after flattening.
+        self.bound_limits: list[tuple[str, Limits | None, Limits | None]] = []
         self._pins: list[Pin] = []
         self.provenance: Provenance | None = None
         self.power_domain: PowerDomain | None = None
@@ -921,6 +933,13 @@ class Net:
     def name(self) -> str:
         """The net name as it appears in emitted netlists."""
         return self._name
+
+    def merge_port(self, path: str, port: Net) -> None:
+        """Keep the bound port's electrical declarations during flattening."""
+        if port.source is not None or port.sink is not None:
+            self.bound_limits.append((path, port.source, port.sink))
+        if self.power_domain is None:
+            self.power_domain = port.power_domain
 
     @property
     def is_port(self) -> bool:
@@ -1551,6 +1570,7 @@ class Circuit:
             placed = self._place_multi(ref, spec, footprint, resolved)
             placed.residuals = spec.residuals
             placed.partial_power_down = spec.partial_power_down
+            placed.pin_limits = spec.pin_limits
             placed.value_bin = spec.value_bin
             return placed
         symbol_pins = {pin.number for pin in resolved.pins}
@@ -1589,6 +1609,7 @@ class Circuit:
                 net._attach(placed.pin(number))  # noqa: SLF001 — same module
         placed.residuals = spec.residuals
         placed.partial_power_down = spec.partial_power_down
+        placed.pin_limits = spec.pin_limits
         placed.value_bin = spec.value_bin
         return placed
 
@@ -2153,8 +2174,7 @@ class Circuit:
                 # declaration rides the merged equipotential (the
                 # both-declared case is the kind-agreement check's).
                 bound = bindings[name]
-                if bound.power_domain is None and net.power_domain is not None:
-                    bound.power_domain = net.power_domain
+                bound.merge_port(f"{prefix}{name}", net)
                 nets[net] = bound
             else:
                 # Prefixed names carry '/' — bypass the capture-time
@@ -2168,6 +2188,10 @@ class Circuit:
                 created.provenance = net.provenance
                 created.power_domain = net.power_domain
                 nets[net] = created
+            nets[net].bound_limits.extend(
+                (f"{prefix}{port}", source, sink)
+                for port, source, sink in net.bound_limits
+            )
         authored_nets = {name: nets[net] for name, net in self._nets.items()}
         for part in self._parts.values():
             if part.symbol.is_socket:
@@ -2188,6 +2212,7 @@ class Circuit:
             placed.provenance = part.provenance
             placed.residuals = part.residuals
             placed.partial_power_down = part.partial_power_down
+            placed.pin_limits = part.pin_limits
             placed.value_bin = part.value_bin
             placed.note = _flatten_note(part.note, self._parts, path)
             placed.dnp = part.dnp
@@ -2237,6 +2262,7 @@ class Circuit:
             placed.provenance = placeholder.provenance
             placed.residuals = part_class.residuals
             placed.partial_power_down = part_class.partial_power_down
+            placed.pin_limits = part_class.pin_limits
             placed.value_bin = part_class.value_bin
             for pin in placeholder.pins:
                 if pin.net is not None:
@@ -2259,6 +2285,7 @@ class Circuit:
             source.footprint,
             placement=source._flattened_placement(()),  # noqa: SLF001 — same module
         )
+        placed.pin_limits = source.pin_limits
         placed.dnp = source.dnp
         for number, name in wiring.items():
             if name not in self._nets:
@@ -2287,6 +2314,7 @@ class Circuit:
             )
             copied.provenance = net.provenance
             copied.power_domain = net.power_domain
+            copied.bound_limits.extend(net.bound_limits)
             nets[net] = copied
         for part in self._parts.values():
             placed = renamed._place(
@@ -2301,6 +2329,7 @@ class Circuit:
             placed.provenance = part.provenance
             placed.residuals = part.residuals
             placed.partial_power_down = part.partial_power_down
+            placed.pin_limits = part.pin_limits
             placed.value_bin = part.value_bin
             placed.note = part.note
             placed.dnp = part.dnp

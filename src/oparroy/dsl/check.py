@@ -113,6 +113,7 @@ def check(circuit: Circuit, *, footprints: FootprintTable | None = None) -> list
     crossings = tuple(hierarchical_crossings(circuit))
     if circuit.instances or circuit.sockets:
         circuit = circuit.flatten()
+    issues.extend(_check_pin_ranges(circuit))
     for ref in sorted(circuit.parts, key=natural_key):
         issues.extend(_check_part(circuit.parts[ref], footprints))
     for name in sorted(circuit.nets, key=natural_key):
@@ -146,42 +147,80 @@ def _check_port_ranges(circuit: Circuit, prefix: tuple[str, ...]) -> list[Issue]
     return issues
 
 
-def _check_net_ranges(net: Net, ports: list[tuple[str, Net]]) -> list[Issue]:
-    """Check every declared sink on ``net`` against every declared source.
+@dataclass(frozen=True)
+class _Endpoint:
+    description: str
+    path: str
+    source: Limits | None
+    sink: Limits | None
 
-    ``ports`` are the (hierarchical path, port net) pairs bound to
-    ``net``. An endpoint is never checked against its own other face —
-    a pass-through port's two faces are each checked at their own
-    level.
-    """
-    # Each endpoint: (key, description, waiver path, limits). A net
-    # endpoint has no path of its own — the finding addresses the port
-    # it faces.
-    sinks: list[tuple[tuple[str, str], str, str, Limits]] = []
-    sources: list[tuple[tuple[str, str], str, str, Limits]] = []
-    if net.sink is not None:
-        sinks.append((("net", net.name), f"net {net.name!r}", "", net.sink))
-    if net.source is not None:
-        sources.append((("net", net.name), f"net {net.name!r}", "", net.source))
-    for path, port in ports:
-        if port.sink is not None:
-            sinks.append((("port", path), f"port {path!r}", path, port.sink))
-        if port.source is not None:
-            sources.append((("port", path), f"port {path!r}", path, port.source))
+
+def _net_endpoint(net: Net) -> _Endpoint:
+    return _Endpoint(f"net {net.name!r}", "", net.source, net.sink)
+
+
+def _check_net_ranges(net: Net, ports: list[tuple[str, Net]]) -> list[Issue]:
+    """Compare port contracts at this binding level."""
+    endpoints = [_net_endpoint(net)]
+    endpoints.extend(
+        _Endpoint(f"port {path!r}", path, port.source, port.sink)
+        for path, port in ports
+        if port.source is not None or port.sink is not None
+    )
+    return _compare_ranges(endpoints, [])
+
+
+def _check_pin_ranges(circuit: Circuit) -> list[Issue]:
+    """Compare fitted pins on merged nets, including across sibling instances."""
     issues: list[Issue] = []
-    for sink_key, sink_desc, sink_path, sink in sinks:
-        for source_key, source_desc, source_path, source in sources:
-            if sink_key == source_key:
-                continue
-            issues.extend(
-                _covers(
-                    sink_path or source_path,
-                    sink_desc,
-                    sink,
-                    source_desc,
-                    source,
+    pins: dict[Net, list[_Endpoint]] = {}
+    for part in circuit.parts.values():
+        if part.dnp:
+            continue
+        for limits in part.pin_limits:
+            path = f"{part.ref}.{limits.number}"
+            if part.symbol.pin(limits.number) is None:
+                issues.append(
+                    Issue(Severity.ERROR, f"limits refer to missing pin {path}")
                 )
-            )
+                continue
+            net = next((p.net for p in part.pins if p.number == limits.number), None)
+            if net is not None:
+                pins.setdefault(net, []).append(
+                    _Endpoint(f"pin {path!r}", path, limits.source, limits.sink)
+                )
+    for net, endpoints in pins.items():
+        ports = [_net_endpoint(net)]
+        ports.extend(
+            _Endpoint(f"port {path!r}", path, source, sink)
+            for path, source, sink in net.bound_limits
+        )
+        issues.extend(_compare_ranges(endpoints, ports))
+    return issues
+
+
+def _compare_ranges(endpoints: list[_Endpoint], others: list[_Endpoint]) -> list[Issue]:
+    """Compare endpoints with each other and with already checked peers."""
+    issues: list[Issue] = []
+    sources = [(e, e.source) for e in endpoints if e.source is not None]
+    all_sources = sources + [(e, e.source) for e in others if e.source is not None]
+    # A previously checked port sink only needs to face the new pin sources.
+    for sinks, drivers in ((endpoints, all_sources), (others, sources)):
+        for load in sinks:
+            if load.sink is None:
+                continue
+            for driver, limits in drivers:
+                if driver is load:
+                    continue
+                issues.extend(
+                    _covers(
+                        load.path or driver.path,
+                        load.description,
+                        load.sink,
+                        driver.description,
+                        limits,
+                    )
+                )
     return issues
 
 

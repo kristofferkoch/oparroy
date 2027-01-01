@@ -17,16 +17,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar
 
+from design.parts_db import PARTS
 from oparroy.dsl import TypedPart
 
 if TYPE_CHECKING:
     from oparroy.dsl import Net
 
 
-class Ch32v003f4p6(TypedPart):
+class _Ch32v003f4p6(TypedPart):
     """CH32V003F4P6 (TSSOP-20): pins by port name, power pins required."""
 
-    symbol = "MCU_WCH_RiscV:CH32V003FxPx"
     pin_map: ClassVar[dict[str, str | tuple[str, ...]]] = {
         "pd4": "1",
         "pd5": "2",
@@ -50,8 +50,6 @@ class Ch32v003f4p6(TypedPart):
         "pd3": "20",
     }
     required_pins: ClassVar[frozenset[str] | None] = frozenset({"vdd", "vss"})
-    default_value = "CH32V003F4P6"
-    default_footprint = "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm"
 
     def __init__(  # noqa: PLR0913 — one keyword per physical pin
         self,
@@ -101,3 +99,6 @@ class Ch32v003f4p6(TypedPart):
         }
         nets = {pin: net for pin, net in named.items() if net is not None}
         super().__init__(value, footprint, {"vdd": vdd, "vss": vss} | nets)
+
+
+Ch32v003f4p6 = PARTS.bind("ch32v003f4p6", _Ch32v003f4p6, class_name="Ch32v003f4p6")

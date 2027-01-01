@@ -219,10 +219,6 @@ Reapply every release check to the X035 capture before selecting a layout.
   and assert the watchdog default state. Break a bypass connection and
   invert the default in separate negative controls.
   **Blocked by:** — · **Unblocks:** —
-- **T8c — Declare pin and part limits.** *Shape: implementation.*
-  Feed the regulator output and MCU input ranges from the parts DB
-  into interval containment. Check incompatible and compatible loads.
-  **Blocked by:** — · **Unblocks:** —
 - **T27b — Check probe registration for the X035 jig.** Obtain the
   actual probe drawing and X035 contact layout. Use the
   [drawing comparison](docs/x035-jig.md#drawing-comparison) for pitch and

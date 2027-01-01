@@ -13,6 +13,10 @@ from oparroy.dsl import (
     Interval,
     Issue,
     Limits,
+    PartRecord,
+    PartsDb,
+    PinLimits,
+    Resistor,
     Severity,
     check,
     raise_on_errors,
@@ -410,3 +414,67 @@ def test_renamed_preserves_port_checks(
             issue.check for issue in check(board, footprints=footprints)
         ] == expected
         assert board.nets["vin"].sink == sink
+
+
+def _two_pin_part(limits: PinLimits) -> type[Resistor]:
+    """Use a two-lead stub package for a supply or a load."""
+    record = PartRecord(
+        name="stub",
+        kind="stub",
+        symbol="Stub:R",
+        footprint="StubFP:R_0603",
+        pin_limits=(limits,),
+    )
+    return PartsDb([record]).bind(record.name, Resistor)
+
+
+@pytest.mark.parametrize(("high", "compatible"), [(3.4, True), (3.41, False)])
+def test_pin_ranges_across_siblings(
+    symbols: StubSymbols, high: float, *, compatible: bool
+) -> None:
+    supply = _two_pin_part(PinLimits("2", source=Limits(Interval(3.2, high))))
+    load = _two_pin_part(PinLimits("1", sink=Limits(Interval(3.2, 3.4))))
+
+    def driver(circuit: Circuit) -> None:
+        circuit.part("U1", supply("3V3", a=circuit.port("gnd"), b=circuit.port("out")))
+
+    def receiver(circuit: Circuit) -> None:
+        circuit.part("U2", load("MCU", a=circuit.port("vin"), b=circuit.port("gnd")))
+
+    board = Circuit("board", symbols)
+    rail = board.net("rail")
+    gnd = board.port("gnd")
+    board.instance("A", driver, gnd=gnd, out=rail)
+    board.instance("B", receiver, gnd=gnd, vin=rail)
+    errors = [i for i in check(board) if i.severity is Severity.ERROR]
+    if compatible:
+        assert errors == []
+    else:
+        (error,) = errors
+        assert error.check == RANGE_CONTAINMENT
+        assert error.path == "B/U2.1"
+        assert "A/U1.2" in error.message
+        board.waive(RANGE_CONTAINMENT, "B/U2.1", reason="test waiver")
+        assert any(i.severity is Severity.WAIVED for i in check(board))
+
+
+def test_pin_drives_child_port(symbols: StubSymbols) -> None:
+    supply = _two_pin_part(PinLimits("2", source=Limits(Interval(4.9, 5.1))))
+    board = Circuit("board", symbols)
+    rail = board.net("rail")
+    gnd = board.port("gnd")
+    board.part("U1", supply("5V", a=gnd, b=rail))
+    board.instance("B", sink_child, vin=rail, gnd=gnd)
+    flat = board.flatten().renamed({"U1": "U9"})
+    (error,) = [i for i in check(flat) if i.check == RANGE_CONTAINMENT]
+    assert error.path == "B/vin"
+    assert "U9.2" in error.message
+    flat.parts["U9"].dnp = True
+    assert not any(i.check == RANGE_CONTAINMENT for i in check(flat))
+
+
+def test_missing_limit_pin_is_an_error(symbols: StubSymbols) -> None:
+    load = _two_pin_part(PinLimits("3", sink=Limits(Interval(2, 5))))
+    board = Circuit("board", symbols)
+    board.part("U1", load("MCU", a=board.port("vdd"), b=board.port("gnd")))
+    assert "limits refer to missing pin U1.3" in messages(check(board), Severity.ERROR)

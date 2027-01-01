@@ -6,6 +6,7 @@ import sys
 from collections import defaultdict
 from typing import TYPE_CHECKING, ClassVar
 
+from design.parts_db import PARTS
 from design.x035_pins import G8R6, RESERVED
 from design.x035_pins import capture as allocate
 from oparroy.dsl import (
@@ -58,12 +59,9 @@ class X035Symbols:
         return PACKAGE if ref == PACKAGE.ref else self.libraries.lookup(ref)
 
 
-class Ch32x035g8r6(TypedPart):
+class _Ch32x035g8r6(TypedPart):
     """One connection per physical lead, including internally joined GPIO."""
 
-    symbol = PACKAGE.ref
-    default_value = G8R6.part
-    default_footprint = "Package_SO:QSOP-28_3.9x9.9mm_P0.635mm"
     pin_map: ClassVar[dict[str, str | tuple[str, ...]]] = {
         p.name.lower().replace("/", "_"): p.number for p in PACKAGE.pins
     }
@@ -79,6 +77,9 @@ class Ch32x035g8r6(TypedPart):
                 raise DefinitionError(f"{pad} reuses package pin {number}")
             wiring[key] = net
         super().__init__(None, None, wiring)
+
+
+Ch32x035g8r6 = PARTS.bind("ch32x035g8r6", _Ch32x035g8r6, class_name="Ch32x035g8r6")
 
 
 class X035Core(Subcircuit):
