@@ -329,10 +329,55 @@ order and complete round trips within a quiet discovery interval.
   The replay test preserves an absolute setpoint but a repeated toggle
   undoes the original effect. A new parent cannot resolve that ambiguity.
 
-Three probes are an experimental threshold. Compare availability
-against measured flap durations before adopting it. This model assumes
-independent receivers and excludes the time to detect silence, drain,
-probe and stage. It does not prove electrical isolation or bypass.
+### Recovery cost on synthetic traces
+
+The [replay](../tests/test_two_ports.py) compares two policies from an
+already staged healthy map. Both supervisors see returned IDs only.
+
+- **Circulate on A with automatic bypass.** Require a full loop return.
+  The [local watchdog](../DESIGN.md#4-node-watchdog--bypass) bridges one
+  silent MCU after two consecutive silent slots. Assume ideal signal
+  integrity across the joined spans and immediate reinsertion on reboot.
+  No switch bridges an open cable. A B-only break leaves A working.
+- **Reroute with independent receivers.** Use the two prefixes above.
+  Compare immediate expansion with a three-probe hold. Restage whenever
+  the chosen split changes, even to rebalance after repair. A working
+  assignment can continue through a change outside its two prefixes.
+
+A slot fits one full inventory and a service opportunity. Contacts stay
+fixed within it. A changed assignment costs one missed slot, one drain,
+one fresh inventory, one stage and one verification. Service can resume
+in slot six. During staging assume each slot checks the full inventory.
+A mismatch loses the ACK set even if the cut returns before verification.
+Drain again and restart the stability count. Only decision probes count
+toward expansion. Drain slots provide no observations.
+
+The last three columns count **withheld node-slots** over 24 slots.
+Lower is better.
+The denominator counts live IDs reachable by either a two-port round
+trip or an intact A loop with immediate ideal bypass. For example, two
+B breaks can isolate IDs from both prefixes while A still serves them.
+Exclude a silent MCU and any island unreachable by either method.
+
+| Trace at gap 2 unless stated                         | Reachable | A bypass | Immediate | Three probes |
+| ---------------------------------------------------- | --------: | -------: | --------: | -----------: |
+| Healthy                                              |       192 |        0 |         0 |            0 |
+| Both wires open                                      |       192 |      192 |        40 |           40 |
+| B only open                                          |       192 |        0 |        40 |           40 |
+| MCU 4 silent, intact cables                          |       168 |       35 |        35 |           35 |
+| Two open slots, then healthy                         |       192 |       40 |        40 |           80 |
+| Six open slots, then repeat two healthy and one open |       192 |      192 |       184 |           40 |
+| Six open slots, then move the cut to gap 6           |       192 |      192 |        80 |          120 |
+
+A hold avoids repeated handovers during brief repairs. After a two-slot
+outage it stages the degraded split on the repaired cable, then pays
+another five slots to rebalance. Moving the cut can also leave reachable
+IDs waiting for expansion. Neither threshold wins on every trace.
+
+These are illustrative slot counts. Measure probe, drain, stage, watchdog
+and service times separately for each path and replay observed contact
+durations before choosing a threshold. The model assumes ideal detection
+at slot boundaries and makes no electrical or wall-clock guarantee.
 
 ## Electrical veto
 

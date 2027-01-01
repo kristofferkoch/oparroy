@@ -234,7 +234,10 @@ class _Map:
             self.staged[uid] = Assignment(self.epoch, int(uid in self.branches[1]))
 
     def ready(self, wires: Fault) -> bool:
-        return self.inventory == _inventory(wires) and all(
+        return self.confirmed(_inventory(wires))
+
+    def confirmed(self, inventory: Branches) -> bool:
+        return self.inventory == inventory and all(
             (ack := self.staged.get(uid)) is not None
             and ack.epoch == self.epoch
             and ack.parent == port
@@ -253,11 +256,12 @@ class _Hold:
     allowed: Branches = field(default_factory=lambda: _inventory(_HEALTHY))
     previous: Branches | None = None
     repeats: int = 0
+    stable: int = _STABLE_PROBES
 
     def observe(self, epoch: int, inventory: Branches) -> _Map:
         self.repeats = self.repeats + 1 if inventory == self.previous else 1
         self.previous = inventory
-        if self.repeats >= _STABLE_PROBES:
+        if self.repeats >= self.stable:
             self.allowed = inventory
         else:
             left, right = inventory
@@ -315,6 +319,216 @@ def test_second_cut_during_hold() -> None:
                 assert plan.branches == _cut(old, new).branches()
             restored = hold.observe(13, _inventory(current))
             assert restored.branches == current.branches()
+
+
+@dataclass(frozen=True)
+class _Contact:
+    """Physical state for one slot. A silent MCU leaves its watchdog powered."""
+
+    wires: Fault = _HEALTHY
+    silent: int | None = None
+
+    def probes(self) -> Branches:
+        if self.silent is None:
+            return _inventory(self.wires)
+        edges = {self.silent - 1, self.silent}
+        return _inventory(Fault(self.wires.a | edges, self.wires.b | edges))
+
+    def circulation(self, silent_slots: int, watchdog: int) -> Branches:
+        # Only a complete A return reveals IDs. The local switch bridges
+        # the MCU after missed strobes. It cannot bridge a broken cable.
+        if self.wires.a or (self.silent is not None and silent_slots < watchdog):
+            return (), ()
+        return tuple(uid for uid in range(1, _N + 1) if uid != self.silent), ()
+
+
+@dataclass(frozen=True)
+class _Budget:
+    """Illustrative whole slots. Each slot fits one full inventory."""
+
+    drain: int = 1
+    stage: int = 1
+    watchdog: int = 2
+    stable: int = _STABLE_PROBES
+
+
+@dataclass(frozen=True)
+class _Service:
+    """Compare both policies against the union of physically viable paths."""
+
+    reachable: frozenset[int]
+    served: frozenset[int]
+
+    @property
+    def withheld(self) -> int:
+        return len(self.reachable - self.served)
+
+
+def _service(
+    observations: list[Branches], *, reroute: bool, budget: _Budget
+) -> list[frozenset[int]]:
+    """Replay only returned IDs. The supervisor never sees the injected fault."""
+    hold = _Hold(stable=budget.stable)
+    active = _HEALTHY.branches() if reroute else (tuple(range(1, _N + 1)), ())
+    served: list[frozenset[int]] = [frozenset()] * len(observations)
+    slot = 0
+    while slot < len(observations):
+        seen = observations[slot]
+        plan = hold.observe(slot, seen) if reroute else _Map(slot, seen, seen)
+        if active is not None:
+            if plan.branches == active:
+                served[slot] = frozenset(active[0] + active[1])
+                slot += 1
+                continue
+            # Missed transaction or deliberate rebalance. Stop both ports.
+            active = None
+            slot += 1 + budget.drain
+            continue
+        if not any(plan.branches):
+            slot += 1
+            continue
+        # Inventory, stage all parents, then verify on a fresh probe. A
+        # changed inventory during staging prevents a full set of ACKs.
+        verify = slot + 1 + budget.stage
+        if verify >= len(observations):
+            break
+        if all(item == seen for item in observations[slot + 1 : verify]):
+            plan.stage(_N)
+        # Only decision probes count toward growth. Even a transient
+        # disagreement during the barrier breaks the run.
+        if plan.confirmed(observations[verify]):
+            active = plan.branches
+            slot = verify + 1
+        else:
+            hold.previous = None
+            slot = verify + 1 + budget.drain
+    return served
+
+
+_DEFAULT_BUDGET = _Budget()
+
+
+def _replay(
+    trace: list[_Contact], *, reroute: bool, budget: _Budget = _DEFAULT_BUDGET
+) -> list[_Service]:
+    inventories = [contact.probes() for contact in trace]
+    returns = []
+    silent_slots = 0
+    previous = None
+    for contact in trace:
+        if contact.silent != previous:
+            silent_slots = 0
+        returns.append(contact.circulation(silent_slots, budget.watchdog))
+        silent_slots += 1
+        previous = contact.silent
+    served = _service(
+        inventories if reroute else returns, reroute=reroute, budget=budget
+    )
+    return [
+        # The oracle grants immediate switch closure. Even if B has two
+        # cuts, every live ID can still be reachable by circulation on A.
+        _Service(frozenset(left + right + contact.circulation(0, 0)[0]), ids)
+        for contact, (left, right), ids in zip(trace, inventories, served, strict=True)
+    ]
+
+
+_OPEN = _Contact(_cut(2))
+_CLOSED = _Contact()
+_B_ONLY = _Contact(Fault(frozenset(), frozenset({2})))
+
+
+@pytest.mark.parametrize(
+    ("trace", "reachable", "circulate", "immediate", "hold"),
+    [
+        ([_CLOSED] * 24, 192, 0, 0, 0),
+        ([_OPEN] * 24, 192, 192, 40, 40),
+        ([_B_ONLY] * 24, 192, 0, 40, 40),
+        ([_Contact(silent=4)] * 24, 168, 35, 35, 35),
+        ([_OPEN] * 2 + [_CLOSED] * 22, 192, 40, 40, 80),
+        ([_OPEN] * 6 + [_CLOSED, _CLOSED, _OPEN] * 6, 192, 192, 184, 40),
+        ([_OPEN] * 6 + [_Contact(_cut(6))] * 18, 192, 192, 80, 120),
+    ],
+)
+def test_withheld_node_slots(
+    trace: list[_Contact], reachable: int, circulate: int, immediate: int, hold: int
+) -> None:
+    for reroute, stable, cost in (
+        (False, 1, circulate),
+        (True, 1, immediate),
+        (True, 3, hold),
+    ):
+        slots = _replay(trace, reroute=reroute, budget=_Budget(stable=stable))
+        assert sum(len(s.reachable) for s in slots) == reachable
+        assert all(s.served <= s.reachable for s in slots)
+        assert sum(s.withheld for s in slots) == cost
+
+
+def test_unreachable_island_and_intact_circulation() -> None:
+    island = frozenset(range(3, 7))
+    for wires in (_cut(2, 6), Fault(frozenset(), frozenset({2, 6}))):
+        trace = [_Contact(wires)] * 12
+        bypass = _replay(trace, reroute=False)[-1]
+        dual = _replay(trace, reroute=True)[-1]
+        assert dual.reachable == bypass.reachable
+        assert dual.served == _ALL - island
+        if wires.a:
+            assert dual.reachable == _ALL - island
+            assert dual.withheld == 0
+            assert not bypass.served
+        else:
+            assert bypass.served == _ALL
+            assert dual.withheld == len(island)
+
+
+def test_handover_budget() -> None:
+    for drain, stage in product((1, 3), (1, 4)):
+        budget = _Budget(drain=drain, stage=stage)
+        # One miss, drain, one inventory, stage, one verification.
+        resume = 1 + drain + 1 + stage + 1
+        trace = [_OPEN] * (resume + 1)
+        slots = _replay(trace, reroute=True, budget=budget)
+        assert not any(s.served for s in slots[:resume])
+        assert slots[resume].served == _ALL
+
+
+def test_watchdog_requires_continuous_silence() -> None:
+    for silent in _ALL:
+        stopped = _Contact(silent=silent)
+        # Reboot before expiry, then stop again. The initial missed
+        # strobes do not count toward the second watchdog interval.
+        delay = 4
+        trace = [stopped, _CLOSED] + [stopped] * 12
+        slots = _replay(trace, reroute=False, budget=_Budget(watchdog=delay))
+        resume = 2 + delay + 3
+        assert not any(s.served for s in slots[:resume])
+        assert slots[resume].served == _ALL - {silent}
+        # A missing return alone cannot make the cable conduct.
+        cable = _replay([_OPEN] * len(trace), reroute=False)
+        assert not any(s.served for s in cable)
+
+
+@pytest.mark.parametrize("repair", [3, 4])
+def test_repair_breaks_staging_even_when_the_cut_returns(repair: int) -> None:
+    # A changed inventory during staging or the final probe forces a
+    # fresh drain. The restored cut is identical to the initial one.
+    trace = [_OPEN] * 10
+    trace[repair] = _CLOSED
+    slots = _replay(trace, reroute=True)
+    assert not any(s.served for s in slots[:-1])
+    assert slots[-1].served == _ALL
+
+
+@pytest.mark.parametrize("change", [9, 10])
+def test_failed_stage_restarts_growth_count(change: int) -> None:
+    # The gap moves from 2 to 6. One old observation during stage or
+    # verification cancels the count. After restaging, the first service
+    # still has the conservative split even though every ID is reachable.
+    trace = [_OPEN] * 6 + [_Contact(_cut(6))] * 16
+    trace[change] = _OPEN
+    slots = _replay(trace, reroute=True)
+    assert slots[15].reachable == _ALL
+    assert slots[15].served == {1, 2, 7, 8}
+    assert slots[-1].served == _ALL
 
 
 def _seal(body: bytes) -> bytes:
