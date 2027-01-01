@@ -224,20 +224,17 @@ def transient(
     circuit: list[str], outputs: list[str], directory: Path, end: float, step: float
 ) -> list[list[float]]:
     """Run a generated ngspice deck with times in ns and verify completion."""
-    deck = [
-        *circuit,
-        ".control",
-        "set wr_singlescale",
-        f"tran {step}n {end}n 0 {step}n",
-        "wrdata waves " + " ".join(outputs),
-        "quit",
-        ".endc",
-        ".end",
-    ]
+    template = Path(__file__).resolve().parents[2] / "circuits/scan-plane/transient.cir"
+    deck = template.read_text().format(
+        circuit="\n".join(circuit),
+        step=step,
+        end=end,
+        outputs=" ".join(outputs),
+    )
     spice = shutil.which("ngspice")
     if not spice:
         raise FileNotFoundError("ngspice")
-    (directory / "scan.cir").write_text("\n".join(deck) + "\n")
+    (directory / "scan.cir").write_text(deck)
     run = subprocess.run(  # noqa: S603 — resolved ngspice and generated numeric deck
         [spice, "-n", "-b", "scan.cir"],
         cwd=directory,

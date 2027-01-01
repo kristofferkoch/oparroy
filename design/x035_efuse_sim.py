@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from design.ci_restart import capacitance, measure
@@ -13,6 +14,8 @@ from oparroy.dsl import KiCadLibraries, parse_value, raise_on_errors, solve
 
 if TYPE_CHECKING:
     from oparroy.dsl import Circuit
+
+TEMPLATES = Path(__file__).resolve().parents[1] / "circuits/x035-efuse"
 
 # From 50 to 120 ms. The stronger source lets the eFuse reach its limit.
 _ILM_OHM = 6650
@@ -74,7 +77,7 @@ def deck(  # noqa: PLR0913 - independent supply and load assumptions
     loads["470"] -= 1  # explicit green LED branch below
     existing = sum(budget(loads, "write").values()) - 11
     names = {"GND": "0", "5V": "bus", "FUSED_5V": "vin", "3V3": "rail"}
-    lines = ["* X035 inlet", " .options method=gear reltol=0.0002"]
+    lines = []
     for ref in (
         "Ren",
         "RenLo",
@@ -125,59 +128,36 @@ def deck(  # noqa: PLR0913 - independent supply and load assumptions
         ceiling = 0.1
     shared = f"Rexisting rail 0 {3300 / existing}"
     if configured_ma is not None:
-        shared = f"""Vconfigured config 0 pwl(0 0 34m 0 35m 1)
-Bexisting rail 0 i=v(rail)*((1-v(config))*{existing / 3300}
-+ +v(config)*{configured_ma / 3300})"""
+        shared = (
+            (TEMPLATES / "configured.spi")
+            .read_text()
+            .strip()
+            .format(existing=existing / 3300, configured=configured_ma / 3300)
+        )
     # Switch hysteresis approximates the two input comparators. A thermal
     # RC drives a sticky trip node. USB removal lets the EN divider discharge.
-    lines.extend(
-        f"""
-.model fet sw(ron=13 roff=1e10 vt=1.2 vh=.05)
-.model cmp sw(ron=1 roff=1e10 vt=1.145 vh=.055)
-Vone one 0 1
-Suv one uv EN_IN 0 cmp
-Ruv uv 0 10k
-Sov one ov OV_IN 0 cmp
-Rovpull ov 0 10k
-Vsrc src 0 pwl(0 0 {attach} {start}
-+ 50m {start} 50.1m {event} 120m {event} 120.1m {start}
-+ 155m {start} 155.001m 0 255m 0 255.1m {start})
-Bhost src meter i=max(0,min({ceiling},v(src,bus)/.4))
-Vusb meter bus 0
-Cfront bus 0 {front}
-Biq bus 0 i=.00061*max(0,min(1,(v(bus)-2.7)/.1))
-Ballow allow 0 v=(v(uv)>.5 && v(ov)<.5 && v(latch)<.5) ? 1 : 0
-Cramp ramp 0 1u
-Bramp 0 ramp i=v(allow)>.5 ? min({rate * 1e-6},max(0,6-v(ramp))/.1) : -v(ramp)/10
-Bpath bus sense i=v(allow)>.5 ?
-+ max(0,min({limit},(min(v(bus),v(ramp))-v(vin))/.045)) : 0
-Vout sense vin 0
-Bheat 0 rise i=max(0,v(bus,vin)*i(Vout))
-Rth rise 0 100
-Cth rise 0 200u
-Vheat stress 0 pulse(0 {140 if case == "hot" else 0} 50m 10u 10u 70m 300m)
-Clatch latch 0 1n
-Blatch 0 latch i=v(en_in)<.45 && v(rise)+v(stress)<119 ? -v(latch)/1k :
-+ (v(rise)+v(stress)>129 || v(latch)>.5 ? (1-v(latch))/1k : 0)
-Rmemory latch 0 1G
-Bflag flag_raw 0 v=(v(latch)>.5 || v(vin,bus)>.05 || i(Vout)>{limit * 0.999}) ? 5 : 0
-Rflag flag_raw flag 1k
-Cflag flag 0 1n
-Bsink FLT_N 0 i=v(FLT_N)*max(0,min(1,v(flag)-1))/12.3
-Cin vin 0 {bulk}
-Bground vin 0 i=.011*min(1,v(vin)/2)
-Bpass vin rail i=max(0,min(1,min(3.3-v(rail),v(vin,rail)-.7)/.1))
-Cbulk rail 0 {rail}
-{shared}
-Vaux aux 0 {5.2 if case == "reverse_feed" else 0}
-Baux aux vin i=v(fault)>2 ? max(0,v(aux,vin)/.5) : 0
-Vfault fault 0 pulse(0 5 50m 1u 1u 70m 300m)
-.model inject sw(ron={_LOAD[case]} roff=1e10 vt=2)
-Sload vin 0 fault 0 inject
-.tran 5u 300m
-""".splitlines()
+    return (
+        (TEMPLATES / "inlet.cir")
+        .read_text()
+        .rstrip()
+        .format(
+            parts="\n".join(lines),
+            attach=attach,
+            start=start,
+            event=event,
+            ceiling=ceiling,
+            front=front,
+            current=rate * 1e-6,
+            limit=limit,
+            stress=140 if case == "hot" else 0,
+            flag_limit=limit * 0.999,
+            bulk=bulk,
+            rail=rail,
+            shared=shared,
+            aux=5.2 if case == "reverse_feed" else 0,
+            load=_LOAD[case],
+        )
     )
-    return "\n".join(lines)
 
 
 _METRICS = {

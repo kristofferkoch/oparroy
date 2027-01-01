@@ -1,0 +1,4 @@
+Vcmd{i} cmd{i} 0 pwl(0 0 {t}m 0 {end}m 3.3)
+Bsw{i} rail n{i} i=max(0,min(v(rail),v(cmd{i}))-v(n{i}))/{resistance}
+Ct{i} n{i} 0 {cap}
+Rt{i} n{i} 0 {load}

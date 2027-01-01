@@ -11,6 +11,7 @@ import math
 import sys
 from dataclasses import asdict, dataclass
 from itertools import product
+from pathlib import Path
 
 from design.ci_restart import measure
 
@@ -124,29 +125,33 @@ def crosscheck(*, delayed: bool) -> float:
     start = 100 - 5 + (2 * _FAST_NS if delayed else 0)
     # Move the two pure inverter delays ahead of the RC for a single edge.
     # Instantaneous 594 driver response after the Schmitt threshold.
-    delay = (
-        f"""Rdelay source rc {_DELAY_OHM * 0.99}
-Cdelay rc 0 {_DELAY_PF * 0.9}p
-Bdrive drive 0 V=V(rc)>1.12 ? 0 : 3.2"""
-        if delayed
-        else "Bdrive drive 0 V=3.2-V(source)"
+    templates = Path(__file__).resolve().parents[1] / "circuits/x035-efuse"
+    delay = "Bdrive drive 0 V=3.2-V(source)"
+    if delayed:
+        delay = (
+            (templates / "delay.spi")
+            .read_text()
+            .strip()
+            .format(
+                ohm=_DELAY_OHM * 0.99,
+                pf=_DELAY_PF * 0.9,
+            )
+        )
+    deck = (
+        (templates / "clear.cir")
+        .read_text()
+        .format(
+            before_grant=grant - 0.001,
+            grant=grant,
+            resistance=resistance,
+            enable_pull=_ENABLE_PULL,
+            before_start=start - 0.001,
+            start=start,
+            delay=delay,
+            address_pull=_ADDRESS_PULL,
+            disable_ns=_DISABLE_NS,
+        )
     )
-    deck = f"""594 disconnect race
-Vgrant grant 0 PWL(0 3.2 {grant - 0.001}n 3.2 {grant}n 0)
-Rg grant enable {resistance}
-Rp enable 0 {_ENABLE_PULL}
-Ce enable 0 40p
-Vsource source 0 PWL(0 0 {start - 0.001}n 0 {start}n 3.2)
-{delay}
-Rdrv drive addr 50
-Rpd addr 0 {_ADDRESS_PULL}
-Ca addr 0 15.15p
-.tran 0.025n 600n
-.meas tran inhibit WHEN v(enable)=0.96 FALL=1
-.meas tran change WHEN v(addr)=2.4 FALL=1
-.meas tran margin_ns PARAM='(change-inhibit)*1e9-{_DISABLE_NS}'
-.end
-"""
     return measure(deck, ("margin_ns",))["margin_ns"]
 
 

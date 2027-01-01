@@ -1,0 +1,8 @@
+{circuit}
+.control
+set wr_singlescale
+tran {step}n {end}n 0 {step}n
+wrdata waves {outputs}
+quit
+.endc
+.end
