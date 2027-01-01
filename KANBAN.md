@@ -66,7 +66,7 @@ graph TD
     T72 --> T74[T74 Failure containment]
     T73 --> T79[T79 Link and fault contract]
     T74 --> T79
-    T13[T13 Intermittent faults] --> T79
+    T13b[T13b Measured intermittent faults] --> T79
     T72 --> T82[T82 Eight-tile fault tests]
     T72 --> T15[T15 X035 cable reach]
     T79 --> T22b[T22b Product node fab]
@@ -226,13 +226,12 @@ Reapply every release check to the X035 capture before selecting a layout.
   the key, orientation, tolerance stack and mechanical access before
   ordering the jig.
   **Blocked by:** — · **Unblocks:** —
-- **T13 — Intermittent-fault strategy.** *Shape: decision.* Protocol
-  rerouting and automatic bypass both need a rule for brief outages.
-  Compare bypass and rerouting against the
-  [two-receiver model](docs/two-ports.md#intermittent-contacts). Choose
-  recovery thresholds from measured probe times and flap traces.
-  Include time to drain and restage and the cost of withholding service
-  from a reachable node. Feed the bounds into the link contract.
+- **T13b — Choose recovery thresholds from measured contacts.** *Shape: decision.*
+  Record flap traces and time detection, drain, probes, staging, verification,
+  watchdog and service on both paths. Calibrate the
+  [recovery comparison](docs/two-ports.md#recovery-cost-on-synthetic-traces).
+  Bound recovery and withheld service for brief repairs and moving cuts.
+  Choose rejoin hysteresis and bypass policy for the link contract.
   **Blocked by:** — · **Unblocks:** T79
 - **T87 — Build the two-Pico supervisor test rig.** *Shape:
   implementation.* Wire two Raspberry Pi Pico modules at 3.3 V GPIO with
@@ -339,7 +338,7 @@ Reapply every release check to the X035 capture before selecting a layout.
   forwarded bit under DMA bursts, including consecutive full frames
   at the shortest legal gap. Reject partial writes and stale replies.
   Compare recurring cost and board area, including protection.
-  **Blocked by:** T73, T74, T39, T13 · **Unblocks:** T22b
+  **Blocked by:** T73, T74, T39, T13b · **Unblocks:** T22b
 - **T80 — Qualify eight AC-coupled tiles and both supervisor ports.**
   Use the [protected 1 MHz capture](docs/x035-delay.md). Qualify the
   [full AC study](docs/x035-ac-board.md#board-boundary) for each role. Check the
