@@ -163,7 +163,7 @@ With J1 and J3 linked pin for pin and breaks passing, each of the 18
 directions has a 150 Ω launch, 470 Ω receive resistor and 2.2 nF
 series capacitor before the receiver gate. This blocks steady drive
 through the ideal capacitor. Pulses and clamp currents still need a
-[hardware check](ci-bringup.md#decisions-before-ordering).
+[hardware check](ci-bringup.md#first-article-checks).
 
 The SHV faults bypass that protection on the transmit side. A high
 shunt can reach a driver through 470 Ω plus 150 Ω. SHV_A reaches

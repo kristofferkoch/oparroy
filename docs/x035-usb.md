@@ -49,7 +49,7 @@ Run `uv run pytest -q tests/test_x035_usb.py` for these transitions.
 
 This command check provides no hardware interlock on asynchronous
 power loss. Follow [programmer disarm](ci-program.md#attach-sequence),
-clear segment fault drives and check both [live neighbours](ci-bringup.md#decisions-before-ordering).
+clear segment fault drives and check both [live neighbours](ci-bringup.md#first-article-checks).
 Scope the target rail and pad together through RUN and OE changes,
 including a charged PWM filter. Qualify the
 [disconnected pad limits](../datasheets/CH32X035/notes/power-reset.md#supply-envelope)

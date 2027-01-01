@@ -1,6 +1,6 @@
 # CI release review and first power
 
-**Hold fabrication pending order review.** Use the [protected 1 MHz capture](../design/x035_delay.py)
+**The prototype is in production.** Use the [protected 1 MHz capture](../design/x035_delay.py)
 and its [routed delay candidate](x035-delay.md) for power sequencing and scan
 review. Use the [programmable board](ci-program.md) for the debug paths. The
 routed PMOS boards use opposite power polarity. The
@@ -10,8 +10,8 @@ Recheck designators, coordinates and programming paths on every spin.
 No bench result is implied. Track work in the [queue](../KANBAN.md).
 
 The delay candidate is the release baseline. Keep the earlier 595 and undamped
-594 boards as comparisons. Complete the design reviews below before ordering;
-measurements that need a populated board belong to first-article bring-up.
+594 boards as comparisons. Match the order files and supplier changes to this
+baseline before applying its limits. Record any differences by serial.
 
 Use the [electrical review](x035-electrical.md) for the protected 47 Ω
 assembly, including the current debug links and off-rail checks.
@@ -20,8 +20,8 @@ assembly, including the current debug links and off-rail checks.
 
 For board `d0fc718aa79a`, retain the copper for an attended, isolated
 first article. The [assembly handoff](x035-dfm.md#five-board-prototype-handoff)
-lists the remaining supplier decisions. Review the cart and previews before
-authorizing fabrication. Keep the hand-fit items separate.
+lists the supplier decisions to verify against the actual order. Keep
+the hand-fit items separate.
 
 Use [controlled startup](x035-operating.md#attended-prototype-decision)
 and the [cut procedure](x035-electrical.md#attended-cut-procedure).
@@ -30,7 +30,7 @@ Verify [return paths and oscillator startup](ci-layout.md#protected-delay-board)
 under load before increasing traffic. Retain the SEG7 links for ordinary
 operation. Leave AC tuning and traffic bypass experiments for the bench.
 
-## Decisions before ordering
+## First-article checks
 
 - **How do we isolate a failed target?** U39 owns both debug wires.
   Qualify [disarm and recovery](ci-program.md#attach-sequence) before
@@ -55,8 +55,8 @@ operation. Leave AC tuning and traffic bypass experiments for the bench.
 - **How do we recover from scan faults?** Check the
   [guarded 1 MHz scan](x035-delay.md) with serial delays and receiver damping.
   Close same-edge hold, COMMIT, clear and slow sense input margins on final
-  copper. Define probe points and acceptance limits before ordering, then
-  measure them on the first article. Keep a means to force U39 reset and
+  copper. Apply the [scan stress checks](x035-delay.md#first-article-scan-stress)
+  on the first article. Keep a means to force U39 reset and
   independently isolate debug without a working scan.
 
 Before signing off, close the [rail budget](ci-supply.md#x035-dc-budget) and
@@ -164,7 +164,8 @@ The settling time in the test is synthetic.
 
 ## Scan without faults
 
-1. Use the generated [104-bit frame](scan-plane.md#x035-centre-band).
+1. Set up the [driver measurements](x035-delay.md#measurement-and-stop-criteria)
+   before enabling scan. Use the generated [104-bit frame](scan-plane.md#x035-centre-band).
    Follow the [594 startup sequence](x035-clear.md#startup-and-programming-contract)
    through the first verified zero COMMIT. Keep tiles off and TP3 low.
    Scope GPIO22, storage clear at TP106 and the guarded clock at U23.12.
