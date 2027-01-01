@@ -198,17 +198,21 @@ def startup(board: Circuit, load: Budget, case: Start) -> dict[str, float]:
     )
     d = d[: d.index(".tran")]
     ramp = 3.3 / case.slew_mv_us
+    tile = (inlet.TEMPLATES / "tile.spi").read_text()
     for i, ma in enumerate(load.tiles_ma):
         t = 40 + case.spacing_ms * i
         cap = capacitance(board, f"T{i}/3V3N")
         if not math.isclose(cap, 10.3e-6):
             raise ValueError("review tile bypass bank")
         resistance = 0.09 + (0.082 if i == MEASUREMENT_TILE else 0)
-        d += f"""Vcmd{i} cmd{i} 0 pwl(0 0 {t}m 0 {t + ramp}m 3.3)
-Bsw{i} rail n{i} i=max(0,min(v(rail),v(cmd{i}))-v(n{i}))/{resistance}
-Ct{i} n{i} 0 {(cap + 0.2e-6) * 1.2}
-Rt{i} n{i} 0 {3300 / ma}
-"""
+        d += tile.format(
+            i=i,
+            t=t,
+            end=t + ramp,
+            resistance=resistance,
+            cap=(cap + 0.2e-6) * 1.2,
+            load=3300 / ma,
+        )
     d += f".tran {case.step_us}u 82m\n"
     metrics = {
         "attach_peak_a": "max i(Vusb) from=0 to=34m",

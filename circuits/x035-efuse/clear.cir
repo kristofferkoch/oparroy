@@ -1,0 +1,15 @@
+594 disconnect race
+Vgrant grant 0 PWL(0 3.2 {before_grant}n 3.2 {grant}n 0)
+Rg grant enable {resistance}
+Rp enable 0 {enable_pull}
+Ce enable 0 40p
+Vsource source 0 PWL(0 0 {before_start}n 0 {start}n 3.2)
+{delay}
+Rdrv drive addr 50
+Rpd addr 0 {address_pull}
+Ca addr 0 15.15p
+.tran 0.025n 600n
+.meas tran inhibit WHEN v(enable)=0.96 FALL=1
+.meas tran change WHEN v(addr)=2.4 FALL=1
+.meas tran margin_ns PARAM='(change-inhibit)*1e9-{disable_ns}'
+.end

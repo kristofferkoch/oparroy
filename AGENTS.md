@@ -102,6 +102,12 @@ sections with markdown links to the heading anchor —
 rather than duplicate; the linked doc stays the single source
 of truth.
 
+Keep substantial blocks of another language in separate source files or
+templates with the native extension so editors and linters can read them.
+For SPICE, keep the deck in `circuits/` and supply the calculated values
+and generated parts from Python. Include templates in each consuming
+stage's source pack.
+
 ## Datasheets — extraction is mandatory
 
 - **`datasheets/<PART>/`** holds one part's canonical vendor PDFs

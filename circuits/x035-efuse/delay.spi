@@ -1,0 +1,3 @@
+Rdelay source rc {ohm}
+Cdelay rc 0 {pf}p
+Bdrive drive 0 V=V(rc)>1.12 ? 0 : 3.2
