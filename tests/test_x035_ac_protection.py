@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 
+import pytest
+
 from design.x035_ac import capture
 from design.x035_ac_protection import PARTS, edge, fault
 from design.x035_ac_screen import Trial, cable_load
@@ -22,6 +24,7 @@ def test_move_only_launch_clamps(kicad_libs: KiCadLibraries) -> None:
     assert "D8_1 gate_b guard steer" in lines
 
 
+@pytest.mark.heavy
 def test_resistor_isolation(kicad_libs: KiCadLibraries) -> None:
     board = capture(kicad_libs)
     original = replace(PARTS["BAT54S"], pad_pf=2)
@@ -36,6 +39,7 @@ def test_resistor_isolation(kicad_libs: KiCadLibraries) -> None:
         assert abs(protected) < abs(pin)
 
 
+@pytest.mark.heavy
 def test_bas70_layout_budget(kicad_libs: KiCadLibraries) -> None:
     board = capture(kicad_libs)
     candidate = replace(PARTS["BAS70-04"], cable_side=True, pad_pf=2)

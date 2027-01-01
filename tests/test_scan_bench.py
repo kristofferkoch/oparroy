@@ -14,9 +14,12 @@ BENCH = "scan-plane/tb_scan.cir"
 MODEL = "lib/scan_hc.spi"
 STARTUP = "FAIL startup or atomic control updates"
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("ngspice") is None, reason="ngspice not provisioned"
-)
+pytestmark = [
+    pytest.mark.heavy,
+    pytest.mark.skipif(
+        shutil.which("ngspice") is None, reason="ngspice not provisioned"
+    ),
+]
 
 
 @pytest.mark.parametrize(

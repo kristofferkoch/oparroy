@@ -27,6 +27,7 @@ def test_capacitor_banks(kicad_libs: KiCadLibraries) -> None:
         banks(flat)
 
 
+@pytest.mark.heavy
 @_SPICE
 def test_no_replenishment() -> None:
     # With no incremental current, charge conservation fixes both final
@@ -38,6 +39,7 @@ def test_no_replenishment() -> None:
         assert result["tile_end_v"] == pytest.approx(expected, abs=1e-4)
 
 
+@pytest.mark.heavy
 @_SPICE
 def test_restart_screen(
     kicad_libs: KiCadLibraries,

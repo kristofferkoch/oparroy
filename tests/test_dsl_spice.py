@@ -288,6 +288,7 @@ def test_unknown_sim_subckt_falls_through_to_the_base_table(
         sims.lookup("Sim:unregistered")
 
 
+@pytest.mark.heavy
 @pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice not provisioned")
 def test_existing_benches_pass_against_dsl_emitted_dut(
     kicad_libs: KiCadLibraries, tmp_path: Path

@@ -336,6 +336,7 @@ def test_reset_waiver() -> None:
         _check_remote([row, row])
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize("delayed", [False, True])
 def test_efuse_route(tmp_path: Path, *, delayed: bool) -> None:
     generate = x035_delay_route.generate if delayed else x035_efuse_route.generate

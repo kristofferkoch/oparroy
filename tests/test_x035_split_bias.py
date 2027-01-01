@@ -224,6 +224,7 @@ Cin gate 0 4p
     return values
 
 
+@pytest.mark.heavy
 def test_split_bias_eye(bias: _Bias) -> None:
     ngspice = shutil.which("ngspice")
     if not ngspice:
@@ -331,6 +332,7 @@ def _limits(row: tuple[float, float, float]) -> None:
     assert gate_min <= gate <= gate_max, "buffer"
 
 
+@pytest.mark.heavy
 def test_return_faults(bias: _Bias) -> None:
     pins = SegmentConnector.pin_map
     assert pins["gnd"] == ("2", "4", "6", "8", "10")
@@ -377,6 +379,7 @@ def _charge(r: _Bias, voltage: float) -> float:
     return 2 * ((line - voltage) / r.feed + (gate - voltage) / r.top)
 
 
+@pytest.mark.heavy
 def test_floating_cut(bias: _Bias, kicad_libs: KiCadLibraries) -> None:
     bank = _bank(kicad_libs)
     assert bank == pytest.approx(10.2e-6)

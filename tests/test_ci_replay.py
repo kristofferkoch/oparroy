@@ -33,6 +33,7 @@ def test_stale_source_and_dropped_route(tmp_path: Path) -> None:
         replay(route=partial)
 
 
+@pytest.mark.heavy
 @pytest.mark.skipif(not shutil.which("kicad-cli"), reason="requires KiCad CLI")
 def test_filled_review_candidate(tmp_path: Path) -> None:
     candidate = tmp_path / "review.kicad_pcb"

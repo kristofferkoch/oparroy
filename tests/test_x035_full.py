@@ -31,6 +31,7 @@ from design import ci_dfm, ci_quote, x035_array, x035_full  # noqa: E402
 _COUNT = 654
 
 
+@pytest.mark.heavy
 def test_full_placement(tmp_path: Path, kicad_libs: KiCadLibraries) -> None:
     path = x035_full.generate(tmp_path)
     names = json.loads(path.with_suffix(".json").read_text())

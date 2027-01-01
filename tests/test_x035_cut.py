@@ -11,6 +11,7 @@ from design import x035_array  # noqa: E402
 from oparroy.dsl import KiCadLibraries, annotate  # noqa: E402
 
 
+@pytest.mark.heavy
 def test_cut_paths(kicad_libs: KiCadLibraries) -> None:
     circuit, sites = x035_integrated_route.placement(kicad_libs)
     refs = dict(annotate(circuit).refs)

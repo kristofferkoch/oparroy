@@ -82,6 +82,7 @@ Vsense sense 0 0
     }
 
 
+@pytest.mark.heavy
 def test_direct_light() -> None:
     exe = shutil.which("ngspice")
     if not exe:

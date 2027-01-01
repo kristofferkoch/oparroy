@@ -13,6 +13,8 @@ pcbnew = pytest.importorskip("pcbnew")
 
 from boards.ci.copper import copper_issues, outer_lobes, stitching_issues  # noqa: E402
 
+pytestmark = pytest.mark.heavy
+
 _SOURCE = Path(__file__).parents[1] / "boards/ci/oparroy-ci.kicad_pcb"
 _MM = pcbnew.FromMM
 

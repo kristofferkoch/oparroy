@@ -11,6 +11,7 @@ from oparroy.dsl import KiCadLibraries
 _HEADROOM = 0.3
 
 
+@pytest.mark.heavy
 def test_decay(kicad_libs: KiCadLibraries, monkeypatch: pytest.MonkeyPatch) -> None:
     board = capture(kicad_libs)
     net = network(board)
@@ -53,6 +54,7 @@ def test_cut_sequence() -> None:
             )
 
 
+@pytest.mark.heavy
 def test_abrupt_cut(kicad_libs: KiCadLibraries) -> None:
     net = network(capture(kicad_libs))
     pulse = clamp(net, 0.5, tau_us=24 * net.rail_f * 1e6)

@@ -26,6 +26,7 @@ from boards.ci import (  # noqa: E402
 from design import x035_discrete  # noqa:E402
 
 
+@pytest.mark.heavy
 def test_routed_discrete(tmp_path: Path) -> None:
     path = route.fixed(tmp_path)
     refs = {

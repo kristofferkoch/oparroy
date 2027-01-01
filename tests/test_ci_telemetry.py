@@ -213,18 +213,17 @@ def _pytest_env(
     return env, work, rb_log
 
 
+@pytest.mark.parametrize("stage", ["pytest", "pytest-heavy"])
 @pytest.mark.parametrize("in_redball", [False, True])
 def test_ci_pytest_emits_junit_flag_metrics_and_propagates_pass(
-    tmp_path: Path, *, in_redball: bool
+    tmp_path: Path, stage: str, *, in_redball: bool
 ) -> None:
     env, work, rb_log = _pytest_env(tmp_path)
     stage_env = (
-        {"REDBALL_RUN_ID": "PR-1-1", "REDBALL_STAGE_NAME": "pytest"}
-        if in_redball
-        else {}
+        {"REDBALL_RUN_ID": "PR-1-1", "REDBALL_STAGE_NAME": stage} if in_redball else {}
     )
     result = subprocess.run(  # noqa: S603 — runs repo scripts/ci directly
-        ["/bin/sh", str(CI_SCRIPT), "pytest"],
+        ["/bin/sh", str(CI_SCRIPT), stage],
         cwd=work,
         env={**env, **stage_env},
         capture_output=True,
@@ -233,6 +232,8 @@ def test_ci_pytest_emits_junit_flag_metrics_and_propagates_pass(
     )
     assert result.returncode == PASS_RC, result.stderr
     args = (tmp_path / "state" / "pytest-args").read_text().strip()
+    selection = "heavy" if stage == "pytest-heavy" else "not heavy"
+    assert f"-m {selection} " in args
     assert "--junitxml=build/pytest-results.xml" in args.split()
     assert "--maxprocesses=3" in args.split()
     assert (work / "build" / "pytest-results.xml").is_file()
@@ -242,7 +243,7 @@ def test_ci_pytest_emits_junit_flag_metrics_and_propagates_pass(
         "metric pytest_errors 1",
         "metric pytest_skipped 3",
     ]
-    assert "::group::pytest" in result.stdout
+    assert f"::group::{stage}" in result.stdout
     assert "::endgroup::" in result.stdout
 
 

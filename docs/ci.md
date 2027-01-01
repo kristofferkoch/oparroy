@@ -36,6 +36,7 @@ on the host. Put global options before the gate name, for example
 scripts/check-sparse --list laws
 scripts/check-sparse laws
 scripts/check-sparse pytest
+scripts/check-sparse pytest-route-program
 scripts/check-sparse hooks
 scripts/check-sparse firmware
 scripts/check-sparse supervisor
@@ -85,7 +86,37 @@ changes to output declarations invalidate cached results.
 - `lint`, `laws` and `sim-measurement-tile` declare no outputs. Redball
   compares pass/fail only for these stages.
 
-At startup, [the pytest gate](../scripts/ci) caps xdist's `-n auto` at
+## Pytest
+
+Run `uv run pytest` for the full suite in the Nix shell. The `pytest`
+gate runs `uv run pytest -m 'not heavy'`, including doctests and unmarked
+tests. It publishes `build/pytest-results.xml` as the `pytest-report`
+JUnit artifact on pass and fail.
+
+Run `uv run pytest -m heavy` for all expensive cases. Redball runs the
+[same command](../scripts/ci) in independent source packs. Each
+pack contains only its own test modules. Redball compares pass/fail
+across Nix executors. The XML stays local because timing, host names
+and worker order vary between runs.
+
+- `pytest-bench` runs the SPICE decks and scan walks.
+- `pytest-sim` exercises power, signal and fault models.
+- `pytest-capture` checks design capture, placement and KiCad integration.
+- `pytest-layout` checks the committed CI board, routing and copper.
+- `pytest-route-copper` checks X035 scan, flash, discrete and Kelvin routes.
+- `pytest-route-program` checks the four programmer and reset populations.
+- `pytest-route-integrated` checks the integrated board and cut paths.
+- `pytest-route-efuse` checks both protected inlet routes and their firmware headers.
+
+Mark expensive cases with `@pytest.mark.heavy` or use
+`pytestmark = pytest.mark.heavy` for a whole module. Include the module
+in exactly one [stage source list](../redball.toml) with its imports,
+fixtures and subprocess inputs. [The partition test](../tests/test_check_sparse.py)
+checks module ownership. Rehearse the stage with
+`scripts/check-sparse STAGE` after committing. Use
+`uv run pytest -m 'not heavy' --durations=20` to find slow cases.
+
+Each gate caps xdist's `-n auto` at
 one worker per 6 GiB after reserving 2 GiB for the controller and other
 processes. The [budget calculation](../scripts/pytest_workers.py) uses
 the smaller of Linux `MemAvailable` and the remaining space under each
@@ -93,11 +124,11 @@ visible cgroup v2 `memory.max`. It logs the cap and falls back to one
 worker if the budget is unknown or too small. Concurrent jobs can see
 the same free memory. Give each job its own cgroup limit on shared hosts.
 
-`pytest` writes `build/pytest-results.xml` and uploads it as the
-`pytest-report` JUnit XML artifact on both pass and fail. It reports
-`pytest_tests`, `pytest_failures`, `pytest_errors` and `pytest_skipped`
-metrics derived from that XML to redball stage tiles, and firmware,
+Each gate derives `pytest_tests`, `pytest_failures`, `pytest_errors` and
+`pytest_skipped` from its own XML for the Redball stage tile. Firmware,
 hooks and pytest logs use collapsible log groups.
+
+## Inspect cached results
 
 Run `redball repro STAGE` to inspect a stage's trust ledger,
 `redball breach RUN STAGE --out DIR` to fetch both sides of a mismatch

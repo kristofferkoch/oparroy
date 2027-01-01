@@ -11,6 +11,8 @@ from design.x035_inrush import Rails
 from design.x035_power_trial import FIXED, PULL_UP, Trial, simulate, trials
 from design.x035_restart import Branch
 
+pytestmark = pytest.mark.heavy
+
 BANKS = Rails(
     10e-6,
     31.3e-6,

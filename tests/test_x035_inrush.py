@@ -13,9 +13,10 @@ pytest.importorskip("pcbnew")
 from design.x035_full import capture as x035_capture
 from design.x035_inrush import Cycle, Rails, margins, rails, simulate
 
-pytestmark = pytest.mark.skipif(
-    shutil.which("ngspice") is None, reason="ngspice missing"
-)
+pytestmark = [
+    pytest.mark.heavy,
+    pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice missing"),
+]
 
 
 @pytest.fixture(scope="module")

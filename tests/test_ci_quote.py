@@ -79,6 +79,7 @@ def _check_rings(archive: ZipFile) -> None:
     assert b"X32.725Y-35.1" in plated
 
 
+@pytest.mark.heavy
 @pytest.mark.skipif(not shutil.which("kicad-cli"), reason="needs nix develop")
 def test_export_quote(tmp_path: Path) -> None:
     board = tmp_path / "candidate.kicad_pcb"

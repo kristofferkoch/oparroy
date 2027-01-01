@@ -116,8 +116,10 @@ infrastructure, by contrast, may cost freely.
   clang 19 + KLEE, AFL++, ngspice, KiCad, uv itself), pinned by
   `flake.lock` — `nix develop` enters the shell (`.envrc` provided for
   direnv users); **uv** owns Python alone (3.14, ruff strict, ty,
-  pytest): `uv sync`, then `uv run pytest` / `uv run ruff check` /
-  `uv run ty check`. The shell rejects an existing `.venv` linked to a
+  pytest): `uv sync`, then `uv run pytest -m 'not heavy'` for quick checks,
+  `uv run pytest -m heavy` for expensive board and simulation checks,
+  or `uv run pytest` for both. Run `uv run ruff check` and
+  `uv run ty check` for static checks. The shell rejects an existing `.venv` linked to a
   different Nix Python; after a `flake.lock` update changes that
   interpreter, recreate the environment with `rm -rf .venv && nix develop -c uv sync --frozen`. This protects long-lived worktrees from mixing
   Python's loaded glibc with pcbnew's required version. CI and sparse rehearsals

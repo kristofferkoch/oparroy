@@ -24,10 +24,13 @@ if TYPE_CHECKING:
 
 KICAD_CLI = shutil.which("kicad-cli")
 
-pytestmark = pytest.mark.skipif(
-    KICAD_CLI is None,
-    reason="kicad-cli not provisioned (outside the nix dev shell)",
-)
+pytestmark = [
+    pytest.mark.heavy,
+    pytest.mark.skipif(
+        KICAD_CLI is None,
+        reason="kicad-cli not provisioned (outside the nix dev shell)",
+    ),
+]
 
 
 def _write_project(tmp_path: Path) -> Path:

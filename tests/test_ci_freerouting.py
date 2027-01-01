@@ -66,6 +66,7 @@ def _executable(path: Path, content: str) -> Path:
     return path
 
 
+@pytest.mark.heavy
 def test_freerouting_round_trip(tmp_path: Path) -> None:
     import pcbnew  # noqa: PLC0415 — dev-shell only, see module docstring
 
@@ -135,6 +136,7 @@ def test_refuses_to_overwrite_input(tmp_path: Path) -> None:
     assert source.read_bytes() == before
 
 
+@pytest.mark.heavy
 @pytest.mark.skipif(shutil.which("kicad-cli") is None, reason="KiCad CLI required")
 def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) -> None:
     import json  # noqa: PLC0415
@@ -205,6 +207,7 @@ def test_score_keeps_incomplete_board_and_recounts_after_fill(tmp_path: Path) ->
     assert json.loads((folder / "score.json").read_text()) == score
 
 
+@pytest.mark.heavy
 def test_fixed_route_survives_empty_session(tmp_path: Path) -> None:
     from boards.ci.freeroute import ConservativeRouting, route  # noqa: PLC0415
     from oparroy.dsl import parse_board  # noqa: PLC0415
