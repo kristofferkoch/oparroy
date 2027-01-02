@@ -28,6 +28,10 @@ class Subcircuit(ABC):
     def capture(self, circuit: Circuit) -> None:
         """Build the subcircuit into ``circuit``, declaring its ports."""
 
+    def schematic(self, _circuit: Circuit, /) -> str | None:
+        """Draw this captured instance when the block supplies a layout."""
+        return None
+
     def __call__(self, circuit: Circuit) -> None:
         """Run the capture into ``circuit`` — instances are callables."""
         self.capture(circuit)

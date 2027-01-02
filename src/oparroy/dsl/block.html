@@ -31,6 +31,7 @@ strong, tbody th { font-weight:600; color:#183e40; letter-spacing:0; text-transf
 .rename.hint, .rename .hint { background:#fff0cd; color:#794e00 }
 .serial.hint, .serial .hint { background:#dfefee; color:#126360 }
 .same .hint { color:#63736f }
+.scroll svg { display:block; width:100%; min-width:700px }
 .scroll { overflow:auto; margin-bottom:16px }
 table { width:100%; background:white; text-align:left; border-collapse:collapse }
 td, th { padding:9px 14px; border-top:1px solid #e4e9e6; vertical-align:top }
@@ -49,6 +50,7 @@ mark { background:#fff3cd; color:#6a4800 }
   <div>Instances <b>$instances</b> &nbsp; / &nbsp; Bundles <b>$bundles</b> &nbsp; / &nbsp; Nets <b>$nets</b></div>
 </header>
 <p>Highlights show names that differ from the parent net. “?” means undeclared direction. TX → RX checks names and direction only.</p>
+$drawings
 <nav hidden>
   <input type="search" aria-label="Filter signals" placeholder="Find a bundle, instance, port or net">
   <select aria-label="Review hints">
@@ -64,10 +66,10 @@ $sections
 </main>
 <p id="empty" role="status" hidden>No matching signals.</p>
 <script>
-const panels = [...document.querySelectorAll("details")];
+const panels = [...document.querySelectorAll("main details")];
 const search = document.querySelector("input");
 const select = document.querySelector("select");
-const button = document.querySelector("button");
+const button = document.querySelector("nav button");
 function caption() {
   button.textContent = panels.every(p => p.hidden || p.open) ? "Collapse all" : "Expand all";
 }
@@ -98,6 +100,16 @@ button.onclick = () => {
   const expand = panels.some(p => !p.hidden && !p.open);
   for (const panel of panels) if (!panel.hidden) panel.open = expand;
 };
+for (const link of document.querySelectorAll("[data-instance]")) {
+  link.hidden = false;
+  link.onclick = () => {
+    search.value = link.dataset.instance;
+    select.value = "";
+    filter();
+    search.focus();
+    search.scrollIntoView({block:"center"});
+  };
+}
 search.oninput = select.onchange = filter;
 document.querySelector("nav").hidden = !panels.length;
 caption();

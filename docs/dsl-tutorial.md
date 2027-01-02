@@ -288,6 +288,7 @@ python -m design.node --blocks > node.html
 python -m design.ci_board --blocks > ci.html
 python -m design.node --dot            # node board, Graphviz view
 python -m design.node                  # check + KiCad netlist
+python -m design.watchdog_chargepump --schematic > watchdog.svg
 python -m design.watchdog_chargepump   # the §4 watchdog, standalone
 ```
 

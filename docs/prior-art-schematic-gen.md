@@ -146,11 +146,11 @@ in Python with straight or spline routes. [ELK](https://github.com/kieler/elkjs)
 supports orthogonal routing and port constraints. Neither supplies the
 conventions that make a transistor stage or a charge pump recognizable.
 
-Start with the [watchdog](../design/watchdog_chargepump.py). The
-template places `Rs` and `Cp` in series from the left. At `x`, draw
-D1's clamp vertically to ground and its pump diode horizontally toward
-`sel`. Put `Cs` and `Rb` below the output. Both diode symbols share
-D1's pin 3. Reuse symbol geometry and pin anchors where available.
+The [watchdog template](../design/watchdog_chargepump.py) places `Rs` and
+`Cp` in series from the left. The clamp runs from ground
+to `x` and the pump diode runs from `x` to `sel`. The
+[schematic](../tests/golden/watchdog-chargepump.svg) shows `Cs` and
+`Rb` below the output. Both diode symbols share D1's pin 3.
 
 A human or an LLM can draft a template. Review and commit it as a
 layout for a specific topology. Keep signal flow left to right, supply

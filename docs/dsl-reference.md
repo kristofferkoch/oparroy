@@ -23,7 +23,7 @@ Everything below imports from the package root — `from oparroy.dsl import ...`
 | Emission                   | `emit_netlist`, `emit_spice`, `to_dot`, `to_block_html`, `emit_pin_header` | IR → KiCad `.net` / ngspice `.subckt` / dot / HTML / C++ header | module mains, `python -m design.node_pins` |
 
 There is no installed CLI; entry points are module mains run in the nix
-dev shell (`python -m design.node [--blocks|--dot|--annotation F|--footprints F|--back-annotate B]`, `python -m design.watchdog_chargepump [--dot|--spice]`, `python -m design.phy_segment [--dot|--spice]`). Tests run via `uv run pytest`; doctests in `src/`
+dev shell (`python -m design.node [--blocks|--dot|--annotation F|--footprints F|--back-annotate B]`, `python -m design.watchdog_chargepump [--schematic|--dot|--spice]`, `python -m design.phy_segment [--dot|--spice]`). Tests run via `uv run pytest`; doctests in `src/`
 are part of the suite (`--doctest-modules`).
 
 ## Core IR (`ir.py`, `subcircuit.py`)
@@ -317,6 +317,17 @@ geographic renumbering back via the content-derived tstamps.
   lane names and declared output and input directions. A question mark
   means the port has no declared direction. These hints guide inspection.
   Use `check` for electrical validation.
+  When a child supplies a schematic, the report embeds it above the
+  filters. Select **Show WD1 connections** to trace its ports in the node.
+- `design.watchdog_chargepump.schematic(circuit)` renders the
+  [watchdog SVG](../tests/golden/watchdog-chargepump.svg) from a
+  [layout template](prior-art-schematic-gen.md#4-layout-templates).
+  A branch names the part, the symbol and its two contacts. Each contact
+  specifies a local net and an x coordinate on that net's horizontal row.
+  The template matches local references, symbols, physical pins and nets
+  before drawing. Values come from the captured instance. A mismatch
+  raises `DefinitionError` in the emitter. The report shows the diagnostic
+  in place of the drawing and keeps the signal table available.
 - `to_dot(circuit)` (`dot.py`) — the bipartite Graphviz review view.
 - `emit_pin_header` — see pin maps.
 
