@@ -230,30 +230,25 @@ Apply the checks to the ordered X035 revision.
   Optional PIO UART peers on `ring_tx*`/`ring_rx*` emulate digital link
   traffic only. Power switches, analog clear delays, ADC CS levels and
   the AC PHY stay on the CI board. **Blocked by:** — · **Unblocks:** T12
-- **T26 — DSL review views: block + detail.** *Shape:
-  implementation.* Follow the [prior art](docs/prior-art-schematic-gen.md).
-  Borrow the layout engine and build only the view extraction. Start
-  with the **block view**. Draw one box per subcircuit instance
-  (`Part.path` carries the metadata), ports / port
-  arrays / bundles as box pins, bundles as single thick wires; then
-  the **detail view** — one subcircuit's parts and nets, direction
-  hints from KiCad `PinType`, `power:`-symbol nets collapsed to named
-  stubs, series passives optionally collapsed into labeled wire
-  segments. Layout engine: **grandalf** first (EPL-1.0 — depend
-  unmodified via uv, never vendored into this MIT tree; its shipped
-  routers are straight/spline only, so orthogonal routing is patched
-  in), ELK/elkjs the quality fallback with native port / hyperedge /
-  orthogonal support. Symbol graphics from KiCad library geometry —
-  extend `kicadlib.py` to read drawing primitives (SKiDL's
-  `generate_svg()` symbol→netlistsvg-skin conversion is the prior
-  art); generic boxes with pin names suffice until then. Output static
-  SVG, golden-tested like the netlist emitter's byte-identical
-  goldens; not `.kicad_sch` — editable output is SKiDL's trap and buys
-  review nothing. Use `Net.direction` for block pins where declared.
-  **Blocked by:** — · **Unblocks:** —
+- **T26a — Render the DSL block view.** *Shape: implementation.*
+  Draw one box per subcircuit instance with scalar and array pins,
+  declared port directions and one thick wire per bundle. Use Grandalf
+  unmodified via uv for layout and route orthogonally. Golden-test
+  static SVG against the [prior art](docs/prior-art-schematic-gen.md).
+  **Blocked by:** — · **Unblocks:** T26b
 
 ## Backlog
 
+- **T26b — Render the DSL detail view.** *Shape: implementation.*
+  Draw one subcircuit's parts and nets as static SVG. Use KiCad
+  `PinType` for direction hints and collapse `power:` nets to named
+  stubs. Optionally collapse series passives into labeled segments.
+  Start with boxes and pin names. Extend `kicadlib.py` to read symbol
+  drawing primitives for KiCad geometry. Follow the
+  [prior art](docs/prior-art-schematic-gen.md) for symbol conversion
+  and consider ELK if Grandalf routing falls short. Golden-test the SVG
+  byte for byte.
+  **Blocked by:** T26a · **Unblocks:** —
 - **T69 — Bound the AC receiver eye and terminal stress.** *Shape: simulation.*
   Extend the [dual loopbacks](docs/x035-ac-screen.md#two-active-channels).
   Keep 2–10 cm as routine cases and 3 m as the reach corner.
