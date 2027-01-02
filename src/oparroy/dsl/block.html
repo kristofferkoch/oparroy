@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>$name · Signal review</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0 auto; max-width:1160px; padding:2vw 3vw; background:#fbfbf8; color:#1a3034; font:15px/1.5 system-ui,sans-serif }
+h1 { font-size:clamp(26px,4vw,40px); letter-spacing:-.04em; margin:5px 0 }
+header, nav, summary { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+header { justify-content:space-between; border-top:3px solid #194945; padding-top:16px }
+header b, th, .count { font-size:12px; text-transform:uppercase; letter-spacing:.07em }
+header b { color:#236458 }
+p, .peers, .count, th { color:#56666a }
+nav { margin:18px 0; gap:8px }
+input, select, button { border:1px solid #b7c2c0; border-radius:5px; background:white; font:inherit; color:inherit; padding:8px 12px }
+input { flex:1; min-width:200px }
+button, summary, select { cursor:pointer }
+button:hover, summary:hover { background:#edf3ef }
+details { border-top:1px solid #ced7d4 }
+summary { padding:10px; list-style:none }
+summary::before { content:"+"; font:bold 18px monospace; color:#236458 }
+details[open] summary::before { content:"−" }
+strong, td, tbody th, .peers { font:14px/1.65 ui-monospace,monospace }
+strong, tbody th { font-weight:600; color:#183e40; letter-spacing:0; text-transform:none }
+.peers { flex:1 }
+.count { min-width:24px; text-align:right }
+.hint { display:inline-block; padding:3px 8px; font:600 12px system-ui; border-radius:4px; white-space:nowrap }
+.hint + .hint { margin-left:6px }
+.check.hint, .check .hint { background:#ffe3db; color:#992b11 }
+.rename.hint, .rename .hint { background:#fff0cd; color:#794e00 }
+.serial.hint, .serial .hint { background:#dfefee; color:#126360 }
+.same .hint { color:#63736f }
+.scroll { overflow:auto; margin-bottom:16px }
+table { width:100%; background:white; text-align:left; border-collapse:collapse }
+td, th { padding:9px 14px; border-top:1px solid #e4e9e6; vertical-align:top }
+thead { white-space:nowrap; background:#eff2ef }
+.same .end { display:inline-block; margin-right:12px }
+.end { display:block; white-space:nowrap; color:#576467 }
+small { display:inline-block; width:48px; color:#435f69; font:12px system-ui }
+mark { background:#fff3cd; color:#6a4800 }
+.check mark { background:#ffe3db; color:#992b11 }
+.serial mark { background:#dfefee; color:#126360 }
+[hidden] { display:none }
+@media print { nav { display:none } }
+</style>
+<header>
+  <div><b>Signal review</b><h1>$name</h1></div>
+  <div>Instances <b>$instances</b> &nbsp; / &nbsp; Bundles <b>$bundles</b> &nbsp; / &nbsp; Nets <b>$nets</b></div>
+</header>
+<p>Highlights show names that differ from the parent net. “?” means undeclared direction. TX → RX checks names and direction only.</p>
+<nav hidden>
+  <input type="search" aria-label="Filter signals" placeholder="Find a bundle, instance, port or net">
+  <select aria-label="Review hints">
+    <option value="">All signals</option>
+    <option value="changed">All name changes</option>
+    <option value="check">Needs review</option>
+    <option value="serial">TX → RX pairs</option>
+  </select>
+  <button type="button">Expand all</button>
+</nav>
+<main>
+$sections
+</main>
+<p id="empty" role="status" hidden>No matching signals.</p>
+<script>
+const panels = [...document.querySelectorAll("details")];
+const search = document.querySelector("input");
+const select = document.querySelector("select");
+const button = document.querySelector("button");
+function caption() {
+  button.textContent = panels.every(p => p.hidden || p.open) ? "Collapse all" : "Expand all";
+}
+function filter() {
+  const query = search.value.toLowerCase().trim();
+  const mode = select.value;
+  for (const panel of panels) {
+    const group = panel.querySelector("strong").textContent.toLowerCase();
+    const rows = [...panel.querySelectorAll("tbody tr")];
+    for (const row of rows) {
+      const found = group.includes(query) || row.textContent.toLowerCase().includes(query);
+      const match = mode === "changed" ? row.querySelector("mark") : !mode || row.classList.contains(mode);
+      row.hidden = !(found && match);
+    }
+    panel.hidden = rows.every(row => row.hidden);
+    panel.open = query || mode ? !panel.hidden : panel.hasAttribute("data-initial");
+    panel.querySelector(".count").textContent = rows.filter(row => !row.hidden).length;
+    for (const badge of panel.querySelectorAll("summary .hint")) badge.hidden = !!(query || mode);
+  }
+  document.querySelector("#empty").hidden = panels.some(p => !p.hidden);
+  caption();
+}
+for (const panel of panels) {
+  if (panel.open) panel.dataset.initial = "";
+  panel.addEventListener("toggle", caption);
+}
+button.onclick = () => {
+  const expand = panels.some(p => !p.hidden && !p.open);
+  for (const panel of panels) if (!panel.hidden) panel.open = expand;
+};
+search.oninput = select.onchange = filter;
+document.querySelector("nav").hidden = !panels.length;
+caption();
+</script>
+</html>

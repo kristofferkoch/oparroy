@@ -263,6 +263,9 @@ The emitter family:
 - **`emit_netlist(circuit)`** — the KiCad `.net` pcbnew imports. Power
   symbols (`power:+3V3`-class) are schematic-only net markers and stay
   out of the components and net nodes, matching eeschema.
+- **`to_block_html(circuit)`** groups the immediate child ports by
+  bundle and net. Open the HTML report and search for `SEG1_A` to
+  compare the transmitter, receiver and supervisor tap on the CI board.
 - **`to_dot(circuit)`** — the bipartite parts/nets Graphviz view for
   human review.
 - **`emit_spice(circuit, name=..., models={...})`** — the ngspice DUT
@@ -281,6 +284,8 @@ The real captures double as runnable end-to-end examples — in the dev
 shell:
 
 ```
+python -m design.node --blocks > node.html
+python -m design.ci_board --blocks > ci.html
 python -m design.node --dot            # node board, Graphviz view
 python -m design.node                  # check + KiCad netlist
 python -m design.watchdog_chargepump   # the §4 watchdog, standalone
