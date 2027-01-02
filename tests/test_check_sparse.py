@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.machinery
 import importlib.util
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -593,3 +594,48 @@ def test_empty_pack_allowed_but_vacuous_runs_fail(
     assert "nothing ran" in capsys.readouterr().err
 
     _main_run(monkeypatch, tiny_repo, ["sim", "fam-tb_a"])
+
+
+def test_review_artifact_boundary() -> None:
+    pipeline = tomllib.loads((REPO / "redball.toml").read_text())
+    producer = pipeline["review-reports"]
+    verify = pipeline["review-pages"]
+    assert producer["reproducible"] is True
+    assert verify["inputs"] == ["source", "circuit-reports"]
+    files = ["index.html", "node.html", "ci.html", "watchdog.svg"]
+    outputs = [f"build/review/{name}" for name in files]
+    published = [f"docs/review/{name}" for name in files]
+    inputs = [
+        "scripts/review-reports",
+        "scripts/review-index.html",
+        "src/oparroy/dsl/block.html",
+        "design/watchdog_chargepump.py",
+    ]
+    candidates = inputs + published + outputs + ["build/review/unrelated.html"]
+    assert cs.filter_source(candidates, producer["source"]) == inputs
+    assert cs.filter_source(candidates, verify["source"]) == published
+    pattern = producer["outputs"]["circuit-reports"]
+    assert cs.filter_source(candidates, [pattern]) == outputs
+
+
+def test_review_pages_compare_exact_tree(tmp_path: Path) -> None:
+    pipeline = tomllib.loads((REPO / "redball.toml").read_text())
+    command = shlex.split(pipeline["review-pages"]["command"])
+
+    def matches() -> bool:
+        result = subprocess.run(command, cwd=tmp_path, check=False)  # noqa: S603
+        return result.returncode == 0
+
+    built = tmp_path / "build/review"
+    pages = tmp_path / "docs/review"
+    for root in (built, pages):
+        root.mkdir(parents=True)
+        (root / "node.html").write_bytes(b"fresh\n")
+    assert matches()
+    (pages / "node.html").write_bytes(b"stale\n")
+    assert not matches()
+    (pages / "node.html").unlink()
+    assert not matches()
+    (pages / "node.html").write_bytes(b"fresh\n")
+    (pages / "retired.html").touch()
+    assert not matches()

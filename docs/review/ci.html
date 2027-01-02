@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>oparroy-ci · Signal review</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0 auto; max-width:1160px; padding:2vw 3vw; background:#fbfbf8; color:#1a3034; font:15px/1.5 system-ui,sans-serif }
+h1 { font-size:clamp(26px,4vw,40px); letter-spacing:-.04em; margin:5px 0 }
+header, nav, summary { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+header { justify-content:space-between; border-top:3px solid #194945; padding-top:16px }
+header b, th, .count { font-size:12px; text-transform:uppercase; letter-spacing:.07em }
+header b { color:#236458 }
+p, .peers, .count, th { color:#56666a }
+nav { margin:18px 0; gap:8px }
+input, select, button { border:1px solid #b7c2c0; border-radius:5px; background:white; font:inherit; color:inherit; padding:8px 12px }
+input { flex:1; min-width:200px }
+button, summary, select { cursor:pointer }
+button:hover, summary:hover { background:#edf3ef }
+details { border-top:1px solid #ced7d4 }
+summary { padding:10px; list-style:none }
+summary::before { content:"+"; font:bold 18px monospace; color:#236458 }
+details[open] summary::before { content:"−" }
+strong, td, tbody th, .peers { font:14px/1.65 ui-monospace,monospace }
+strong, tbody th { font-weight:600; color:#183e40; letter-spacing:0; text-transform:none }
+.peers { flex:1 }
+.count { min-width:24px; text-align:right }
+.hint { display:inline-block; padding:3px 8px; font:600 12px system-ui; border-radius:4px; white-space:nowrap }
+.hint + .hint { margin-left:6px }
+.check.hint, .check .hint { background:#ffe3db; color:#992b11 }
+.rename.hint, .rename .hint { background:#fff0cd; color:#794e00 }
+.serial.hint, .serial .hint { background:#dfefee; color:#126360 }
+.same .hint { color:#63736f }
+.scroll svg { display:block; width:100%; min-width:700px }
+.scroll { overflow:auto; margin-bottom:16px }
+table { width:100%; background:white; text-align:left; border-collapse:collapse }
+td, th { padding:9px 14px; border-top:1px solid #e4e9e6; vertical-align:top }
+thead { white-space:nowrap; background:#eff2ef }
+.same .end { display:inline-block; margin-right:12px }
+.end { display:block; white-space:nowrap; color:#576467 }
+small { display:inline-block; width:48px; color:#435f69; font:12px system-ui }
+mark { background:#fff3cd; color:#6a4800 }
+.check mark { background:#ffe3db; color:#992b11 }
+.serial mark { background:#dfefee; color:#126360 }
+[hidden] { display:none }
+@media print { nav { display:none } }
+</style>
+<header>
+  <div><b>Signal review</b><h1>oparroy-ci</h1></div>
+  <div>Instances <b>13</b> &nbsp; / &nbsp; Bundles <b>10</b> &nbsp; / &nbsp; Nets <b>155</b></div>
+</header>
+<p>Highlights show names that differ from the parent net. “?” means undeclared direction. TX → RX checks names and direction only.</p>
+
+<nav hidden>
+  <input type="search" aria-label="Filter signals" placeholder="Find a bundle, instance, port or net">
+  <select aria-label="Review hints">
+    <option value="">All signals</option>
+    <option value="changed">All name changes</option>
+    <option value="check">Needs review</option>
+    <option value="serial">TX → RX pairs</option>
+  </select>
+  <button type="button">Expand all</button>
+</nav>
+<main>
+<details><summary><strong>seg0</strong><span class="peers"></span><span><span class="rename hint">2 renamed</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td>a</td><th scope="row">SEG0_A</th><td><span class="end"><small>?</small> SUP <b><mark>TX_A</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td>b</td><th scope="row">SEG0_B</th><td><span class="end"><small>?</small> SUP <b><mark>RX_B</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td></td><td><span class="hint">No instance port</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg0_tile</strong><span class="peers">T0.upstream</span><span><span class="rename hint">2 renamed</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td>a</td><th scope="row">CABLE_A</th><td><span class="end"><small>in</small> T0.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td>b</td><th scope="row">CABLE_B</th><td><span class="end"><small>out</small> T0.upstream.b <b><mark>TX_B</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T0.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T0.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T0.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details open><summary><strong>seg1</strong><span class="peers">T0.downstream  /  T1.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG1_A</th><td><span class="end"><small>out</small> T0.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T1.upstream.a <b><mark>RX_A</mark></b></span><span class="end"><small>?</small> SUP <b><mark>tap_tx</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG1_B</th><td><span class="end"><small>out</small> T1.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T0.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T0.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T1.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T0.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T1.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T0.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T1.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg2</strong><span class="peers">T1.downstream  /  T2.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG2_A</th><td><span class="end"><small>out</small> T1.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T2.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG2_B</th><td><span class="end"><small>out</small> T2.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T1.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T1.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T2.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T1.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T2.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T1.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T2.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg3</strong><span class="peers">T2.downstream  /  T3.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG3_A</th><td><span class="end"><small>out</small> T2.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T3.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG3_B</th><td><span class="end"><small>out</small> T3.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T2.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T2.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T3.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T2.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T3.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T2.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T3.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg4</strong><span class="peers">T3.downstream  /  T4.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG4_A</th><td><span class="end"><small>out</small> T3.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T4.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG4_B</th><td><span class="end"><small>out</small> T4.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T3.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T3.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T4.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T3.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T4.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T3.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T4.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg5</strong><span class="peers">T4.downstream  /  T5.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG5_A</th><td><span class="end"><small>out</small> T4.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T5.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG5_B</th><td><span class="end"><small>out</small> T5.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T4.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T4.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T5.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T4.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T5.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T4.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T5.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg6</strong><span class="peers">T5.downstream  /  T6.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG6_A</th><td><span class="end"><small>out</small> T5.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T6.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG6_B</th><td><span class="end"><small>out</small> T6.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T5.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T5.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T6.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T5.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T6.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T5.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T6.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg7</strong><span class="peers">T6.downstream  /  T7.upstream</span><span><span class="serial hint">2 TX → RX</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="serial"><td>a</td><th scope="row">SEG7_A</th><td><span class="end"><small>out</small> T6.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>in</small> T7.upstream.a <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="serial"><td>b</td><th scope="row">SEG7_B</th><td><span class="end"><small>out</small> T7.upstream.b <b><mark>TX_B</mark></b></span><span class="end"><small>in</small> T6.downstream.b <b><mark>RX_B</mark></b></span></td><td><span class="hint">TX → RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T6.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> T7.upstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T6.downstream.unreg <b>UNREG</b></span><span class="end"><small>?</small> T7.upstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T6.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> T7.upstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>seg8</strong><span class="peers">T7.downstream</span><span><span class="rename hint">2 renamed</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td>a</td><th scope="row">SEG8_A</th><td><span class="end"><small>out</small> T7.downstream.a <b><mark>TX_A</mark></b></span><span class="end"><small>?</small> SUP <b><mark>RX_A</mark></b></span></td><td><span class="hint">TX / RX</span></td></tr>
+<tr class="rename"><td>b</td><th scope="row">SEG8_B</th><td><span class="end"><small>in</small> T7.downstream.b <b><mark>RX_B</mark></b></span><span class="end"><small>?</small> SUP <b><mark>TX_B</mark></b></span></td><td><span class="hint">TX / RX</span></td></tr>
+<tr class="same"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> T7.downstream.gnd <b>GND</b></span><span class="end"><small>?</small> DBG <b>GND</b></span><span class="end"><small>?</small> PLANE <b>GND</b></span><span class="end"><small>?</small> PWR <b>GND</b></span><span class="end"><small>?</small> SUP <b>GND</b></span><span class="end"><small>?</small> SWIO <b>GND</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td><span class="end"><small>?</small> T7.downstream.unreg <b>UNREG</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> T7.downstream.v3v3 <b>3V3</b></span><span class="end"><small>?</small> DBG <b>3V3</b></span><span class="end"><small>?</small> PLANE <b>3V3</b></span><span class="end"><small>?</small> PWR <b>3V3</b></span><span class="end"><small>?</small> SUP <b>3V3</b></span><span class="end"><small>?</small> SWIO <b>3V3</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · PLANE · SWIO</strong><span class="peers"></span><span></span><span class="count">3</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">swio_a0</th><td><span class="end"><small>?</small> DBG <b>swio_a0</b></span><span class="end"><small>?</small> PLANE <b>swio_a0</b></span><span class="end"><small>?</small> SWIO <b>swio_a0</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">swio_a1</th><td><span class="end"><small>?</small> DBG <b>swio_a1</b></span><span class="end"><small>?</small> PLANE <b>swio_a1</b></span><span class="end"><small>?</small> SWIO <b>swio_a1</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">swio_a2</th><td><span class="end"><small>?</small> DBG <b>swio_a2</b></span><span class="end"><small>?</small> PLANE <b>swio_a2</b></span><span class="end"><small>?</small> SWIO <b>swio_a2</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · SUP</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">dbg_rx</th><td><span class="end"><small>?</small> DBG <b><mark>root</mark></b></span><span class="end"><small>?</small> SUP <b>dbg_rx</b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T0</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T0/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf0</mark></b></span><span class="end"><small>?</small> T0 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T1</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T1/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T2</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T2/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf2</mark></b></span><span class="end"><small>?</small> T2 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T3</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T3/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T4</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T4/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf4</mark></b></span><span class="end"><small>?</small> T4 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T5</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T5/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T6</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T6/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf6</mark></b></span><span class="end"><small>?</small> T6 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>DBG · T7</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T7/debug_tx</th><td><span class="end"><small>?</small> DBG <b><mark>leaf7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>debug_tx</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SUP</strong><span class="peers"></span><span><span class="rename hint">6 renamed</span></span><span class="count">11</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">commit</th><td><span class="end"><small>?</small> PLANE <b>commit</b></span><span class="end"><small>?</small> SUP <b>commit</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">oe_n</th><td><span class="end"><small>?</small> PLANE <b>oe_n</b></span><span class="end"><small>?</small> SUP <b>oe_n</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">sdi</th><td><span class="end"><small>?</small> PLANE <b>sdi</b></span><span class="end"><small>?</small> SUP <b>sdi</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">sdo</th><td><span class="end"><small>?</small> PLANE <b>sdo</b></span><span class="end"><small>?</small> SUP <b>sdo</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">srclk</th><td><span class="end"><small>?</small> PLANE <b>srclk</b></span><span class="end"><small>?</small> SUP <b>srclk</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="rename"><td></td><th scope="row">SUP/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>sup_brk_a</mark></b></span><span class="end"><small>?</small> SUP <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">SUP/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>sup_brk_b</mark></b></span><span class="end"><small>?</small> SUP <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">SUP/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>sup_shg_a</mark></b></span><span class="end"><small>?</small> SUP <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">SUP/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>sup_shg_b</mark></b></span><span class="end"><small>?</small> SUP <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">SUP/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>sup_shv_a</mark></b></span><span class="end"><small>?</small> SUP <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">SUP/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>sup_shv_b</mark></b></span><span class="end"><small>?</small> SUP <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T0</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T0/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail0</mark></b></span><span class="end"><small>?</small> T0 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T1</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T1/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T2</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T2/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail2</mark></b></span><span class="end"><small>?</small> T2 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T3</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T3/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T4</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T4/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail4</mark></b></span><span class="end"><small>?</small> T4 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T5</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T5/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T6</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T6/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t6_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail6</mark></b></span><span class="end"><small>?</small> T6 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · SWIO · T7</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T7/3V3N</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_3v3n</mark></b></span><span class="end"><small>?</small> SWIO <b><mark>rail7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>3V3N</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T0</strong><span class="peers"></span><span><span class="rename hint">10 renamed</span></span><span class="count">10</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T0/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_brk_a</mark></b></span><span class="end"><small>?</small> T0 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_brk_b</mark></b></span><span class="end"><small>?</small> T0 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_ka_cut</mark></b></span><span class="end"><small>?</small> T0 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_pwr</mark></b></span><span class="end"><small>?</small> T0 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_sel</mark></b></span><span class="end"><small>?</small> T0 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_shg_a</mark></b></span><span class="end"><small>?</small> T0 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_shg_b</mark></b></span><span class="end"><small>?</small> T0 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_shv_a</mark></b></span><span class="end"><small>?</small> T0 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t0_shv_b</mark></b></span><span class="end"><small>?</small> T0 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/WD_DEFEAT</th><td><span class="end"><small>?</small> PLANE <b><mark>wd_defeat</mark></b></span><span class="end"><small>?</small> T0 <b><mark>WD_DEFEAT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T1</strong><span class="peers"></span><span><span class="rename hint">12 renamed</span></span><span class="count">12</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T1/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_brk_a</mark></b></span><span class="end"><small>?</small> T1 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_brk_b</mark></b></span><span class="end"><small>?</small> T1 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/BTN_A</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_a1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>BTN_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/BTN_B</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_b1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>BTN_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_ka_cut</mark></b></span><span class="end"><small>?</small> T1 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/POT_SEL</th><td><span class="end"><small>?</small> PLANE <b><mark>pot_sel1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>POT_SEL</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_pwr</mark></b></span><span class="end"><small>?</small> T1 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_sel</mark></b></span><span class="end"><small>?</small> T1 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_shg_a</mark></b></span><span class="end"><small>?</small> T1 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_shg_b</mark></b></span><span class="end"><small>?</small> T1 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_shv_a</mark></b></span><span class="end"><small>?</small> T1 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T1/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t1_shv_b</mark></b></span><span class="end"><small>?</small> T1 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T2</strong><span class="peers"></span><span><span class="rename hint">9 renamed</span></span><span class="count">9</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T2/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_brk_a</mark></b></span><span class="end"><small>?</small> T2 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_brk_b</mark></b></span><span class="end"><small>?</small> T2 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_ka_cut</mark></b></span><span class="end"><small>?</small> T2 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_pwr</mark></b></span><span class="end"><small>?</small> T2 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_sel</mark></b></span><span class="end"><small>?</small> T2 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_shg_a</mark></b></span><span class="end"><small>?</small> T2 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_shg_b</mark></b></span><span class="end"><small>?</small> T2 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_shv_a</mark></b></span><span class="end"><small>?</small> T2 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T2/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t2_shv_b</mark></b></span><span class="end"><small>?</small> T2 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T3</strong><span class="peers"></span><span><span class="rename hint">12 renamed</span></span><span class="count">12</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T3/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_brk_a</mark></b></span><span class="end"><small>?</small> T3 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_brk_b</mark></b></span><span class="end"><small>?</small> T3 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/BTN_A</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_a3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>BTN_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/BTN_B</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_b3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>BTN_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_ka_cut</mark></b></span><span class="end"><small>?</small> T3 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/POT_SEL</th><td><span class="end"><small>?</small> PLANE <b><mark>pot_sel3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>POT_SEL</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_pwr</mark></b></span><span class="end"><small>?</small> T3 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_sel</mark></b></span><span class="end"><small>?</small> T3 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_shg_a</mark></b></span><span class="end"><small>?</small> T3 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_shg_b</mark></b></span><span class="end"><small>?</small> T3 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_shv_a</mark></b></span><span class="end"><small>?</small> T3 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T3/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t3_shv_b</mark></b></span><span class="end"><small>?</small> T3 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T4</strong><span class="peers"></span><span><span class="rename hint">9 renamed</span></span><span class="count">9</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T4/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_brk_a</mark></b></span><span class="end"><small>?</small> T4 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_brk_b</mark></b></span><span class="end"><small>?</small> T4 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_ka_cut</mark></b></span><span class="end"><small>?</small> T4 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_pwr</mark></b></span><span class="end"><small>?</small> T4 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_sel</mark></b></span><span class="end"><small>?</small> T4 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_shg_a</mark></b></span><span class="end"><small>?</small> T4 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_shg_b</mark></b></span><span class="end"><small>?</small> T4 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_shv_a</mark></b></span><span class="end"><small>?</small> T4 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T4/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t4_shv_b</mark></b></span><span class="end"><small>?</small> T4 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T5</strong><span class="peers"></span><span><span class="rename hint">12 renamed</span></span><span class="count">12</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T5/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_brk_a</mark></b></span><span class="end"><small>?</small> T5 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_brk_b</mark></b></span><span class="end"><small>?</small> T5 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/BTN_A</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_a5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>BTN_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/BTN_B</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_b5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>BTN_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_ka_cut</mark></b></span><span class="end"><small>?</small> T5 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/POT_SEL</th><td><span class="end"><small>?</small> PLANE <b><mark>pot_sel5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>POT_SEL</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_pwr</mark></b></span><span class="end"><small>?</small> T5 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_sel</mark></b></span><span class="end"><small>?</small> T5 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_shg_a</mark></b></span><span class="end"><small>?</small> T5 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_shg_b</mark></b></span><span class="end"><small>?</small> T5 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_shv_a</mark></b></span><span class="end"><small>?</small> T5 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T5/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t5_shv_b</mark></b></span><span class="end"><small>?</small> T5 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T6</strong><span class="peers"></span><span><span class="rename hint">2 renamed</span></span><span class="count">2</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T6/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t6_pwr</mark></b></span><span class="end"><small>?</small> T6 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T6/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t6_sel</mark></b></span><span class="end"><small>?</small> T6 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PLANE · T7</strong><span class="peers"></span><span><span class="rename hint">12 renamed</span></span><span class="count">12</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T7/BRK_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_brk_a</mark></b></span><span class="end"><small>?</small> T7 <b><mark>BRK_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/BRK_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_brk_b</mark></b></span><span class="end"><small>?</small> T7 <b><mark>BRK_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/BTN_A</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_a7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>BTN_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/BTN_B</th><td><span class="end"><small>?</small> PLANE <b><mark>btn_b7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>BTN_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/KA_CUT</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_ka_cut</mark></b></span><span class="end"><small>?</small> T7 <b><mark>KA_CUT</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/POT_SEL</th><td><span class="end"><small>?</small> PLANE <b><mark>pot_sel7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>POT_SEL</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/PWR</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_pwr</mark></b></span><span class="end"><small>?</small> T7 <b><mark>PWR</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/sel</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_sel</mark></b></span><span class="end"><small>?</small> T7 <b><mark>sel</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/SHG_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_shg_a</mark></b></span><span class="end"><small>?</small> T7 <b><mark>SHG_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/SHG_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_shg_b</mark></b></span><span class="end"><small>?</small> T7 <b><mark>SHG_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/SHV_A</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_shv_a</mark></b></span><span class="end"><small>?</small> T7 <b><mark>SHV_A</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T7/SHV_B</th><td><span class="end"><small>?</small> PLANE <b><mark>t7_shv_b</mark></b></span><span class="end"><small>?</small> T7 <b><mark>SHV_B</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PWR</strong><span class="peers"></span><span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">5V</th><td><span class="end"><small>?</small> PWR <b>5V</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PWR · SUP</strong><span class="peers"></span><span><span class="rename hint">2 renamed</span></span><span class="count">2</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">USB_DM</th><td><span class="end"><small>?</small> PWR <b>USB_DM</b></span><span class="end"><small>?</small> SUP <b><mark>usb_dm</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">USB_DP</th><td><span class="end"><small>?</small> PWR <b>USB_DP</b></span><span class="end"><small>?</small> SUP <b><mark>usb_dp</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP</strong><span class="peers"></span><span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">usb_boot</th><td><span class="end"><small>?</small> SUP <b>usb_boot</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · SWIO</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">swio</th><td><span class="end"><small>?</small> SUP <b>swio</b></span><span class="end"><small>?</small> SWIO <b><mark>root</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · T0</strong><span class="peers"></span><span><span class="rename hint">3 renamed</span></span><span class="count">3</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T0/opa_p</th><td><span class="end"><small>?</small> SUP <b><mark>tap_rx</mark></b></span><span class="end"><small>?</small> T0 <b><mark>opa_p</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/opa_p_b</th><td><span class="end"><small>?</small> SUP <b><mark>tap_rx_b</mark></b></span><span class="end"><small>?</small> T0 <b><mark>opa_p_b</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T0/opo</th><td><span class="end"><small>?</small> SUP <b><mark>tap_comp</mark></b></span><span class="end"><small>?</small> T0 <b><mark>opo</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · T1</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T1/POT_PWM</th><td><span class="end"><small>?</small> SUP <b><mark>pot_pwm1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>POT_PWM</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · T3</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T3/POT_PWM</th><td><span class="end"><small>?</small> SUP <b><mark>pot_pwm3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>POT_PWM</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · T5</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T5/POT_PWM</th><td><span class="end"><small>?</small> SUP <b><mark>pot_pwm5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>POT_PWM</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · T6</strong><span class="peers"></span><span><span class="rename hint">3 renamed</span></span><span class="count">3</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T6/F8_cs</th><td><span class="end"><small>?</small> SUP <b><mark>adc_cs</mark></b></span><span class="end"><small>?</small> T6 <b><mark>F8_cs</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T6/F8_sclk</th><td><span class="end"><small>?</small> SUP <b><mark>adc_sclk</mark></b></span><span class="end"><small>?</small> T6 <b><mark>F8_sclk</mark></b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="rename"><td></td><th scope="row">T6/F8_sdata</th><td><span class="end"><small>?</small> SUP <b><mark>adc_sdata</mark></b></span><span class="end"><small>?</small> T6 <b><mark>F8_sdata</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SUP · T7</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T7/POT_PWM</th><td><span class="end"><small>?</small> SUP <b><mark>pot_pwm7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>POT_PWM</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T0</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T0/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf0</mark></b></span><span class="end"><small>?</small> T0 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T1</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T1/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf1</mark></b></span><span class="end"><small>?</small> T1 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T2</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T2/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf2</mark></b></span><span class="end"><small>?</small> T2 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T3</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T3/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf3</mark></b></span><span class="end"><small>?</small> T3 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T4</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T4/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf4</mark></b></span><span class="end"><small>?</small> T4 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T5</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T5/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf5</mark></b></span><span class="end"><small>?</small> T5 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T6</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T6/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf6</mark></b></span><span class="end"><small>?</small> T6 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SWIO · T7</strong><span class="peers"></span><span><span class="rename hint">1 renamed</span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">T7/swio</th><td><span class="end"><small>?</small> SWIO <b><mark>leaf7</mark></b></span><span class="end"><small>?</small> T7 <b><mark>swio</mark></b></span></td><td><span class="hint">Port rename</span></td></tr></tbody></table></div></details>
+</main>
+<p id="empty" role="status" hidden>No matching signals.</p>
+<script>
+const panels = [...document.querySelectorAll("main details")];
+const search = document.querySelector("input");
+const select = document.querySelector("select");
+const button = document.querySelector("nav button");
+function caption() {
+  button.textContent = panels.every(p => p.hidden || p.open) ? "Collapse all" : "Expand all";
+}
+function filter() {
+  const query = search.value.toLowerCase().trim();
+  const mode = select.value;
+  for (const panel of panels) {
+    const group = panel.querySelector("strong").textContent.toLowerCase();
+    const rows = [...panel.querySelectorAll("tbody tr")];
+    for (const row of rows) {
+      const found = group.includes(query) || row.textContent.toLowerCase().includes(query);
+      const match = mode === "changed" ? row.querySelector("mark") : !mode || row.classList.contains(mode);
+      row.hidden = !(found && match);
+    }
+    panel.hidden = rows.every(row => row.hidden);
+    panel.open = query || mode ? !panel.hidden : panel.hasAttribute("data-initial");
+    panel.querySelector(".count").textContent = rows.filter(row => !row.hidden).length;
+    for (const badge of panel.querySelectorAll("summary .hint")) badge.hidden = !!(query || mode);
+  }
+  document.querySelector("#empty").hidden = panels.some(p => !p.hidden);
+  caption();
+}
+for (const panel of panels) {
+  if (panel.open) panel.dataset.initial = "";
+  panel.addEventListener("toggle", caption);
+}
+button.onclick = () => {
+  const expand = panels.some(p => !p.hidden && !p.open);
+  for (const panel of panels) if (!panel.hidden) panel.open = expand;
+};
+for (const link of document.querySelectorAll("[data-instance]")) {
+  link.hidden = false;
+  link.onclick = () => {
+    search.value = link.dataset.instance;
+    select.value = "";
+    filter();
+    search.focus();
+    search.scrollIntoView({block:"center"});
+  };
+}
+search.oninput = select.onchange = filter;
+document.querySelector("nav").hidden = !panels.length;
+caption();
+</script>
+</html>

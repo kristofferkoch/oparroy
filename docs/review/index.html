@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Circuit review · Oparroy</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0 auto; padding:4vw; max-width:1040px; background:#fbfbf8; color:#1a3034; font:16px/1.55 system-ui,sans-serif }
+main { border-top:3px solid #194945; padding-top:22px }
+small { font:600 14px monospace; letter-spacing:.08em; color:#236458 }
+h1 { margin:6px 0 30px; font-size:clamp(32px,5vw,48px); letter-spacing:-.04em }
+a { color:#136956; text-underline-offset:4px }
+nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:24px }
+section { border-top:1px solid #b7c2c0; padding-top:14px }
+h2 { font-size:21px; margin:0 }
+p { margin:8px 0 20px; color:#455c5e }
+img { display:block; width:100%; border:1px solid #dfe5e1; margin:14px 0 }
+</style>
+<main>
+  <small>OPARROY / V003</small>
+  <h1>Circuit review</h1>
+  <nav aria-label="Signal reports">
+    <section>
+      <h2><a href="node.html">Node and watchdog</a></h2>
+      <p>Inspect the charge pump, then select <b>Show WD1 connections</b> to trace its input, output and ground.</p>
+    </section>
+    <section>
+      <h2><a href="ci.html">Eight-tile CI board</a></h2>
+      <p>Expand <code>seg1</code> to compare both directions of the ring. Search for <code>SEG1_A</code> to find the supervisor tap.</p>
+    </section>
+  </nav>
+  <a href="watchdog.svg"><img src="watchdog.svg" alt="Charge pump from ka through Rs, Cp and D1 to sel, with Cs and Rb to ground">Open the watchdog schematic as SVG</a>
+</main>
+</html>

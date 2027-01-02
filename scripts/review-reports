@@ -1,0 +1,23 @@
+#!/bin/sh
+# Build the same standalone directory for Redball and GitHub Pages.
+set -eu
+mode=$*
+case "$mode" in
+    ""|--update) ;;
+    *) echo "usage: scripts/review-reports [--update]" >&2; exit 2 ;;
+esac
+export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
+out=build/review
+mkdir -p "$out"
+"$UV_PYTHON" -m design.node --blocks > "$out/node.html"
+"$UV_PYTHON" -m design.ci_board --blocks > "$out/ci.html"
+"$UV_PYTHON" -m design.watchdog_chargepump --schematic > "$out/watchdog.svg"
+cp scripts/review-index.html "$out/index.html"
+set -- "$out/index.html" "$out/node.html" "$out/ci.html" "$out/watchdog.svg"
+for report do
+    test -s "$report"
+done
+if [ "$mode" = --update ]; then
+    mkdir -p docs/review
+    cp "$@" docs/review/
+fi
