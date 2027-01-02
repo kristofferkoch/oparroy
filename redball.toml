@@ -63,7 +63,7 @@ source  = ["docs/review/**"]
 
 [efuse-boards]
 command      = "nix develop -c scripts/efuse-boards"
-labels       = "nix && aarch64"
+labels       = "nix"
 reproducible = true
 source       = ["flake.nix", "flake.lock", "nix/**", "src/oparroy/{__init__,stock}.py", "src/oparroy/dsl/**", "scripts/pytest_workers.py", "boards/lib/**", "scripts/efuse-boards", "design/{__init__,bins,ch32v003,ci_board,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clear,clock,core,damp,delay,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{cleanup,copper,grid-layout,replay,route_nets,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,damp_route,delay_route,discrete_route,efuse_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/oparroy-ci.kicad_pcb", "boards/ci/oparroy-ci.kicad_pro", "boards/ci/placement-map.json", "boards/ci/models/**", "boards/ci/candidates/x035-{bas.txt,clear.txt,damp.txt,delay.json,delay.txt,discrete.txt,efuse.txt,integrated.txt,local.txt,program.txt,segments.txt}"]
 [efuse-boards.outputs]

@@ -19,12 +19,36 @@
     {
       packages = forAllSystems (system: {
         minichlink = (pkgsFor system).callPackage ./nix/minichlink.nix { };
+        kicad =
+          let
+            pkgs = pkgsFor system;
+          in
+          if system == "aarch64-linux" then
+            # Clipper2 rounds zone intersections differently with fused multiply-add.
+            # Override the base where nixpkgs constructs it so the CLI wrappers and
+            # Python extension use the same binary.
+            pkgs.kicad.override {
+              callPackage =
+                path: args:
+                let
+                  pkg = pkgs.callPackage path args;
+                in
+                if pkg.pname or "" == "kicad-base" then
+                  pkg.overrideAttrs (old: {
+                    env = (old.env or { }) // { NIX_CFLAGS_COMPILE = "-ffp-contract=off"; };
+                  })
+                else
+                  pkg;
+            }
+          else
+            pkgs.kicad;
       });
 
       devShells = forAllSystems (
         system:
         let
           pkgs = pkgsFor system;
+          inherit (self.packages.${system}) kicad;
           # Must match the LLVM that nixpkgs' klee is built against, or
           # klee rejects our bitcode (verified: klee 3.3 → LLVM 19).
           llvmPkgs = pkgs.llvmPackages_19;
@@ -77,11 +101,9 @@
               # KiCad: symbol/footprint libraries — the DSL validates
               # part references against these (DESIGN.md §7 DSL shape) —
               # plus the application itself for layout (DESIGN.md §7).
-              # One pkgs.kicad, so pcbnew's
-              # version always matches the libraries.
-              pkgs.kicad
-              pkgs.kicad.libraries.symbols
-              pkgs.kicad.libraries.footprints
+              kicad
+              kicad.libraries.symbols
+              kicad.libraries.footprints
               # Headless Specctra autorouting for the CI board.
               pkgs.freerouting
               # Python side is uv's alone; nix only supplies uv itself.
@@ -113,9 +135,9 @@
               # pointed out; see scripts/pre-commit/clang-tidy-changed.
               export OPARROY_LIBCXX_INCLUDE=${llvmPkgs.libcxx.dev}/include/c++/v1
               # Where the DSL finds KiCad's libraries (DESIGN.md §7).
-              export OPARROY_KICAD_SYMBOL_DIR=${pkgs.kicad.libraries.symbols}/share/kicad/symbols
-              export OPARROY_KICAD_FOOTPRINT_DIR=${pkgs.kicad.libraries.footprints}/share/kicad/footprints
-              export OPARROY_KICAD_MODEL_DIR=${pkgs.kicad.libraries.packages3d}/share/kicad/3dmodels
+              export OPARROY_KICAD_SYMBOL_DIR=${kicad.libraries.symbols}/share/kicad/symbols
+              export OPARROY_KICAD_FOOTPRINT_DIR=${kicad.libraries.footprints}/share/kicad/footprints
+              export OPARROY_KICAD_MODEL_DIR=${kicad.libraries.packages3d}/share/kicad/3dmodels
               # Project-owned footprints (boards/lib/) resolve alongside
               # KiCad's; searched after the nix-store roots.
               export OPARROY_PROJECT_FOOTPRINT_DIR="$PWD/boards/lib"
@@ -125,7 +147,7 @@
               # pcbnew's site-packages makes `import pcbnew` work in the venv
               # (verified against KiCad 10.0.9). The
               # python314 pin must track kicad's build.
-              export PYTHONPATH=${pkgs.kicad.base}/lib/python${pkgs.python314.pythonVersion}/site-packages''${PYTHONPATH:+:$PYTHONPATH}
+              export PYTHONPATH=${kicad.base}/lib/python${pkgs.python314.pythonVersion}/site-packages''${PYTHONPATH:+:$PYTHONPATH}
               echo "== oparroy dev shell =="
               riscv64-none-elf-gcc --version | head -1
               minichlink -h 2>&1 | head -1

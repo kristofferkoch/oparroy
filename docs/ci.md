@@ -61,8 +61,9 @@ so pre-commit sees the same tracked files as on a laptop.
 
 Use Linux executors with Nix flakes enabled. Warm the locked dev shell
 on each architecture. Configure the oparroy Cachix substituter on the
-host to avoid compiling KLEE locally. The full hooks gate also needs Git
-and access to the pinned pre-commit hooks or a warm hook cache.
+host to reuse KLEE on x86-64 and KiCad on aarch64. The full hooks gate
+also needs Git and access to the pinned pre-commit hooks or a warm hook
+cache.
 
 The uncached `firmware` stage runs host tests, KLEE proofs and randomized
 fuzzing on `nix && x86_64`. Only one executor matches, so Redball cannot
@@ -110,9 +111,15 @@ and worker order vary between runs.
 
 [efuse-boards](../scripts/efuse-boards) builds the standard and delayed
 projects in fresh KiCad processes. Each CLI seeds KiCad’s UUID generator
-before routing so Redball can compare the original bytes. KiCad writes
-different copper zone vertices on x86-64 and aarch64. Run the producer
-on the two aarch64 executors and verify the projects on either architecture.
+before routing so Redball can compare the original bytes across x86-64
+and aarch64. On aarch64, the [flake](../flake.nix) builds KiCad with
+`-ffp-contract=off`. Fused multiply-add can change how Clipper2 rounds
+intersections and make it treat collinear segments as a concave join.
+Both change the saved copper fill. The CLI and pcbnew share the same build.
+
+After a KiCad update, run `nix build .#kicad.base` on aarch64. Compare
+both projects with the x86-64 output from the same commit before running
+`cachix push oparroy ./result` on a cache writer with that store path.
 
 Keep the legacy board’s `.kicad_pro` beside its `.kicad_pcb` in the source pack.
 Loading that project consumes an extra UUID during placement. The
