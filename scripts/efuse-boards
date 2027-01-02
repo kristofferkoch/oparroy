@@ -1,6 +1,5 @@
 #!/bin/sh
 # Generate both boards in fresh KiCad processes with the Nix interpreter.
-# Keep both Redball builds on aarch64. KiCad zone fills differ on x86-64.
 set -eu
 export PYTHONPATH="$PWD/src:$PYTHONPATH"
 out=build/efuse

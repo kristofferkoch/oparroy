@@ -108,7 +108,7 @@ def test_efuse_artifact_boundary() -> None:
     producer = pipeline["efuse-boards"]
     verify = pipeline["pytest-route-efuse"]
     assert producer["reproducible"] is True
-    assert producer["labels"] == "nix && aarch64"
+    assert producer["labels"] == "nix"
     assert verify["inputs"] == ["source", "efuse-projects"]
     output = producer["outputs"]["efuse-projects"]
     for variant in ("standard", "delayed"):
