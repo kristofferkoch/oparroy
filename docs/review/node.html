@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>oparroy-node · Signal review</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0 auto; max-width:1160px; padding:2vw 3vw; background:#fbfbf8; color:#1a3034; font:15px/1.5 system-ui,sans-serif }
+h1 { font-size:clamp(26px,4vw,40px); letter-spacing:-.04em; margin:5px 0 }
+header, nav, summary { display:flex; align-items:center; gap:14px; flex-wrap:wrap }
+header { justify-content:space-between; border-top:3px solid #194945; padding-top:16px }
+header b, th, .count { font-size:12px; text-transform:uppercase; letter-spacing:.07em }
+header b { color:#236458 }
+p, .peers, .count, th { color:#56666a }
+nav { margin:18px 0; gap:8px }
+input, select, button { border:1px solid #b7c2c0; border-radius:5px; background:white; font:inherit; color:inherit; padding:8px 12px }
+input { flex:1; min-width:200px }
+button, summary, select { cursor:pointer }
+button:hover, summary:hover { background:#edf3ef }
+details { border-top:1px solid #ced7d4 }
+summary { padding:10px; list-style:none }
+summary::before { content:"+"; font:bold 18px monospace; color:#236458 }
+details[open] summary::before { content:"−" }
+strong, td, tbody th, .peers { font:14px/1.65 ui-monospace,monospace }
+strong, tbody th { font-weight:600; color:#183e40; letter-spacing:0; text-transform:none }
+.peers { flex:1 }
+.count { min-width:24px; text-align:right }
+.hint { display:inline-block; padding:3px 8px; font:600 12px system-ui; border-radius:4px; white-space:nowrap }
+.hint + .hint { margin-left:6px }
+.check.hint, .check .hint { background:#ffe3db; color:#992b11 }
+.rename.hint, .rename .hint { background:#fff0cd; color:#794e00 }
+.serial.hint, .serial .hint { background:#dfefee; color:#126360 }
+.same .hint { color:#63736f }
+.scroll svg { display:block; width:100%; min-width:700px }
+.scroll { overflow:auto; margin-bottom:16px }
+table { width:100%; background:white; text-align:left; border-collapse:collapse }
+td, th { padding:9px 14px; border-top:1px solid #e4e9e6; vertical-align:top }
+thead { white-space:nowrap; background:#eff2ef }
+.same .end { display:inline-block; margin-right:12px }
+.end { display:block; white-space:nowrap; color:#576467 }
+small { display:inline-block; width:48px; color:#435f69; font:12px system-ui }
+mark { background:#fff3cd; color:#6a4800 }
+.check mark { background:#ffe3db; color:#992b11 }
+.serial mark { background:#dfefee; color:#126360 }
+[hidden] { display:none }
+@media print { nav { display:none } }
+</style>
+<header>
+  <div><b>Signal review</b><h1>oparroy-node</h1></div>
+  <div>Instances <b>3</b> &nbsp; / &nbsp; Bundles <b>2</b> &nbsp; / &nbsp; Nets <b>17</b></div>
+</header>
+<p>Highlights show names that differ from the parent net. “?” means undeclared direction. TX → RX checks names and direction only.</p>
+<details open><summary><strong>WD1</strong> Schematic</summary><div class="scroll"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 410" font-family="monospace" font-size="16" text-anchor="middle">
+<title>Charge-pump bypass watchdog</title>
+<rect width="940" height="410" fill="white"/>
+<text x="36" y="38" text-anchor="start" fill="#20363f" font-family="sans-serif" font-weight="bold" font-size="21">Charge-pump bypass watchdog</text>
+<g stroke="#136956" stroke-width="2.5" fill="none">
+<path d="M58 142H90"><title>ka</title></path>
+<path d="M620 142H880"><title>sel</title></path>
+<circle cx="620" cy="142" r="4" fill="#136956"/>
+<circle cx="780" cy="142" r="4" fill="#136956"/>
+<path d="M410 322H780"><title>GND</title></path>
+<circle cx="620" cy="322" r="4" fill="#136956"/>
+<path d="M230 142H270"><title>kap</title></path>
+<path d="M410 142H410"><title>x</title></path>
+<circle cx="410" cy="142" r="4" fill="#136956"/>
+</g>
+<g transform="translate(160 142)" fill="#223441"><title>Rs · 1 to 2</title><g transform="rotate(0)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-70 0H-30M30 0H70"/><path stroke="#223441" d="M-30 0H-25M-25 -9H25V9H-25ZM25 0H30"/></g><g text-anchor="middle"><text x="0" y="-49" font-weight="bold">Rs</text><text x="0" y="-29">220</text></g><g font-size="12" fill="#596c77"><text x="-39" y="18">1</text><text x="39" y="18">2</text></g></g>
+<g transform="translate(340 142)" fill="#223441"><title>Cp · 1 to 2</title><g transform="rotate(0)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-70 0H-30M30 0H70"/><path stroke="#223441" d="M-30 0H-5M-5 -19V19M5 -19V19M5 0H30"/></g><g text-anchor="middle"><text x="0" y="-49" font-weight="bold">Cp</text><text x="0" y="-29">22n</text></g><g font-size="12" fill="#596c77"><text x="-39" y="18">1</text><text x="39" y="18">2</text></g></g>
+<g transform="translate(410 232)" fill="#223441"><title>D1 · 1 to 3</title><g transform="rotate(-90)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-90 0H-30M30 0H90"/><path stroke="#223441" d="M-30 0H-14M-14 -15L14 0L-14 15ZM14 0H30M7 -11V-17H14V17H21V11"/></g><g text-anchor="start"><text x="38" y="-4" font-weight="bold">D1</text><text x="38" y="16">BAT54S</text></g><g font-size="12" fill="#596c77"><text x="-13" y="43">1</text><text x="-13" y="-35">3</text></g></g>
+<g transform="translate(515 142)" fill="#223441"><title>D1 · 3 to 2</title><g transform="rotate(0)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-105 0H-30M30 0H105"/><path stroke="#223441" d="M-30 0H-14M-14 -15L14 0L-14 15ZM14 0H30M7 -11V-17H14V17H21V11"/></g><g text-anchor="middle"><text x="0" y="-49" font-weight="bold">D1</text><text x="0" y="-29">BAT54S</text></g><g font-size="12" fill="#596c77"><text x="-39" y="18">3</text><text x="39" y="18">2</text></g></g>
+<g transform="translate(620 232)" fill="#223441"><title>Cs · 1 to 2</title><g transform="rotate(90)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-90 0H-30M30 0H90"/><path stroke="#223441" d="M-30 0H-5M-5 -19V19M5 -19V19M5 0H30"/></g><g text-anchor="start"><text x="38" y="-4" font-weight="bold">Cs</text><text x="38" y="16">10n</text></g><g font-size="12" fill="#596c77"><text x="-13" y="-35">1</text><text x="-13" y="43">2</text></g></g>
+<g transform="translate(780 232)" fill="#223441"><title>Rb · 1 to 2</title><g transform="rotate(90)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-90 0H-30M30 0H90"/><path stroke="#223441" d="M-30 0H-25M-25 -9H25V9H-25ZM25 0H30"/></g><g text-anchor="start"><text x="38" y="-4" font-weight="bold">Rb</text><text x="38" y="16">47k</text></g><g font-size="12" fill="#596c77"><text x="-13" y="-35">1</text><text x="-13" y="43">2</text></g></g>
+<g fill="#136956">
+<circle cx="58" cy="142" r="4" fill="white" stroke="#136956" stroke-width="2.5"/><text x="58" y="127">ka</text>
+<circle cx="880" cy="142" r="4" fill="white" stroke="#136956" stroke-width="2.5"/><text x="880" y="127">sel</text>
+<g transform="translate(620 322)"><path stroke="#136956" stroke-width="2.5" d="M0 0V18M-17 18H17M-11 24H11M-5 30H5"/><text y="52">GND</text></g>
+<text x="242" y="130">kap</text>
+<text x="422" y="130">x</text>
+</g>
+</svg>
+</div><button hidden type="button" data-instance="WD1">Show WD1 connections</button></details>
+<nav hidden>
+  <input type="search" aria-label="Filter signals" placeholder="Find a bundle, instance, port or net">
+  <select aria-label="Review hints">
+    <option value="">All signals</option>
+    <option value="changed">All name changes</option>
+    <option value="check">Needs review</option>
+    <option value="serial">TX → RX pairs</option>
+  </select>
+  <button type="button">Expand all</button>
+</nav>
+<main>
+<details open><summary><strong>downstream</strong><span class="peers"></span><span><span class="rename hint">4 renamed</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td>a</td><th scope="row">TX_A</th><td><span class="end"><small>?</small> PHY1 <b><mark>tx_a</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td>b</td><th scope="row">RX_B</th><td><span class="end"><small>?</small> PHY1 <b><mark>rx_b</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> PHY1 <b><mark>gnd</mark></b></span><span class="end"><small>?</small> SL1 <b><mark>gnd</mark></b></span><span class="end"><small>?</small> WD1 <b>GND</b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td></td><td><span class="hint">No instance port</span></td></tr>
+<tr class="rename"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> PHY1 <b><mark>v3v3</mark></b></span><span class="end"><small>?</small> SL1 <b><mark>v3v3</mark></b></span></td><td><span class="hint">Net alias</span></td></tr></tbody></table></div></details>
+<details><summary><strong>upstream</strong><span class="peers"></span><span><span class="rename hint">4 renamed</span></span><span class="count">5</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td>a</td><th scope="row">RX_A</th><td><span class="end"><small>?</small> PHY1 <b><mark>rx_a</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td>b</td><th scope="row">TX_B</th><td><span class="end"><small>?</small> PHY1 <b><mark>tx_b</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td>gnd</td><th scope="row">GND</th><td><span class="end"><small>?</small> PHY1 <b><mark>gnd</mark></b></span><span class="end"><small>?</small> SL1 <b><mark>gnd</mark></b></span><span class="end"><small>?</small> WD1 <b>GND</b></span></td><td><span class="hint">Port rename</span></td></tr>
+<tr class="same"><td>unreg</td><th scope="row">UNREG</th><td></td><td><span class="hint">No instance port</span></td></tr>
+<tr class="rename"><td>v3v3</td><th scope="row">3V3</th><td><span class="end"><small>?</small> PHY1 <b><mark>v3v3</mark></b></span><span class="end"><small>?</small> SL1 <b><mark>v3v3</mark></b></span></td><td><span class="hint">Net alias</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PHY1</strong><span class="peers"></span><span><span class="rename hint">6 renamed</span></span><span class="count">6</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="rename"><td></td><th scope="row">opa_n</th><td><span class="end"><small>?</small> PHY1 <b><mark>mcu_vdd2</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td></td><th scope="row">opa_p</th><td><span class="end"><small>?</small> PHY1 <b><mark>mcu_rx_a</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td></td><th scope="row">opa_p_b</th><td><span class="end"><small>?</small> PHY1 <b><mark>mcu_rx_b</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td></td><th scope="row">opo</th><td><span class="end"><small>?</small> PHY1 <b><mark>mcu_opo</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td></td><th scope="row">txa_drv</th><td><span class="end"><small>?</small> PHY1 <b><mark>mcu_tx_a</mark></b></span></td><td><span class="hint">Net alias</span></td></tr>
+<tr class="rename"><td></td><th scope="row">txb_drv</th><td><span class="end"><small>?</small> PHY1 <b><mark>mcu_tx_b</mark></b></span></td><td><span class="hint">Net alias</span></td></tr></tbody></table></div></details>
+<details><summary><strong>PHY1 · WD1</strong><span class="peers"></span><span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">sel</th><td><span class="end"><small>?</small> PHY1 <b>sel</b></span><span class="end"><small>?</small> WD1 <b>sel</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>SL1</strong><span class="peers"></span><span></span><span class="count">2</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">led_seg</th><td><span class="end"><small>?</small> SL1 <b>led_seg</b></span></td><td><span class="hint">Same name</span></td></tr>
+<tr class="same"><td></td><th scope="row">led_work</th><td><span class="end"><small>?</small> SL1 <b>led_work</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+<details><summary><strong>WD1</strong><span class="peers"></span><span></span><span class="count">1</span></summary>
+<div class="scroll"><table><thead><tr><th>Member</th><th>Parent net</th><th>Instance ports</th><th>Review</th></tr></thead>
+<tbody><tr class="same"><td></td><th scope="row">ka</th><td><span class="end"><small>?</small> WD1 <b>ka</b></span></td><td><span class="hint">Same name</span></td></tr></tbody></table></div></details>
+</main>
+<p id="empty" role="status" hidden>No matching signals.</p>
+<script>
+const panels = [...document.querySelectorAll("main details")];
+const search = document.querySelector("input");
+const select = document.querySelector("select");
+const button = document.querySelector("nav button");
+function caption() {
+  button.textContent = panels.every(p => p.hidden || p.open) ? "Collapse all" : "Expand all";
+}
+function filter() {
+  const query = search.value.toLowerCase().trim();
+  const mode = select.value;
+  for (const panel of panels) {
+    const group = panel.querySelector("strong").textContent.toLowerCase();
+    const rows = [...panel.querySelectorAll("tbody tr")];
+    for (const row of rows) {
+      const found = group.includes(query) || row.textContent.toLowerCase().includes(query);
+      const match = mode === "changed" ? row.querySelector("mark") : !mode || row.classList.contains(mode);
+      row.hidden = !(found && match);
+    }
+    panel.hidden = rows.every(row => row.hidden);
+    panel.open = query || mode ? !panel.hidden : panel.hasAttribute("data-initial");
+    panel.querySelector(".count").textContent = rows.filter(row => !row.hidden).length;
+    for (const badge of panel.querySelectorAll("summary .hint")) badge.hidden = !!(query || mode);
+  }
+  document.querySelector("#empty").hidden = panels.some(p => !p.hidden);
+  caption();
+}
+for (const panel of panels) {
+  if (panel.open) panel.dataset.initial = "";
+  panel.addEventListener("toggle", caption);
+}
+button.onclick = () => {
+  const expand = panels.some(p => !p.hidden && !p.open);
+  for (const panel of panels) if (!panel.hidden) panel.open = expand;
+};
+for (const link of document.querySelectorAll("[data-instance]")) {
+  link.hidden = false;
+  link.onclick = () => {
+    search.value = link.dataset.instance;
+    select.value = "";
+    filter();
+    search.focus();
+    search.scrollIntoView({block:"center"});
+  };
+}
+search.oninput = select.onchange = filter;
+document.querySelector("nav").hidden = !panels.length;
+caption();
+</script>
+</html>

@@ -15,7 +15,9 @@ MCU failure.
   Follow a bit through the [interactive AC link guide](https://kristofferkoch.github.io/oparroy/)
   and see how the receiver recovers after silence.
 - The V003 implementation provides a comparison for receiver selection,
-  external bypass and fault recovery.
+  external bypass and fault recovery. Inspect the [node and CI board
+  reports](https://kristofferkoch.github.io/oparroy/review/) or
+  [download a PR preview](docs/ci.md#circuit-reports).
 - Status LEDs make faults visually locatable to node and segment
   without instruments.
 

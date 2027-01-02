@@ -47,6 +47,20 @@ labels       = "nix"
 reproducible = true
 source       = ["flake.nix", "flake.lock", "nix/**", "pyproject.toml", "uv.lock", ".python-version", "src/**", "scripts/ci-pytest", "scripts/ci-common", "scripts/pytest_metrics.py", "scripts/pytest_workers.py", "tests/conftest.py", "boards/lib/**", "boards/ci/oparroy-ci.kicad_*", "boards/ci/placement-map.json", "boards/ci/fp-lib-table", "boards/ci/models/**", "tests/test_{x035_cut,x035_integrated}.py", "design/{__init__,bins,ch32v003,ci_board,ci_dfm,ci_instrumentation,ci_parts,ci_pcb,ci_power,ci_quote,ci_restart,ci_supply,ci_tiles,node,node_pins,parts_db,phy_frontend,rp2040,scan_plane,segment,status_leds,supervisor,watchdog_chargepump}.py", "design/x035_{ac,ac_board,ac_parts,array,band,clear,clock,core,damp,delay,delay_parts,discrete,efuse,full,input,input_layout,local,models,node,periphery,pins,program,reset,restart,tile,tps}.py", "boards/ci/{cable_returns,cleanup,copper,emc,grid-layout,measurement,plane_impedance,replay,return_path,return_transfer,route_nets,scan_order,stitch}.py", "boards/ci/x035_{ac_search,copper,cut,damp_route,discrete_route,integrated_route,local,local_route,program_route,route,spread,supervisor}.py", "boards/ci/candidates/x035-{damp.txt,discrete.txt,integrated.txt,local.txt,program.txt}"]
 
+[review-reports]
+command      = "nix develop -c scripts/review-reports"
+labels       = "nix"
+reproducible = true
+source       = ["redball.toml", "flake.nix", "flake.lock", "nix/**", "src/oparroy/{__init__,stock}.py", "src/oparroy/dsl/**", "design/**.py", "boards/lib/**", "scripts/review-reports", "scripts/review-index.html"]
+[review-reports.outputs]
+circuit-reports = "build/review/{index.html,node.html,ci.html,watchdog.svg}"
+
+[review-pages]
+command = "diff -qr build/review docs/review"
+labels  = "linux"
+inputs  = ["source", "circuit-reports"]
+source  = ["docs/review/**"]
+
 [efuse-boards]
 command      = "nix develop -c scripts/efuse-boards"
 labels       = "nix && aarch64"

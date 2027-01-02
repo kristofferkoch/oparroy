@@ -189,6 +189,32 @@ redball artifact pin "$digest"
 redball artifact unpin "$digest"
 ```
 
+## Circuit reports
+
+Before merge, find the run for the PR head commit and download its
+`circuit-reports` artifact to a fresh directory. Open
+`preview/build/review/index.html` locally. The node report includes
+the watchdog schematic. The CI board report includes the supervisor
+taps and both ring directions.
+
+```sh
+redball runs --repo kristofferkoch/oparroy --branch BRANCH
+redball artifacts RUN --files circuit-reports --unpack preview
+```
+
+After merge, [GitHub Pages](https://kristofferkoch.github.io/oparroy/review/)
+serves the [committed reports](review/index.html) with the PHY guide.
+To refresh them, run `scripts/review-reports --update` in the dev shell,
+review the diff and commit `docs/review/` with the DSL change.
+
+The `review-reports` stage runs the [generator](../scripts/review-reports)
+without access to the committed copies. It publishes the index, both
+standalone HTML reports and the SVG. The separate `review-pages` stage
+compares the unpacked artifact with the whole published directory.
+Changed, missing and extra files fail that check. The artifact remains
+available for inspecting a stale report. Run
+`scripts/check-sparse --keep review-pages` to rehearse both stages.
+
 ## PHY guide
 
 Set GitHub Pages to deploy from the `main` branch, folder `/docs`.

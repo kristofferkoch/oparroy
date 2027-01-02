@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 410" font-family="monospace" font-size="16" text-anchor="middle">
+<title>Charge-pump bypass watchdog</title>
+<rect width="940" height="410" fill="white"/>
+<text x="36" y="38" text-anchor="start" fill="#20363f" font-family="sans-serif" font-weight="bold" font-size="21">Charge-pump bypass watchdog</text>
+<g stroke="#136956" stroke-width="2.5" fill="none">
+<path d="M58 142H90"><title>ka</title></path>
+<path d="M620 142H880"><title>sel</title></path>
+<circle cx="620" cy="142" r="4" fill="#136956"/>
+<circle cx="780" cy="142" r="4" fill="#136956"/>
+<path d="M410 322H780"><title>GND</title></path>
+<circle cx="620" cy="322" r="4" fill="#136956"/>
+<path d="M230 142H270"><title>kap</title></path>
+<path d="M410 142H410"><title>x</title></path>
+<circle cx="410" cy="142" r="4" fill="#136956"/>
+</g>
+<g transform="translate(160 142)" fill="#223441"><title>Rs · 1 to 2</title><g transform="rotate(0)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-70 0H-30M30 0H70"/><path stroke="#223441" d="M-30 0H-25M-25 -9H25V9H-25ZM25 0H30"/></g><g text-anchor="middle"><text x="0" y="-49" font-weight="bold">Rs</text><text x="0" y="-29">220</text></g><g font-size="12" fill="#596c77"><text x="-39" y="18">1</text><text x="39" y="18">2</text></g></g>
+<g transform="translate(340 142)" fill="#223441"><title>Cp · 1 to 2</title><g transform="rotate(0)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-70 0H-30M30 0H70"/><path stroke="#223441" d="M-30 0H-5M-5 -19V19M5 -19V19M5 0H30"/></g><g text-anchor="middle"><text x="0" y="-49" font-weight="bold">Cp</text><text x="0" y="-29">22n</text></g><g font-size="12" fill="#596c77"><text x="-39" y="18">1</text><text x="39" y="18">2</text></g></g>
+<g transform="translate(410 232)" fill="#223441"><title>D1 · 1 to 3</title><g transform="rotate(-90)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-90 0H-30M30 0H90"/><path stroke="#223441" d="M-30 0H-14M-14 -15L14 0L-14 15ZM14 0H30M7 -11V-17H14V17H21V11"/></g><g text-anchor="start"><text x="38" y="-4" font-weight="bold">D1</text><text x="38" y="16">BAT54S</text></g><g font-size="12" fill="#596c77"><text x="-13" y="43">1</text><text x="-13" y="-35">3</text></g></g>
+<g transform="translate(515 142)" fill="#223441"><title>D1 · 3 to 2</title><g transform="rotate(0)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-105 0H-30M30 0H105"/><path stroke="#223441" d="M-30 0H-14M-14 -15L14 0L-14 15ZM14 0H30M7 -11V-17H14V17H21V11"/></g><g text-anchor="middle"><text x="0" y="-49" font-weight="bold">D1</text><text x="0" y="-29">BAT54S</text></g><g font-size="12" fill="#596c77"><text x="-39" y="18">3</text><text x="39" y="18">2</text></g></g>
+<g transform="translate(620 232)" fill="#223441"><title>Cs · 1 to 2</title><g transform="rotate(90)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-90 0H-30M30 0H90"/><path stroke="#223441" d="M-30 0H-5M-5 -19V19M5 -19V19M5 0H30"/></g><g text-anchor="start"><text x="38" y="-4" font-weight="bold">Cs</text><text x="38" y="16">10n</text></g><g font-size="12" fill="#596c77"><text x="-13" y="-35">1</text><text x="-13" y="43">2</text></g></g>
+<g transform="translate(780 232)" fill="#223441"><title>Rb · 1 to 2</title><g transform="rotate(90)" fill="none" stroke-width="2.5"><path stroke="#136956" d="M-90 0H-30M30 0H90"/><path stroke="#223441" d="M-30 0H-25M-25 -9H25V9H-25ZM25 0H30"/></g><g text-anchor="start"><text x="38" y="-4" font-weight="bold">Rb</text><text x="38" y="16">47k</text></g><g font-size="12" fill="#596c77"><text x="-13" y="-35">1</text><text x="-13" y="43">2</text></g></g>
+<g fill="#136956">
+<circle cx="58" cy="142" r="4" fill="white" stroke="#136956" stroke-width="2.5"/><text x="58" y="127">ka</text>
+<circle cx="880" cy="142" r="4" fill="white" stroke="#136956" stroke-width="2.5"/><text x="880" y="127">sel</text>
+<g transform="translate(620 322)"><path stroke="#136956" stroke-width="2.5" d="M0 0V18M-17 18H17M-11 24H11M-5 30H5"/><text y="52">GND</text></g>
+<text x="242" y="130">kap</text>
+<text x="422" y="130">x</text>
+</g>
+</svg>
