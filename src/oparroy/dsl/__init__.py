@@ -41,6 +41,7 @@ from oparroy.dsl.assign import (
     overrides_from_json,
     overrides_to_json,
 )
+from oparroy.dsl.block_html import to_block_html
 from oparroy.dsl.check import (
     POWER_DOMAIN_CROSSING,
     RANGE_CONTAINMENT,
@@ -374,5 +375,6 @@ __all__ = [
     "solve",
     "terminal_protection_rules",
     "tier_from_library_type",
+    "to_block_html",
     "to_dot",
 ]

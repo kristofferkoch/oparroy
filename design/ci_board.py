@@ -89,6 +89,7 @@ from oparroy.dsl import (
     overrides_from_json,
     raise_on_errors,
     solve,
+    to_block_html,
     to_dot,
 )
 from oparroy.dsl.ir import natural_key
@@ -422,9 +423,19 @@ def main() -> None:
     the equivalence proof only — it is never emitted.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    views = parser.add_mutually_exclusive_group()
+    views.add_argument(
+        "--blocks",
+        dest="view",
+        action="store_const",
+        const=to_block_html,
+        help="emit the HTML signal review instead of the KiCad netlist",
+    )
+    views.add_argument(
         "--dot",
-        action="store_true",
+        dest="view",
+        action="store_const",
+        const=to_dot,
         help="emit the Graphviz dot view instead of the KiCad netlist",
     )
     parser.add_argument(
@@ -453,8 +464,8 @@ def main() -> None:
         parser.error("--back-annotate needs --annotation")
     libs = KiCadLibraries.from_env()
     circuit = capture(libs)
-    if args.dot:
-        sys.stdout.write(to_dot(circuit))
+    if args.view:
+        sys.stdout.write(args.view(circuit))
         return
     if args.footprints is not None:
         overrides = overrides_from_json(args.footprints.read_text(encoding="utf-8"))

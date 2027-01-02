@@ -230,25 +230,18 @@ Apply the checks to the ordered X035 revision.
   Optional PIO UART peers on `ring_tx*`/`ring_rx*` emulate digital link
   traffic only. Power switches, analog clear delays, ADC CS levels and
   the AC PHY stay on the CI board. **Blocked by:** — · **Unblocks:** T12
-- **T26a — Render the DSL block view.** *Shape: implementation.*
-  Draw one box per subcircuit instance with scalar and array pins,
-  declared port directions and one thick wire per bundle. Use Grandalf
-  unmodified via uv for layout and route orthogonally. Golden-test
-  static SVG against the [prior art](docs/prior-art-schematic-gen.md).
-  **Blocked by:** — · **Unblocks:** T26b
+- **T26b — Draw the watchdog charge pump from a layout template.**
+  *Shape: implementation.* Match a [reviewed template](docs/prior-art-schematic-gen.md#4-layout-templates)
+  to the [watchdog capture](design/watchdog_chargepump.py). Emit a
+  classical SVG schematic with `ka` on the left, `sel` on the right,
+  the clamp diode below the pump node and the storage capacitor and
+  bleed resistor in parallel to ground. Label both diodes as parts of
+  D1. Check every drawn pin and net against the DSL. Reject a reversed
+  diode or missing branch in tests and golden-test the SVG.
+  **Blocked by:** — · **Unblocks:** —
 
 ## Backlog
 
-- **T26b — Render the DSL detail view.** *Shape: implementation.*
-  Draw one subcircuit's parts and nets as static SVG. Use KiCad
-  `PinType` for direction hints and collapse `power:` nets to named
-  stubs. Optionally collapse series passives into labeled segments.
-  Start with boxes and pin names. Extend `kicadlib.py` to read symbol
-  drawing primitives for KiCad geometry. Follow the
-  [prior art](docs/prior-art-schematic-gen.md) for symbol conversion
-  and consider ELK if Grandalf routing falls short. Golden-test the SVG
-  byte for byte.
-  **Blocked by:** T26a · **Unblocks:** —
 - **T69 — Bound the AC receiver eye and terminal stress.** *Shape: simulation.*
   Extend the [dual loopbacks](docs/x035-ac-screen.md#two-active-channels).
   Keep 2–10 cm as routine cases and 3 m as the reach corner.

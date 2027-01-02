@@ -1183,12 +1183,14 @@ DSL shape (from the initial design interrogation):
 - **Captures live in a new `design/` tree.** `circuits/` keeps benches
   and device models until the bench DUTs are ported and the DUT `.cir`
   files retire.
-- **Human-review rendering:** a Graphviz dot dump is the minimal first
-  view (ugly, but a start); the goal is abstraction-level block views
-  in the Verilog-debugger sense — prior-art survey:
-  [docs/prior-art-schematic-gen.md](docs/prior-art-schematic-gen.md)
-  — borrow the layout engine (grandalf first, ELK fallback), build
-  only the view extraction; the views are open work (KANBAN.md).
+- **Human review.** Inspect the [bundle report](docs/dsl-reference.md#emitters)
+  before flattening. Expand a bundle to trace each member through the
+  parent net to its local port names and declared directions. Highlight
+  renames for review. A name change alone cannot prove a wiring fault.
+  Keep `to_dot` for flat connectivity. For small circuits, match the DSL
+  topology to a [schematic layout template](docs/prior-art-schematic-gen.md#4-layout-templates).
+  The DSL owns parts, values and connectivity. The template owns their
+  placement and orientation.
 
 Landed: the DSL core in `src/oparroy/dsl/` — `ir.py`
 (parts/pins/nets/circuit + pretty-print), `check.py`

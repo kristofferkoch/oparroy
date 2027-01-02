@@ -12,18 +12,18 @@ Everything below imports from the package root — `from oparroy.dsl import ...`
 
 ## The pipeline
 
-| Stage                      | Entry point                                                               | Input → output                                             | Invoked as                                 |
-| -------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------ |
-| Capture                    | `Circuit(name, symbols)`, `Subcircuit.capture`                            | Python calls → hierarchical IR                             | your `design/*.py` module                  |
-| Transforms (CI board only) | `apply_transforms(circuit, plan)`                                         | hierarchical IR → instrumented IR, `Handles`               | between capture and check                  |
-| Value resolution           | `solve(circuit)`                                                          | IR + value specs → IR with stocked literals, `SolveReport` | every `python -m design.*` main            |
-| Footprint assignment       | `assign_footprints(circuit, overrides)`                                   | IR + overrides JSON → flat assigned IR                     | `python -m design.node --footprints F`     |
-| Validation                 | `check(circuit, footprints=...)`, `raise_on_errors`                       | IR → `list[Issue]`                                         | every `python -m design.*` main            |
-| Annotation                 | `annotate(circuit, prior=...)`, `annotation_from_pcb`, `apply_annotation` | IR ↔ refdes table (JSON)                                   | `--annotation F`, `--back-annotate B`      |
-| Emission                   | `emit_netlist`, `emit_spice`, `to_dot`, `emit_pin_header`                 | IR → KiCad `.net` / ngspice `.subckt` / dot / C++ header   | module mains, `python -m design.node_pins` |
+| Stage                      | Entry point                                                                | Input → output                                                  | Invoked as                                 |
+| -------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------ |
+| Capture                    | `Circuit(name, symbols)`, `Subcircuit.capture`                             | Python calls → hierarchical IR                                  | your `design/*.py` module                  |
+| Transforms (CI board only) | `apply_transforms(circuit, plan)`                                          | hierarchical IR → instrumented IR, `Handles`                    | between capture and check                  |
+| Value resolution           | `solve(circuit)`                                                           | IR + value specs → IR with stocked literals, `SolveReport`      | every `python -m design.*` main            |
+| Footprint assignment       | `assign_footprints(circuit, overrides)`                                    | IR + overrides JSON → flat assigned IR                          | `python -m design.node --footprints F`     |
+| Validation                 | `check(circuit, footprints=...)`, `raise_on_errors`                        | IR → `list[Issue]`                                              | every `python -m design.*` main            |
+| Annotation                 | `annotate(circuit, prior=...)`, `annotation_from_pcb`, `apply_annotation`  | IR ↔ refdes table (JSON)                                        | `--annotation F`, `--back-annotate B`      |
+| Emission                   | `emit_netlist`, `emit_spice`, `to_dot`, `to_block_html`, `emit_pin_header` | IR → KiCad `.net` / ngspice `.subckt` / dot / HTML / C++ header | module mains, `python -m design.node_pins` |
 
 There is no installed CLI; entry points are module mains run in the nix
-dev shell (`python -m design.node [--dot|--annotation F|--footprints F|--back-annotate B]`, `python -m design.watchdog_chargepump [--dot|--spice]`, `python -m design.phy_segment [--dot|--spice]`). Tests run via `uv run pytest`; doctests in `src/`
+dev shell (`python -m design.node [--blocks|--dot|--annotation F|--footprints F|--back-annotate B]`, `python -m design.watchdog_chargepump [--dot|--spice]`, `python -m design.phy_segment [--dot|--spice]`). Tests run via `uv run pytest`; doctests in `src/`
 are part of the suite (`--doctest-modules`).
 
 ## Core IR (`ir.py`, `subcircuit.py`)
@@ -305,6 +305,18 @@ geographic renumbering back via the content-derived tstamps.
   `Sim:` parts carry no footprint and `emit_netlist` refuses them —
   simulation-only, never board parts. `design/phy_segment.py` is the
   reference capture.
+- `to_block_html(circuit)` emits a standalone signal report for direct
+  instances before flattening. Pass `circuit.instances[name].circuit`
+  to descend one level. Expand a bundle to see its members, parent nets,
+  local port names and taps. The report follows the actual net binding.
+  Without a named parent bundle the first face supplies member names.
+  Remaining signals group by participating instances. Parts placed
+  directly in the parent stay outside this view.
+  Search by name or filter for changes. Check crossed members, SDA/SCL
+  mix-ups and conflicting drivers first. A TX → RX hint requires matching
+  lane names and declared output and input directions. A question mark
+  means the port has no declared direction. These hints guide inspection.
+  Use `check` for electrical validation.
 - `to_dot(circuit)` (`dot.py`) — the bipartite Graphviz review view.
 - `emit_pin_header` — see pin maps.
 

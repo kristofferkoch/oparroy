@@ -2,9 +2,8 @@
 
 Parts and nets form a bipartite graph — part records on one side, net
 ellipses on the other, edges labeled with pin numbers (and names, when
-the symbol gives one). Deliberately simple; abstraction-level block
-views are future work (prior art:
-docs/prior-art-schematic-gen.md, DESIGN.md §7 DSL shape).
+the symbol gives one). Use ``to_block_html`` to review
+instance interfaces before flattening.
 """
 
 from oparroy.dsl.ir import Circuit, Pin, natural_key
@@ -14,8 +13,7 @@ def to_dot(circuit: Circuit) -> str:
     """Render the circuit as a Graphviz dot graph.
 
     A hierarchical circuit (one with instances) or one with component
-    sockets is flattened first — the flat bipartite view; cluster
-    rendering is left to the review-views work.
+    sockets is flattened first.
     """
     if circuit.instances or circuit.sockets:
         circuit = circuit.flatten()
