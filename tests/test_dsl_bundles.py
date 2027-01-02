@@ -602,3 +602,12 @@ def test_chain_requires_matching_faces(symbols: StubSymbols) -> None:
     )
     with pytest.raises(DefinitionError, match="matching bundles"):
         board.chain({"A": mismatch}, links, through=("left", "right"))
+
+
+def test_flatten_child_retains_interface_bundles(symbols: StubSymbols) -> None:
+    node = build_link(symbols).instances["N0"]
+    original = node.circuit.bundles
+    flat = node.flatten_hierarchy()
+    for name in ("upstream", "downstream"):
+        for member, port in original[name].items():
+            assert flat.bundles[name][member] is flat.ports[port.name]

@@ -1313,6 +1313,11 @@ class Instance:
             self._circuit._symbols,  # noqa: SLF001 — same module
         )
         self._circuit._flatten_into(flat, (), {}, self._socket_bindings)  # noqa: SLF001
+        # Instrumentation replaces the child but keeps its external interface.
+        # Rebind each face to the new ports, including rails shared by faces.
+        for bundle in self._circuit.bundles.values():
+            if all(net.is_port for net in bundle.values()):
+                flat.bundle(bundle.name, **{k: n.name for k, n in bundle.items()})
         flat._waivers.extend(hierarchical_waivers(self._circuit))  # noqa: SLF001
         flat._crossings.extend(hierarchical_crossings(self._circuit))  # noqa: SLF001
         self._circuit = flat
