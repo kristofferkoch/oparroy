@@ -110,8 +110,11 @@ and worker order vary between runs.
 
 [efuse-boards](../scripts/efuse-boards) builds the standard and delayed
 projects in fresh KiCad processes. Each CLI seeds KiCad’s UUID generator
-before routing so Redball can compare the original bytes. Keep the
-legacy board’s `.kicad_pro` beside its `.kicad_pcb` in the source pack.
+before routing so Redball can compare the original bytes. KiCad writes
+different copper zone vertices on x86-64 and aarch64. Run the producer
+on the two aarch64 executors and verify the projects on either architecture.
+
+Keep the legacy board’s `.kicad_pro` beside its `.kicad_pcb` in the source pack.
 Loading that project consumes an extra UUID during placement. The
 `efuse-projects` artifact carries both boards, project settings, reference
 maps, generated headers and local footprint libraries. It excludes editor
