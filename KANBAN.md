@@ -230,15 +230,6 @@ Apply the checks to the ordered X035 revision.
   Optional PIO UART peers on `ring_tx*`/`ring_rx*` emulate digital link
   traffic only. Power switches, analog clear delays, ADC CS levels and
   the AC PHY stay on the CI board. **Blocked by:** — · **Unblocks:** T12
-- **T26b — Draw the watchdog charge pump from a layout template.**
-  *Shape: implementation.* Match a [reviewed template](docs/prior-art-schematic-gen.md#4-layout-templates)
-  to the [watchdog capture](design/watchdog_chargepump.py). Emit a
-  classical SVG schematic with `ka` on the left, `sel` on the right,
-  the clamp diode below the pump node and the storage capacitor and
-  bleed resistor in parallel to ground. Label both diodes as parts of
-  D1. Check every drawn pin and net against the DSL. Reject a reversed
-  diode or missing branch in tests and golden-test the SVG.
-  **Blocked by:** — · **Unblocks:** —
 
 ## Backlog
 

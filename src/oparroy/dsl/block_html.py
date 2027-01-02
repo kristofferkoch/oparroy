@@ -7,7 +7,8 @@ from pathlib import Path
 from string import Template
 
 from oparroy.dsl._signals import Endpoint, Group, Signal, groups
-from oparroy.dsl.ir import Circuit, PortDirection
+from oparroy.dsl.ir import Circuit, DefinitionError, PortDirection, natural_key
+from oparroy.dsl.subcircuit import Subcircuit
 
 type _Hint = tuple[str, str]
 _INPUT = PortDirection.INPUT
@@ -120,6 +121,27 @@ def _section(group: Group, *, expanded: bool) -> str:
     )
 
 
+def _drawings(circuit: Circuit) -> str:
+    drawings = []
+    children = circuit.instances
+    for name in sorted(children, key=natural_key):
+        child = children[name]
+        source = child.subcircuit
+        if isinstance(source, Subcircuit):
+            try:
+                svg = source.schematic(child.circuit)
+            except DefinitionError as exc:
+                svg = f'<p role="alert">Schematic unavailable. {escape(str(exc))}</p>'
+            if svg:
+                drawings.append(
+                    f"<details open><summary><strong>{escape(name)}</strong>"
+                    f' Schematic</summary><div class="scroll">{svg}</div>'
+                    f'<button hidden type="button" data-instance="{escape(name)}">'
+                    f"Show {escape(name)} connections</button></details>"
+                )
+    return "\n".join(drawings)
+
+
 def to_block_html(circuit: Circuit) -> str:
     """Return a standalone, searchable review of direct instance bindings.
 
@@ -145,5 +167,6 @@ def to_block_html(circuit: Circuit) -> str:
         instances=len(circuit.instances),
         bundles=sum(g.bundle for g in items),
         nets=len({s.net for g in items for s in g.signals if s.net}),
+        drawings=_drawings(circuit),
         sections=sections or "<p>No instance ports at this level.</p>",
     )

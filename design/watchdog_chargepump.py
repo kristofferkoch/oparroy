@@ -27,6 +27,7 @@ than a per-capture declaration.
 Usage (in the nix dev shell):
 
     python -m design.watchdog_chargepump            # check + netlist
+    python -m design.watchdog_chargepump --schematic > watchdog.svg
     python -m design.watchdog_chargepump --dot      # Graphviz view
     python -m design.watchdog_chargepump --spice    # ngspice DUT netlist
 """
@@ -52,6 +53,29 @@ from oparroy.dsl import (
     solve,
     to_dot,
 )
+from oparroy.dsl.schematic import CAPACITOR, CLAMP, PUMP, RESISTOR, Branch, Sheet
+
+# Contacts specify a net and an x coordinate. Shared contacts meet at x,
+# the BAT54S common pin. The clamp points up from ground to that junction.
+_LAYOUT = Sheet(
+    title="Charge-pump bypass watchdog",
+    rows={"ka": 142, "kap": 142, "x": 142, "sel": 142, "GND": 322},
+    ports={"ka": 58, "sel": 880, "GND": 620},
+    branches=(
+        Branch("Rs", RESISTOR, ("ka", 90), ("kap", 230)),
+        Branch("Cp", CAPACITOR, ("kap", 270), ("x", 410)),
+        Branch("D1", CLAMP, ("GND", 410), ("x", 410)),
+        Branch("D1", PUMP, ("x", 410), ("sel", 620)),
+        Branch("Cs", CAPACITOR, ("sel", 620), ("GND", 620)),
+        Branch("Rb", RESISTOR, ("sel", 780), ("GND", 780)),
+    ),
+)
+
+
+def schematic(circuit: Circuit) -> str:
+    """Draw a matched watchdog capture, including both halves of D1."""
+    return _LAYOUT.svg(circuit)
+
 
 # Ad-hoc spice model bindings (the parts DB owns the records, but
 # emitter-side model resolution is still open): the BAT54S-class
@@ -65,6 +89,8 @@ Bat54s = PARTS.bind("bat54s", _Bat54s, class_name="Bat54s")
 
 class WatchdogChargePump(Subcircuit):
     """The §4 edge-sensitive charge pump, as a reusable subcircuit."""
+
+    schematic = staticmethod(schematic)
 
     def capture(self, circuit: Circuit) -> None:
         """Build the charge pump: ports ka/sel/GND, internal kap/x."""
@@ -90,12 +116,14 @@ def capture(symbols: SymbolTable) -> Circuit:
 def main() -> None:
     """Check the capture and emit the KiCad netlist (--dot/--spice: other views)."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    views = parser.add_mutually_exclusive_group()
+    views.add_argument("--schematic", action="store_true", help="emit the watchdog SVG")
+    views.add_argument(
         "--dot",
         action="store_true",
         help="emit the Graphviz dot view instead of the KiCad netlist",
     )
-    parser.add_argument(
+    views.add_argument(
         "--spice",
         action="store_true",
         help="emit the ngspice DUT netlist (wd_chargepump .subckt) instead",
@@ -111,7 +139,9 @@ def main() -> None:
     for issue in issues:
         sys.stderr.write(f"{issue}\n")
     raise_on_errors(issues)
-    if args.dot:
+    if args.schematic:
+        sys.stdout.write(schematic(circuit))
+    elif args.dot:
         sys.stdout.write(to_dot(circuit))
     elif args.spice:
         # The subckt name matches the hand-written DUT's interface, so
